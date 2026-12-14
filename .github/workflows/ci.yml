@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+jobs:
+  api-quality:
+    name: Backend Lint, Typecheck & Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: |
+          if [ -f "uv.lock" ]; then
+            uv sync --frozen
+          else
+            uv sync
+          fi
+
+      - name: Ruff lint
+        run: |
+          if [ -d "apps/api/src" ] || [ -d "apps/api/tests" ]; then
+            uv run ruff check apps/api
+            uv run ruff format --check apps/api
+          else
+            echo "apps/api source not initialized yet; skipping ruff."
+          fi
+
+      - name: Mypy strict typecheck
+        run: |
+          if [ -d "apps/api/src" ]; then
+            uv run mypy apps/api/src
+          else
+            echo "apps/api/src not initialized yet; skipping mypy."
+          fi
+
+      - name: Pytest suite
+        run: |
+          if [ -d "apps/api/tests" ]; then
+            uv run pytest
+          else
+            echo "apps/api/tests not initialized yet; skipping pytest."
+          fi
+
+  web-quality:
+    name: Frontend Typecheck & Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check if Next.js app exists
+        id: check-web
+        run: |
+          if [ -f "apps/web/package.json" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Node.js
+        if: steps.check-web.outputs.exists == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install, typecheck & lint frontend
+        if: steps.check-web.outputs.exists == 'true'
+        working-directory: apps/web
+        run: |
+          npm ci
+          npm run typecheck
+          npm run lint
