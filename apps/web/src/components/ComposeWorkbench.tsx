@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { FileAudio, Sparkles, Upload } from "lucide-react";
+import { PlatformIcon } from "@/components/PlatformIcon";
 import {
+  PLATFORM_CHAR_LIMITS,
   PLATFORM_LABELS,
   type PlatformKind,
   type UploadedMediaSummary,
@@ -79,8 +81,8 @@ export function ComposeWorkbench({
     );
   }
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  async function triggerPrepare() {
+    if (isPreparing || selectedPlatforms.length === 0) return;
     await onPreparePost({
       mode,
       rawText,
@@ -91,19 +93,31 @@ export function ComposeWorkbench({
     });
   }
 
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    await triggerPrepare();
+  }
+
   const activeModeMeta = MODE_OPTIONS.find((m) => m.id === mode) ?? MODE_OPTIONS[0];
+  const tightestPlatform = selectedPlatforms.reduce<PlatformKind | null>((tightest, p) => {
+    if (!tightest) return p;
+    return PLATFORM_CHAR_LIMITS[p] < PLATFORM_CHAR_LIMITS[tightest] ? p : tightest;
+  }, null);
+  const tightestLimit = tightestPlatform ? PLATFORM_CHAR_LIMITS[tightestPlatform] : 3000;
+  const charCount = rawText.length;
+  const isOverTightest = charCount > tightestLimit;
 
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xs"
+      className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:p-6"
     >
       {/* Mode Selector */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-4">
         <div
           role="radiogroup"
           aria-label="Content processing mode"
-          className="inline-flex rounded-md border border-[var(--border)] bg-[var(--bg)] p-1"
+          className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg)] p-1"
         >
           {MODE_OPTIONS.map((option) => {
             const active = mode === option.id;
@@ -114,9 +128,9 @@ export function ComposeWorkbench({
                 role="radio"
                 aria-checked={active}
                 onClick={() => setMode(option.id)}
-                className={`rounded px-3 py-1.5 text-sm font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                className={`rounded-md px-3 py-1.5 text-[13px] font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                   active
-                    ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                    ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
                     : "text-[var(--muted)] hover:text-[var(--ink)]"
                 }`}
               >
@@ -129,7 +143,7 @@ export function ComposeWorkbench({
         <p className="text-xs text-[var(--muted)]">{activeModeMeta?.hint}</p>
       </div>
 
-      {/* Drop Zone */}
+      {/* Architectural Dot-Grid Drop Zone */}
       <div className="mt-5">
         <label
           htmlFor="media-file-input"
@@ -146,23 +160,25 @@ export function ComposeWorkbench({
               await onUploadFile(file);
             }
           }}
-          className={`flex cursor-pointer flex-col items-center justify-center rounded-md border border-dashed px-4 py-5 text-center transition-[border-color,background-color] ${
+          className={`dropzone-pattern flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed px-4 py-5 text-center transition-[border-color,background-color] ${
             isDragging
-              ? "border-[var(--accent)] bg-blue-50/50"
-              : "border-[var(--border)] bg-[var(--bg)] hover:border-[var(--muted)]"
+              ? "border-[var(--accent)] bg-blue-50/70"
+              : "border-[var(--border-strong)] bg-[var(--bg)] hover:border-[var(--muted)]"
           }`}
         >
-          <Upload className="h-5 w-5 text-[var(--muted)]" aria-hidden="true" />
-          <span className="mt-2 text-sm font-medium text-[var(--ink)]">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
+            <Upload className="h-4 w-4 text-[var(--ink)]" aria-hidden="true" />
+          </span>
+          <span className="mt-2.5 text-sm font-medium text-[var(--ink)]">
             {isUploading ? "Uploading direct to Cloudflare R2…" : "Drop video or image, or browse"}
           </span>
           <span className="mt-0.5 text-xs text-[var(--muted)]">
-            MP4, MOV, PNG, JPEG, WebP up to 100&nbsp;MB — bypasses API RAM
+            MP4, MOV, WebM, PNG, JPEG, WebP up to 100&nbsp;MB — streams direct to R2
           </span>
           <input
             id="media-file-input"
             type="file"
-            accept="video/mp4,video/quicktime,image/png,image/jpeg,image/webp"
+            accept="video/mp4,video/quicktime,video/webm,image/png,image/jpeg,image/webp,audio/mpeg,audio/mp4,audio/wav"
             className="sr-only"
             onChange={async (e) => {
               const file = e.target.files?.[0];
@@ -179,22 +195,38 @@ export function ComposeWorkbench({
             {uploadedMedia.map((media) => (
               <li
                 key={media.asset_id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm"
               >
-                <div className="min-w-0">
-                  <p className="truncate font-medium text-[var(--ink)]">{media.filename}</p>
-                  <p className="font-mono-metrics text-xs text-[var(--muted)]">
-                    {media.mime_type} · {(media.byte_size / 1024).toFixed(1)}&nbsp;KB
-                    {media.subtitle_r2_key ? " · .srt captions attached" : ""}
-                  </p>
+                <div className="flex min-w-0 items-center gap-3">
+                  {media.preview_url && media.mime_type.startsWith("image/") ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={media.preview_url}
+                      alt={media.filename}
+                      width={40}
+                      height={40}
+                      className="h-10 w-10 shrink-0 rounded object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded bg-[var(--surface-subtle)] text-[var(--muted)]">
+                      <FileAudio className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                  )}
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-[var(--ink)]">{media.filename}</p>
+                    <p className="font-mono-metrics text-xs text-[var(--muted)]">
+                      {media.mime_type} · {(media.byte_size / 1024).toFixed(1)}&nbsp;KB
+                      {media.subtitle_r2_key ? " · .srt attached" : ""}
+                    </p>
+                  </div>
                 </div>
 
-                {media.mime_type.startsWith("video/") ? (
+                {media.mime_type.startsWith("video/") || media.mime_type.startsWith("audio/") ? (
                   <button
                     type="button"
                     disabled={isTranscribingId === media.asset_id}
                     onClick={() => onTranscribeAsset(media.asset_id)}
-                    className="inline-flex items-center gap-1.5 rounded border border-[var(--border)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] transition-[background-color] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] transition-[background-color] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
                   >
                     <FileAudio className="h-3.5 w-3.5" aria-hidden="true" />
                     {isTranscribingId === media.asset_id
@@ -210,30 +242,50 @@ export function ComposeWorkbench({
         ) : null}
       </div>
 
-      {/* Main Content Input */}
+      {/* Main Copy Input + Live Counter */}
       <div className="mt-5 space-y-4">
         <div>
-          <label htmlFor="post-raw-text" className="mb-1.5 block text-sm font-medium text-[var(--ink)]">
-            {mode === "GENERATE" ? "Topic, Notes, or Bullet Points" : "Post Copy"}
-          </label>
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <label htmlFor="post-raw-text" className="text-sm font-medium text-[var(--ink)]">
+              {mode === "GENERATE" ? "Topic, Notes, or Bullet Points" : "Post Copy"}
+            </label>
+            {tightestPlatform ? (
+              <span
+                className={`font-mono-metrics text-xs ${
+                  isOverTightest ? "font-semibold text-[var(--warn)]" : "text-[var(--muted)]"
+                }`}
+              >
+                {charCount} chars · {PLATFORM_LABELS[tightestPlatform]} limit {tightestLimit}
+              </span>
+            ) : null}
+          </div>
           <textarea
             id="post-raw-text"
             name="rawText"
-            rows={5}
+            rows={4}
             value={rawText}
             onChange={(e) => setRawText(e.target.value)}
+            onKeyDown={(e) => {
+              if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                e.preventDefault();
+                void triggerPrepare();
+              }
+            }}
             placeholder={
               mode === "EXACT"
                 ? "Paste exact copy to publish untouched across selected networks…"
-                : "Drop your draft, insights, or video notes…"
+                : "Drop your draft, insights, or video notes… (Ctrl+Enter to prepare)"
             }
-            className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm leading-relaxed text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-[14px] leading-relaxed text-[var(--ink)] transition-[border-color] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
           />
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="post-source-url" className="mb-1 block text-sm font-medium text-[var(--ink)]">
+            <label
+              htmlFor="post-source-url"
+              className="mb-1 block text-[13px] font-medium text-[var(--ink)]"
+            >
               Reference Link (Optional)
             </label>
             <input
@@ -243,7 +295,7 @@ export function ComposeWorkbench({
               value={sourceUrl}
               onChange={(e) => setSourceUrl(e.target.value)}
               placeholder="https://example.com/post…"
-              className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
             />
           </div>
 
@@ -251,7 +303,7 @@ export function ComposeWorkbench({
             <div>
               <label
                 htmlFor="post-yt-title"
-                className="mb-1 block text-sm font-medium text-[var(--ink)]"
+                className="mb-1 block text-[13px] font-medium text-[var(--ink)]"
               >
                 YouTube Video Title
               </label>
@@ -263,14 +315,14 @@ export function ComposeWorkbench({
                 value={youtubeTitle}
                 onChange={(e) => setYoutubeTitle(e.target.value)}
                 placeholder="How we eliminated duplicate posts…"
-                className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
               />
             </div>
           ) : null}
         </div>
       </div>
 
-      {/* Platform Selection & Submit Bar */}
+      {/* Branded Platform Selector & Keyboard-Hinted Primary Action */}
       <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border)] pt-4">
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Target channels">
           {AVAILABLE_PLATFORMS.map((platform) => {
@@ -281,12 +333,13 @@ export function ComposeWorkbench({
                 type="button"
                 aria-pressed={active}
                 onClick={() => togglePlatform(platform)}
-                className={`rounded-md border px-3 py-1.5 text-sm font-medium transition-[color,background-color,border-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-[13px] font-medium transition-[color,background-color,border-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                   active
-                    ? "border-[var(--accent)] bg-blue-50 text-[var(--accent)]"
-                    : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:text-[var(--ink)]"
+                    ? "border-[var(--accent)] bg-blue-50/70 text-[var(--ink)]"
+                    : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
                 }`}
               >
+                <PlatformIcon platform={platform} colored={active} className="h-3.5 w-3.5" />
                 {PLATFORM_LABELS[platform]}
               </button>
             );
@@ -294,23 +347,26 @@ export function ComposeWorkbench({
         </div>
 
         <div className="flex flex-wrap items-center gap-4">
-          <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-[var(--muted)]">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-[13px] text-[var(--muted)]">
             <input
               type="checkbox"
               checked={madeWithAi}
               onChange={(e) => setMadeWithAi(e.target.checked)}
               className="h-4 w-4 rounded border-[var(--border)] accent-[var(--accent)]"
             />
-            Label AI-generated media
+            Label AI media
           </label>
 
           <button
             type="submit"
             disabled={isPreparing || selectedPlatforms.length === 0}
-            className="inline-flex items-center gap-2 rounded-md bg-[var(--ink)] px-4 py-2 text-sm font-medium text-white transition-[opacity,background-color] hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            className="inline-flex items-center gap-2 rounded-lg bg-[var(--ink)] px-4 py-2 text-sm font-medium text-white transition-[opacity,background-color] hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
           >
             <Sparkles className="h-4 w-4" aria-hidden="true" />
-            {isPreparing ? "Preparing…" : "Prepare Review Card"}
+            <span>{isPreparing ? "Preparing…" : "Prepare Review Card"}</span>
+            <kbd className="hidden rounded bg-white/15 px-1.5 py-0.5 font-mono text-[10px] font-normal text-white/85 sm:inline">
+              Ctrl+↵
+            </kbd>
           </button>
         </div>
       </div>

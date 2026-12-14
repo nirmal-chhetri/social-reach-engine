@@ -1,10 +1,11 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { BarChart3, Layers, Link2 } from "lucide-react";
 import { AnalyticsView } from "@/components/AnalyticsView";
 import { ComposeWorkbench } from "@/components/ComposeWorkbench";
+import { BrandMark, PlatformIcon } from "@/components/PlatformIcon";
 import { PreFlightReviewCard } from "@/components/PreFlightReviewCard";
 import { ApiError, apiClient } from "@/lib/api";
 import {
@@ -44,6 +45,17 @@ function StudioApp() {
   );
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
+  const objectUrlsRef = useRef<string[]>([]);
+
+  useEffect(() => {
+    const urls = objectUrlsRef.current;
+    return () => {
+      for (const u of urls) {
+        URL.revokeObjectURL(u);
+      }
+    };
+  }, []);
+
   useEffect(() => {
     let active = true;
     apiClient
@@ -66,8 +78,11 @@ function StudioApp() {
 
   const switchTab = useCallback((nextTab: "compose" | "analytics") => {
     setActiveTab(nextTab);
+    setStatusMessage(null);
+    setErrorBanner(null);
     const params = new URLSearchParams(window.location.search);
     params.set("tab", nextTab);
+    params.delete("connected");
     window.history.replaceState(null, "", `?${params.toString()}`);
   }, []);
 
@@ -98,6 +113,12 @@ function StudioApp() {
     setStatusMessage(`Uploading ${file.name}…`);
     try {
       const res = await apiClient.uploadMediaDirect(workspaceId, file);
+      const localPreviewUrl = file.type.startsWith("image/")
+        ? URL.createObjectURL(file)
+        : undefined;
+      if (localPreviewUrl) {
+        objectUrlsRef.current.push(localPreviewUrl);
+      }
       setUploadedMedia((prev) => [
         ...prev,
         {
@@ -106,6 +127,7 @@ function StudioApp() {
           mime_type: res.mime_type,
           byte_size: res.byte_size,
           public_url: res.public_url,
+          preview_url: localPreviewUrl,
         },
       ]);
       setStatusMessage(`Uploaded ${file.name} to R2.`);
@@ -274,85 +296,83 @@ function StudioApp() {
         Skip to main content
       </a>
 
-      {/* Header */}
+      {/* Top Studio Header */}
       <header className="border-b border-[var(--border)] bg-[var(--surface)]">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
-            <div
-              aria-hidden="true"
-              className="flex h-8 w-8 items-center justify-center rounded-md bg-[var(--ink)] text-xs font-semibold text-white"
-            >
-              SR
-            </div>
-            <div>
-              <h1 className="text-base font-semibold text-[var(--ink)]" translate="no">
+            <BrandMark className="h-8 w-8 shrink-0" />
+            <div className="leading-tight">
+              <h1 className="text-[15px] font-semibold tracking-tight text-[var(--ink)]" translate="no">
                 Social Reach Engine
               </h1>
               <p className="text-xs text-[var(--muted)]">{workspaceName}</p>
             </div>
           </div>
 
-          <nav aria-label="Primary sections" className="flex items-center gap-1.5">
+          <nav aria-label="Primary sections" className="flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-1">
             <button
               type="button"
               onClick={() => switchTab("compose")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                 activeTab === "compose"
-                  ? "bg-[var(--surface-subtle)] text-[var(--ink)]"
+                  ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
                   : "text-[var(--muted)] hover:text-[var(--ink)]"
               }`}
             >
-              <Layers className="h-4 w-4" aria-hidden="true" />
+              <Layers className="h-3.5 w-3.5" aria-hidden="true" />
               Compose
             </button>
             <button
               type="button"
               onClick={() => switchTab("analytics")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                 activeTab === "analytics"
-                  ? "bg-[var(--surface-subtle)] text-[var(--ink)]"
+                  ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
                   : "text-[var(--muted)] hover:text-[var(--ink)]"
               }`}
             >
-              <BarChart3 className="h-4 w-4" aria-hidden="true" />
+              <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
               Analytics
             </button>
           </nav>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main id="main-content" className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6">
+      {/* Main Workspace */}
+      <main id="main-content" className="mx-auto max-w-5xl space-y-5 px-4 py-6 sm:px-6">
         {/* Connected Channels Strip */}
         <section
           aria-label="Channel connections"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm"
         >
-          <span className="font-medium text-[var(--ink)]">Connected Channels</span>
+          <span className="text-[13px] font-medium text-[var(--ink)]">Connected Channels</span>
           <div className="flex flex-wrap items-center gap-2">
             {CONNECTABLE_CHANNELS.map((plat) => {
               const linked = accounts.find((a) => a.platform === plat && a.status === "active");
               return linked ? (
                 <span
                   key={plat}
-                  className="inline-flex items-center gap-1.5 rounded border border-emerald-200 bg-[var(--ok-bg)] px-2.5 py-1 text-xs font-medium text-[var(--ok)]"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-[var(--ok-bg)] px-2.5 py-1 text-xs font-medium text-[var(--ok)]"
                 >
-                  {PLATFORM_LABELS[plat]}: {linked.display_name}
+                  <PlatformIcon platform={plat} colored className="h-3 w-3" />
+                  {linked.display_name}
                 </span>
               ) : (
                 <button
                   key={plat}
                   type="button"
                   onClick={() => handleConnectChannel(plat)}
-                  className="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] transition-[background-color] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] transition-[background-color,border-color] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
                 >
-                  <Link2 className="h-3 w-3" aria-hidden="true" />
+                  <PlatformIcon platform={plat} colored className="h-3 w-3" />
                   Connect {PLATFORM_LABELS[plat]}
+                  <Link2 className="h-3 w-3 text-[var(--muted)]" aria-hidden="true" />
                 </button>
               );
             })}
-            <span className="rounded border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-xs font-medium text-[var(--muted)]">
-              X: Assisted Web Intent ($0)
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-xs font-medium text-[var(--muted)]">
+              <PlatformIcon platform="x" className="h-3 w-3 text-[var(--ink)]" />
+              Assisted Web Intent ($0)
             </span>
           </div>
         </section>
@@ -361,7 +381,7 @@ function StudioApp() {
         {errorBanner ? (
           <div
             role="alert"
-            className="rounded-md border border-red-200 bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger)]"
+            className="rounded-lg border border-red-200 bg-[var(--danger-bg)] px-4 py-3 text-sm text-[var(--danger)]"
           >
             {errorBanner}
           </div>
@@ -370,7 +390,7 @@ function StudioApp() {
         {statusMessage ? (
           <div
             aria-live="polite"
-            className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm text-[var(--muted)]"
+            className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-[13px] text-[var(--muted)]"
           >
             {statusMessage}
           </div>
@@ -392,7 +412,9 @@ function StudioApp() {
               <PreFlightReviewCard
                 key={activePost.id}
                 post={activePost}
-                isBusy={isPublishing}
+                workspaceName={workspaceName}
+                uploadedMedia={uploadedMedia}
+                isBusy={isPublishing || isPreparing}
                 onUpdateVariant={handleUpdateVariant}
                 onPublish={handlePublish}
               />
@@ -405,6 +427,7 @@ function StudioApp() {
             isLoading={isAnalyticsLoading}
             onRefresh={loadAnalytics}
             onIngestTrends={handleIngestTrends}
+            onGoCompose={() => switchTab("compose")}
           />
         )}
       </main>

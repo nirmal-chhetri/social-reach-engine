@@ -7,7 +7,7 @@ test.describe("Social Reach Studio critical & adversarial flows", () => {
     await page.goto("/");
 
     await expect(page.getByRole("heading", { name: "Social Reach Engine" })).toBeVisible();
-    await expect(page.getByText("X: Assisted Web Intent ($0)")).toBeVisible();
+    await expect(page.getByText("Assisted Web Intent ($0)")).toBeVisible();
 
     // Switch explicitly to Post Exact mode
     await page.getByRole("radio", { name: "Post Exact" }).click();
@@ -22,7 +22,10 @@ test.describe("Social Reach Studio critical & adversarial flows", () => {
     await expect(page.getByText("Verbatim Exact Lock")).toBeVisible();
 
     // Instagram text-only error must appear inline with 1-click Skip button
-    await expect(page.getByText(/Instagram requires at least one image or video/i)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Skip Instagram" })).toBeVisible();
+    await expect(
+      page.getByText(/Instagram requires at least one image or video/i).first()
+    ).toBeVisible();
 
     // Expand LinkedIn single-platform tab -> copy must remain read-only under Exact Mode
     await page.getByRole("tab", { name: /LinkedIn/i }).click();
@@ -33,7 +36,7 @@ test.describe("Social Reach Studio critical & adversarial flows", () => {
     // Switch back to Unified Summary, skip Instagram via inline fix, skip LinkedIn, publish X Intent
     await page.getByRole("tab", { name: "Unified Summary" }).click();
     await page.getByRole("button", { name: "Skip Instagram" }).click();
-    await expect(page.getByText(/Instagram requires at least one/i)).toBeHidden();
+    await expect(page.getByRole("button", { name: "Skip Instagram" })).toBeHidden();
 
     // Disable LinkedIn cleanly since test environment has no LinkedIn OAuth connected
     await page.getByRole("tab", { name: /LinkedIn/i }).click();
@@ -76,6 +79,7 @@ test.describe("Social Reach Studio critical & adversarial flows", () => {
     // Re-prepare a brand-new second post -> PreFlightReviewCard must NOT retain stale edits from Post #1
     await page.getByLabel("Post Copy").fill("Fresh second post copy");
     await page.getByRole("button", { name: "Prepare Review Card" }).click();
+    await expect(page.getByText("Pre-Flight Review Card ready.")).toBeVisible();
     await page.getByRole("tab", { name: /LinkedIn/i }).click();
     await expect(page.getByLabel("LinkedIn Copy")).toHaveValue("Fresh second post copy");
 

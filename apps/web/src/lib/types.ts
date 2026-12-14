@@ -77,6 +77,7 @@ export interface UploadedMediaSummary {
   mime_type: string;
   byte_size: number;
   public_url: string;
+  preview_url?: string;
   transcript_text?: string;
   srt_content?: string;
   subtitle_r2_key?: string;

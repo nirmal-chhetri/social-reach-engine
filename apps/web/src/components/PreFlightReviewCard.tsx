@@ -10,16 +10,21 @@ import {
   Send,
   XCircle,
 } from "lucide-react";
+import { NativePreviewMockup } from "@/components/NativePreviewMockup";
+import { PlatformIcon } from "@/components/PlatformIcon";
 import {
   PLATFORM_CHAR_LIMITS,
   PLATFORM_LABELS,
   type PlatformKind,
   type PostReviewResponse,
+  type UploadedMediaSummary,
   type VariantResponse,
 } from "@/lib/types";
 
 interface PreFlightReviewCardProps {
   post: PostReviewResponse;
+  workspaceName: string;
+  uploadedMedia: UploadedMediaSummary[];
   isBusy: boolean;
   onUpdateVariant: (
     platform: PlatformKind,
@@ -34,23 +39,58 @@ interface PreFlightReviewCardProps {
   onPublish: (options: { scheduledFor?: string; executeNow: boolean }) => Promise<void>;
 }
 
-const STATUS_BADGE: Record<string, { label: string; tone: string }> = {
-  DRAFT: { label: "Draft", tone: "bg-[var(--surface-subtle)] text-[var(--muted)]" },
-  SCHEDULED: { label: "Scheduled", tone: "bg-blue-50 text-[var(--accent)]" },
-  PENDING_MEDIA: { label: "Processing Media", tone: "bg-[var(--warn-bg)] text-[var(--warn)]" },
-  READY_TO_PUBLISH: { label: "Ready", tone: "bg-blue-50 text-[var(--accent)]" },
-  ARMING_FINALIZE: { label: "Publishing", tone: "bg-blue-50 text-[var(--accent)]" },
-  PUBLISHED: { label: "Published", tone: "bg-[var(--ok-bg)] text-[var(--ok)]" },
-  ASSISTED_READY: { label: "Intent Ready", tone: "bg-blue-50 text-[var(--accent)]" },
-  UNKNOWN_OUTCOME: {
-    label: "Verify Account",
-    tone: "bg-[var(--warn-bg)] text-[var(--warn)]",
+const STATUS_META: Record<string, { label: string; dot: string; pill: string }> = {
+  DRAFT: {
+    label: "Draft",
+    dot: "bg-slate-400",
+    pill: "bg-[var(--surface-subtle)] text-[var(--muted)]",
   },
-  FAILED: { label: "Failed", tone: "bg-[var(--danger-bg)] text-[var(--danger)]" },
+  SCHEDULED: {
+    label: "Scheduled",
+    dot: "bg-[var(--accent)]",
+    pill: "bg-blue-50 text-[var(--accent)]",
+  },
+  PENDING_MEDIA: {
+    label: "Processing",
+    dot: "bg-amber-500",
+    pill: "bg-[var(--warn-bg)] text-[var(--warn)]",
+  },
+  READY_TO_PUBLISH: {
+    label: "Ready",
+    dot: "bg-[var(--accent)]",
+    pill: "bg-blue-50 text-[var(--accent)]",
+  },
+  ARMING_FINALIZE: {
+    label: "Publishing",
+    dot: "bg-[var(--accent)]",
+    pill: "bg-blue-50 text-[var(--accent)]",
+  },
+  PUBLISHED: {
+    label: "Published",
+    dot: "bg-[var(--ok)]",
+    pill: "bg-[var(--ok-bg)] text-[var(--ok)]",
+  },
+  ASSISTED_READY: {
+    label: "Intent ready",
+    dot: "bg-[var(--accent)]",
+    pill: "bg-blue-50 text-[var(--accent)]",
+  },
+  UNKNOWN_OUTCOME: {
+    label: "Verify live",
+    dot: "bg-amber-500",
+    pill: "bg-[var(--warn-bg)] text-[var(--warn)]",
+  },
+  FAILED: {
+    label: "Failed",
+    dot: "bg-[var(--danger)]",
+    pill: "bg-[var(--danger-bg)] text-[var(--danger)]",
+  },
 };
 
 export function PreFlightReviewCard({
   post,
+  workspaceName,
+  uploadedMedia,
   isBusy,
   onUpdateVariant,
   onPublish,
@@ -58,7 +98,6 @@ export function PreFlightReviewCard({
   const [activeTab, setActiveTab] = useState<"overview" | PlatformKind>("overview");
   const [scheduleInput, setScheduleInput] = useState<string>("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
-
   const [draftEdits, setDraftEdits] = useState<
     Record<string, { text?: string; title?: string; alt?: string; keywords?: string }>
   >({});
@@ -71,7 +110,12 @@ export function PreFlightReviewCard({
     v.compatibility.warnings.map((w) => ({ platform: v.platform, ...w }))
   );
 
-  const primaryVariant = enabledVariants[0] ?? post.variants[0];
+  // Pick the first error-free enabled channel for the summary preview (fallback to first enabled/any)
+  const primaryVariant =
+    enabledVariants.find((v) => v.compatibility.errors.length === 0) ??
+    enabledVariants[0] ??
+    post.variants[0];
+
   const selectedVariant: VariantResponse | undefined =
     activeTab === "overview"
       ? undefined
@@ -94,25 +138,34 @@ export function PreFlightReviewCard({
     }
   }
 
+  const gridColsClass =
+    post.variants.length >= 3 ? "sm:grid-cols-2 lg:grid-cols-3" : "sm:grid-cols-2";
+
   return (
     <section
       aria-labelledby="preflight-heading"
-      className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-6 shadow-xs"
+      className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] sm:p-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border)] pb-4">
         <div className="min-w-0">
-          <h2 id="preflight-heading" className="text-balance text-lg font-semibold text-[var(--ink)]">
-            Pre-Flight Review
-          </h2>
-          <p className="mt-1 text-sm text-[var(--muted)]">
-            Mode:{" "}
-            <span className="font-medium text-[var(--ink)]">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 id="preflight-heading" className="text-balance text-lg font-semibold text-[var(--ink)]">
+              Pre-Flight Review
+            </h2>
+            <span className="inline-flex items-center gap-1 rounded-md bg-[var(--surface-subtle)] px-2 py-0.5 text-xs font-medium text-[var(--ink)]">
+              {isExactLocked ? <Lock className="h-3 w-3" aria-hidden="true" /> : null}
               {post.mode === "EXACT"
-                ? "Post Exact (Verbatim)"
+                ? "Verbatim Exact Lock"
                 : post.mode === "OPTIMIZE"
                   ? "Optimize for Reach"
                   : "AI Draft"}
             </span>
+          </div>
+          <p className="mt-1 text-xs text-[var(--muted)]">
+            {enabledVariants.length} channel{enabledVariants.length === 1 ? "" : "s"} active
+            {blockingIssues.length > 0
+              ? ` · ${blockingIssues.length} blocker${blockingIssues.length === 1 ? "" : "s"} to resolve`
+              : " · ready to distribute"}
           </p>
         </div>
 
@@ -126,7 +179,7 @@ export function PreFlightReviewCard({
             type="datetime-local"
             value={scheduleInput}
             onChange={(e) => setScheduleInput(e.target.value)}
-            className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
           />
           <button
             type="button"
@@ -137,7 +190,7 @@ export function PreFlightReviewCard({
                 executeNow: !scheduleInput,
               })
             }
-            className="inline-flex items-center gap-2 rounded-md bg-[var(--accent)] px-4 py-2 text-sm font-medium text-white transition-[background-color,opacity] hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            className="inline-flex items-center gap-2 rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-medium text-white transition-[background-color,opacity] hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
           >
             <Send className="h-4 w-4" aria-hidden="true" />
             {isBusy ? "Publishing…" : scheduleInput ? "Schedule Post" : "Publish Now"}
@@ -145,13 +198,13 @@ export function PreFlightReviewCard({
         </div>
       </div>
 
-      {/* Compatibility & Advisories */}
+      {/* Inline Compatibility Blockers & Warnings */}
       {(blockingIssues.length > 0 || warnings.length > 0) && (
         <div className="mt-4 space-y-2" aria-live="polite">
           {blockingIssues.map((issue) => (
             <div
               key={`${issue.platform}-${issue.code}`}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-red-200 bg-[var(--danger-bg)] px-4 py-3 text-sm"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-[var(--danger-bg)] px-4 py-3 text-sm"
             >
               <div className="flex items-start gap-2.5 text-[var(--danger)]">
                 <XCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -164,7 +217,7 @@ export function PreFlightReviewCard({
                 type="button"
                 disabled={isBusy}
                 onClick={() => onUpdateVariant(issue.platform, { is_enabled: false })}
-                className="rounded border border-red-300 bg-white px-2.5 py-1 text-xs font-medium text-[var(--danger)] transition-[background-color] hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                className="rounded-md border border-red-300 bg-white px-2.5 py-1 text-xs font-medium text-[var(--danger)] transition-[background-color] hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
               >
                 Skip {PLATFORM_LABELS[issue.platform]}
               </button>
@@ -174,7 +227,7 @@ export function PreFlightReviewCard({
           {warnings.map((warn) => (
             <div
               key={`${warn.platform}-${warn.code}`}
-              className="flex items-start gap-2.5 rounded-md border border-amber-200 bg-[var(--warn-bg)] px-4 py-2.5 text-sm text-[var(--warn)]"
+              className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-[var(--warn-bg)] px-4 py-2.5 text-sm text-[var(--warn)]"
             >
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <div>
@@ -189,7 +242,7 @@ export function PreFlightReviewCard({
         </div>
       )}
 
-      {/* Progressive Disclosure Platform Strip */}
+      {/* Progressive Disclosure Channel Strip */}
       <div
         role="tablist"
         aria-label="Platform review tabs"
@@ -200,7 +253,7 @@ export function PreFlightReviewCard({
           role="tab"
           aria-selected={activeTab === "overview"}
           onClick={() => setActiveTab("overview")}
-          className={`rounded-md px-3 py-1.5 text-sm font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+          className={`rounded-md px-3 py-1.5 text-[13px] font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
             activeTab === "overview"
               ? "bg-[var(--ink)] text-white"
               : "bg-[var(--surface-subtle)] text-[var(--muted)] hover:text-[var(--ink)]"
@@ -210,7 +263,7 @@ export function PreFlightReviewCard({
         </button>
 
         {post.variants.map((variant) => {
-          const badge = STATUS_BADGE[variant.publish_status] ?? STATUS_BADGE.DRAFT;
+          const meta = STATUS_META[variant.publish_status] ?? STATUS_META.DRAFT;
           const isSelected = activeTab === variant.platform;
           return (
             <button
@@ -219,18 +272,19 @@ export function PreFlightReviewCard({
               role="tab"
               aria-selected={isSelected}
               onClick={() => setActiveTab(variant.platform)}
-              className={`inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm font-medium transition-[color,background-color,border-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+              className={`inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-[13px] font-medium transition-[color,background-color,border-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                 isSelected
-                  ? "border-[var(--accent)] bg-blue-50 text-[var(--accent)]"
+                  ? "border-[var(--accent)] bg-blue-50/70 text-[var(--accent)]"
                   : "border-[var(--border)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--surface-subtle)]"
               } ${!variant.is_enabled ? "opacity-55" : ""}`}
             >
+              <PlatformIcon platform={variant.platform} colored={variant.is_enabled} />
               <span>{PLATFORM_LABELS[variant.platform]}</span>
               {!variant.is_enabled ? (
-                <span className="text-xs text-[var(--muted)]">Skipped</span>
+                <span className="text-[11px] text-[var(--muted)]">Skipped</span>
               ) : (
-                <span className={`rounded px-1.5 py-0.5 text-xs ${badge?.tone ?? ""}`}>
-                  {badge?.label ?? variant.publish_status}
+                <span className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] ${meta?.pill ?? ""}`}>
+                  {meta?.label ?? "Draft"}
                 </span>
               )}
             </button>
@@ -238,264 +292,277 @@ export function PreFlightReviewCard({
         })}
       </div>
 
-      {/* Overview vs Single-Platform Editor */}
+      {/* Unified Summary View: Native Preview + Balanced Status Grid */}
       {activeTab === "overview" && primaryVariant ? (
-        <div className="mt-5 space-y-4">
-          <div className="rounded-md border border-[var(--border)] bg-[var(--bg)] p-4">
-            <div className="mb-2 flex items-center justify-between gap-2 text-xs text-[var(--muted)]">
-              <span>
-                Preview ({PLATFORM_LABELS[primaryVariant.platform]} ·{" "}
-                <span className="font-mono-metrics">
-                  {primaryVariant.adapted_text.length} /{" "}
-                  {PLATFORM_CHAR_LIMITS[primaryVariant.platform]}
-                </span>{" "}
-                chars)
-              </span>
-              {isExactLocked ? (
-                <span className="inline-flex items-center gap-1 font-medium text-[var(--ink)]">
-                  <Lock className="h-3.5 w-3.5" aria-hidden="true" />
-                  Verbatim Exact Lock
-                </span>
-              ) : null}
-            </div>
-            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-[var(--ink)]">
-              {primaryVariant.adapted_text || "Media-only post (no caption text)."}
-            </p>
-            {primaryVariant.seo_keywords.length > 0 ? (
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {primaryVariant.seo_keywords.map((kw) => (
-                  <span
-                    key={kw}
-                    className="rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 text-xs text-[var(--muted)]"
-                  >
-                    {kw}
-                  </span>
-                ))}
-              </div>
-            ) : null}
-          </div>
+        <div className="mt-5 space-y-5">
+          <NativePreviewMockup
+            variant={primaryVariant}
+            workspaceName={workspaceName}
+            media={uploadedMedia}
+          />
 
-          {/* Publish Status Outcomes */}
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            {post.variants.map((v) => (
-              <div
-                key={v.id}
-                className="flex items-center justify-between gap-3 rounded-md border border-[var(--border)] px-3.5 py-2.5 text-sm"
-              >
-                <div className="min-w-0">
-                  <p className="font-medium text-[var(--ink)]">{PLATFORM_LABELS[v.platform]}</p>
-                  <p className="truncate font-mono-metrics text-xs text-[var(--muted)]">
+          <div className={`grid gap-3 ${gridColsClass}`}>
+            {post.variants.map((v) => {
+              const meta = STATUS_META[v.publish_status] ?? STATUS_META.DRAFT;
+              return (
+                <div
+                  key={v.id}
+                  className="flex flex-col justify-between gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--bg)]/60 p-3.5 text-sm"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <PlatformIcon
+                        platform={v.platform}
+                        colored={v.is_enabled}
+                        className="h-4 w-4 shrink-0"
+                      />
+                      <p className="font-medium text-[var(--ink)]">{PLATFORM_LABELS[v.platform]}</p>
+                    </div>
+                    {isPostAlreadySent && v.publish_status === "PUBLISHED" ? (
+                      <CheckCircle2 className="h-4 w-4 text-[var(--ok)]" aria-hidden="true" />
+                    ) : (
+                      <span
+                        className={`inline-flex items-center gap-1.5 text-xs ${
+                          !v.is_enabled ? "text-[var(--muted)]" : "text-[var(--ink)]"
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            !v.is_enabled ? "bg-slate-300" : meta?.dot ?? "bg-slate-400"
+                          }`}
+                        />
+                        {!v.is_enabled ? "Skipped" : meta?.label ?? "Draft"}
+                      </span>
+                    )}
+                  </div>
+
+                  <p className="truncate text-xs text-[var(--muted)]">
                     {!v.is_enabled
-                      ? "Skipped"
-                      : v.error_message || v.publish_status}
+                      ? "Excluded from this run"
+                      : v.error_message ||
+                        (v.compatibility.errors.length > 0
+                          ? v.compatibility.errors[0]?.message
+                          : `${v.adapted_text.length} / ${PLATFORM_CHAR_LIMITS[v.platform]} chars`)}
                   </p>
-                </div>
 
-                {v.publish_status === "ASSISTED_READY" && v.release_url ? (
-                  <div className="flex shrink-0 items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleCopyText(v.id, v.adapted_text)}
-                      className="inline-flex items-center gap-1 rounded border border-[var(--border)] px-2 py-1 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-                    >
-                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                      {copiedId === v.id ? "Copied" : "Copy"}
-                    </button>
+                  {v.publish_status === "ASSISTED_READY" && v.release_url ? (
+                    <div className="flex items-center gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={() => handleCopyText(v.id, v.adapted_text)}
+                        className="inline-flex items-center gap-1 rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                      >
+                        <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                        {copiedId === v.id ? "Copied" : "Copy"}
+                      </button>
+                      <a
+                        href={v.release_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 rounded bg-[var(--accent)] px-2.5 py-1 text-xs font-medium text-white hover:bg-[var(--accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                      >
+                        Open X Intent
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      </a>
+                    </div>
+                  ) : v.release_url ? (
                     <a
                       href={v.release_url}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded bg-[var(--accent)] px-2.5 py-1 text-xs font-medium text-white hover:bg-[var(--accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
                     >
-                      Open X Intent
+                      View Live
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                     </a>
-                  </div>
-                ) : v.release_url ? (
-                  <a
-                    href={v.release_url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-                  >
-                    View Live
-                    <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                  </a>
-                ) : isPostAlreadySent && v.publish_status === "PUBLISHED" ? (
-                  <CheckCircle2 className="h-4 w-4 text-[var(--ok)]" aria-hidden="true" />
-                ) : null}
-              </div>
-            ))}
+                  ) : null}
+                </div>
+              );
+            })}
           </div>
         </div>
       ) : null}
 
-      {/* Focused Single-Platform Editor */}
+      {/* Single-Platform Split Editor + Live Native Mockup */}
       {selectedVariant ? (
-        <div className="mt-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-[var(--ink)]">
-              <input
-                type="checkbox"
-                checked={selectedVariant.is_enabled}
-                onChange={(e) =>
-                  onUpdateVariant(selectedVariant.platform, { is_enabled: e.target.checked })
-                }
-                className="h-4 w-4 rounded border-[var(--border)] accent-[var(--accent)]"
-              />
-              Publish to {PLATFORM_LABELS[selectedVariant.platform]}
-            </label>
-
-            <span className="font-mono-metrics text-xs text-[var(--muted)]">
-              {(draftEdits[selectedVariant.platform]?.text ?? selectedVariant.adapted_text).length}{" "}
-              / {PLATFORM_CHAR_LIMITS[selectedVariant.platform]} chars
-            </span>
-          </div>
-
-          {selectedVariant.platform === "youtube" ? (
-            <div>
-              <label
-                htmlFor="variant-yt-title"
-                className="mb-1 block text-sm font-medium text-[var(--ink)]"
-              >
-                YouTube Title
+        <div className="mt-5 grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-medium text-[var(--ink)]">
+                <input
+                  type="checkbox"
+                  checked={selectedVariant.is_enabled}
+                  onChange={(e) =>
+                    onUpdateVariant(selectedVariant.platform, { is_enabled: e.target.checked })
+                  }
+                  className="h-4 w-4 rounded border-[var(--border)] accent-[var(--accent)]"
+                />
+                Publish to {PLATFORM_LABELS[selectedVariant.platform]}
               </label>
-              <input
-                id="variant-yt-title"
-                type="text"
-                maxLength={100}
-                value={draftEdits[selectedVariant.platform]?.title ?? selectedVariant.title ?? ""}
+
+              <span className="font-mono-metrics text-xs text-[var(--muted)]">
+                {(draftEdits[selectedVariant.platform]?.text ?? selectedVariant.adapted_text).length}{" "}
+                / {PLATFORM_CHAR_LIMITS[selectedVariant.platform]} chars
+              </span>
+            </div>
+
+            {selectedVariant.platform === "youtube" ? (
+              <div>
+                <label
+                  htmlFor="variant-yt-title"
+                  className="mb-1 block text-[13px] font-medium text-[var(--ink)]"
+                >
+                  YouTube Title
+                </label>
+                <input
+                  id="variant-yt-title"
+                  type="text"
+                  maxLength={100}
+                  value={draftEdits[selectedVariant.platform]?.title ?? selectedVariant.title ?? ""}
+                  onChange={(e) =>
+                    setDraftEdits((prev) => ({
+                      ...prev,
+                      [selectedVariant.platform]: {
+                        ...prev[selectedVariant.platform],
+                        title: e.target.value,
+                      },
+                    }))
+                  }
+                  placeholder="Concise searchable title…"
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                />
+              </div>
+            ) : null}
+
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <label
+                  htmlFor="variant-text-editor"
+                  className="text-[13px] font-medium text-[var(--ink)]"
+                >
+                  {PLATFORM_LABELS[selectedVariant.platform]} Copy
+                </label>
+                {isExactLocked ? (
+                  <span className="inline-flex items-center gap-1 text-xs text-[var(--muted)]">
+                    <Lock className="h-3 w-3" aria-hidden="true" />
+                    Locked by Exact Mode
+                  </span>
+                ) : null}
+              </div>
+              <textarea
+                id="variant-text-editor"
+                rows={5}
+                readOnly={isExactLocked}
+                value={draftEdits[selectedVariant.platform]?.text ?? selectedVariant.adapted_text}
                 onChange={(e) =>
                   setDraftEdits((prev) => ({
                     ...prev,
                     [selectedVariant.platform]: {
                       ...prev[selectedVariant.platform],
-                      title: e.target.value,
+                      text: e.target.value,
                     },
                   }))
                 }
-                placeholder="Concise searchable title…"
-                className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                className={`w-full rounded-lg border border-[var(--border)] px-3 py-2 text-sm leading-relaxed text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                  isExactLocked ? "bg-[var(--bg)] text-[var(--muted)]" : "bg-[var(--surface)]"
+                }`}
               />
             </div>
-          ) : null}
 
-          <div>
-            <div className="mb-1 flex items-center justify-between">
-              <label
-                htmlFor="variant-text-editor"
-                className="text-sm font-medium text-[var(--ink)]"
-              >
-                {PLATFORM_LABELS[selectedVariant.platform]} Copy
-              </label>
-              {isExactLocked ? (
-                <span className="inline-flex items-center gap-1 text-xs text-[var(--muted)]">
-                  <Lock className="h-3 w-3" aria-hidden="true" />
-                  Locked by Exact Mode
-                </span>
-              ) : null}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="variant-keywords"
+                  className="mb-1 block text-[13px] font-medium text-[var(--ink)]"
+                >
+                  Semantic SEO Keywords
+                </label>
+                <input
+                  id="variant-keywords"
+                  type="text"
+                  value={
+                    draftEdits[selectedVariant.platform]?.keywords ??
+                    selectedVariant.seo_keywords.join(", ")
+                  }
+                  onChange={(e) =>
+                    setDraftEdits((prev) => ({
+                      ...prev,
+                      [selectedVariant.platform]: {
+                        ...prev[selectedVariant.platform],
+                        keywords: e.target.value,
+                      },
+                    }))
+                  }
+                  placeholder="systems design, latency…"
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="variant-alt-text"
+                  className="mb-1 block text-[13px] font-medium text-[var(--ink)]"
+                >
+                  Image Alt Text
+                </label>
+                <input
+                  id="variant-alt-text"
+                  type="text"
+                  maxLength={1000}
+                  value={draftEdits[selectedVariant.platform]?.alt ?? selectedVariant.alt_text ?? ""}
+                  onChange={(e) =>
+                    setDraftEdits((prev) => ({
+                      ...prev,
+                      [selectedVariant.platform]: {
+                        ...prev[selectedVariant.platform],
+                        alt: e.target.value,
+                      },
+                    }))
+                  }
+                  placeholder="Describe key visuals clearly…"
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                />
+              </div>
             </div>
-            <textarea
-              id="variant-text-editor"
-              rows={5}
-              readOnly={isExactLocked}
-              value={draftEdits[selectedVariant.platform]?.text ?? selectedVariant.adapted_text}
-              onChange={(e) =>
-                setDraftEdits((prev) => ({
-                  ...prev,
-                  [selectedVariant.platform]: {
-                    ...prev[selectedVariant.platform],
-                    text: e.target.value,
-                  },
-                }))
-              }
-              className={`w-full rounded-md border border-[var(--border)] px-3 py-2 text-sm leading-relaxed text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
-                isExactLocked ? "bg-[var(--bg)] text-[var(--muted)]" : "bg-[var(--surface)]"
-              }`}
+
+            <div className="flex justify-end">
+              <button
+                type="button"
+                disabled={isBusy || !draftEdits[selectedVariant.platform]}
+                onClick={async () => {
+                  const edit = draftEdits[selectedVariant.platform];
+                  if (!edit) return;
+                  await onUpdateVariant(selectedVariant.platform, {
+                    ...(edit.text !== undefined && !isExactLocked ? { adapted_text: edit.text } : {}),
+                    ...(edit.title !== undefined ? { title: edit.title } : {}),
+                    ...(edit.alt !== undefined ? { alt_text: edit.alt } : {}),
+                    ...(edit.keywords !== undefined
+                      ? {
+                          seo_keywords: edit.keywords
+                            .split(",")
+                            .map((s) => s.trim())
+                            .filter(Boolean),
+                        }
+                      : {}),
+                  });
+                }}
+                className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm font-medium text-[var(--ink)] transition-[background-color,opacity] hover:bg-[var(--surface-subtle)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              >
+                Save Platform Override
+              </button>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-[var(--muted)]">Live Feed Preview</p>
+            <NativePreviewMockup
+              variant={selectedVariant}
+              workspaceName={workspaceName}
+              media={uploadedMedia}
+              overrideText={draftEdits[selectedVariant.platform]?.text}
+              overrideTitle={draftEdits[selectedVariant.platform]?.title}
             />
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="variant-keywords"
-                className="mb-1 block text-sm font-medium text-[var(--ink)]"
-              >
-                Semantic SEO Keywords (comma-separated)
-              </label>
-              <input
-                id="variant-keywords"
-                type="text"
-                value={
-                  draftEdits[selectedVariant.platform]?.keywords ??
-                  selectedVariant.seo_keywords.join(", ")
-                }
-                onChange={(e) =>
-                  setDraftEdits((prev) => ({
-                    ...prev,
-                    [selectedVariant.platform]: {
-                      ...prev[selectedVariant.platform],
-                      keywords: e.target.value,
-                    },
-                  }))
-                }
-                placeholder="systems design, latency, observability…"
-                className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="variant-alt-text"
-                className="mb-1 block text-sm font-medium text-[var(--ink)]"
-              >
-                Image Alt Text (Accessibility + Indexing)
-              </label>
-              <input
-                id="variant-alt-text"
-                type="text"
-                maxLength={1000}
-                value={draftEdits[selectedVariant.platform]?.alt ?? selectedVariant.alt_text ?? ""}
-                onChange={(e) =>
-                  setDraftEdits((prev) => ({
-                    ...prev,
-                    [selectedVariant.platform]: {
-                      ...prev[selectedVariant.platform],
-                      alt: e.target.value,
-                    },
-                  }))
-                }
-                placeholder="Describe key visual elements clearly…"
-                className="w-full rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-              />
-            </div>
-          </div>
-
-          <div className="flex justify-end">
-            <button
-              type="button"
-              disabled={isBusy || !draftEdits[selectedVariant.platform]}
-              onClick={async () => {
-                const edit = draftEdits[selectedVariant.platform];
-                if (!edit) return;
-                await onUpdateVariant(selectedVariant.platform, {
-                  ...(edit.text !== undefined && !isExactLocked ? { adapted_text: edit.text } : {}),
-                  ...(edit.title !== undefined ? { title: edit.title } : {}),
-                  ...(edit.alt !== undefined ? { alt_text: edit.alt } : {}),
-                  ...(edit.keywords !== undefined
-                    ? {
-                        seo_keywords: edit.keywords
-                          .split(",")
-                          .map((s) => s.trim())
-                          .filter(Boolean),
-                      }
-                    : {}),
-                });
-              }}
-              className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm font-medium text-[var(--ink)] transition-[background-color,opacity] hover:bg-[var(--surface-subtle)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-            >
-              Save Platform Override
-            </button>
           </div>
         </div>
       ) : null}
