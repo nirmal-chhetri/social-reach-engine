@@ -10,11 +10,16 @@ from fastapi import Depends, Header, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from sre.adapters.social.registry import SocialAdapterRegistry
 from sre.adapters.storage.r2 import StorageClientProtocol
 from sre.core.config import Settings
 from sre.core.logging import workspace_id_ctx
+from sre.core.security import TokenVault
 from sre.db.models import Workspace
 from sre.services.media import MediaService
+from sre.services.posts import PostService
+from sre.services.publisher import PublishOrchestrator
+from sre.services.vault import SocialAccountVaultService
 
 
 def get_app_settings(request: Request) -> Settings:
@@ -47,6 +52,30 @@ def get_media_service(
 ) -> MediaService:
     """Construct MediaService bound to active storage adapter and size limits."""
     return MediaService(storage, max_upload_bytes=settings.max_upload_bytes)
+
+
+def get_post_service() -> PostService:
+    """Construct stateless PostService."""
+    return PostService()
+
+
+def get_publish_orchestrator(
+    request: Request,
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> PublishOrchestrator:
+    """Construct PublishOrchestrator backed by active social adapter registry and Vault."""
+    registry: SocialAdapterRegistry = request.app.state.social_registry
+    vault = TokenVault(
+        active_key_id=settings.token_encryption_key_id,
+        active_key_b64=settings.token_encryption_key.get_secret_value(),
+        legacy_keys_b64=settings.token_encryption_legacy_keys or None,
+    )
+    return PublishOrchestrator(
+        registry=registry,
+        vault_service=SocialAccountVaultService(vault),
+        r2_public_base_url=settings.r2_public_base_url,
+        allowed_media_hosts=settings.allowed_media_hosts,
+    )
 
 
 async def get_current_workspace_id(

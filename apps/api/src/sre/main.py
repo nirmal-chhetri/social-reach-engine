@@ -6,11 +6,13 @@ import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
+import httpx
 import redis.asyncio as redis_async
 from fastapi import FastAPI, Request, Response
 
+from sre.adapters.social.registry import SocialAdapterRegistry
 from sre.adapters.storage.r2 import R2StorageClient, StorageClientProtocol
-from sre.api.routes import health, media
+from sre.api.routes import health, media, posts
 from sre.core.config import Settings, get_settings
 from sre.core.logging import configure_logging, request_id_ctx, workspace_id_ctx
 from sre.db.session import create_engine_and_sessionmaker
@@ -21,6 +23,7 @@ def create_app(
     settings: Settings | None = None,
     storage_override: StorageClientProtocol | None = None,
     redis_override: object | None = None,
+    social_http_client_override: httpx.AsyncClient | None = None,
     enforce_r2_readiness: bool = False,
 ) -> FastAPI:
     """Build and configure the FastAPI application instance."""
@@ -61,9 +64,23 @@ def create_app(
         else:
             app_instance.state.redis = None
 
+        owned_http_client: httpx.AsyncClient | None = None
+        if social_http_client_override is not None:
+            social_http = social_http_client_override
+        else:
+            owned_http_client = httpx.AsyncClient(
+                timeout=httpx.Timeout(connect=5.0, read=15.0, write=30.0, pool=5.0)
+            )
+            social_http = owned_http_client
+        app_instance.state.social_registry = SocialAdapterRegistry.build_default(
+            social_http, allowed_media_hosts=resolved_settings.allowed_media_hosts
+        )
+
         try:
             yield
         finally:
+            if owned_http_client is not None:
+                await owned_http_client.aclose()
             if owned_redis is not None:
                 await owned_redis.aclose()
             await engine.dispose()
@@ -92,6 +109,7 @@ def create_app(
 
     app.include_router(health.router)
     app.include_router(media.router)
+    app.include_router(posts.router)
     return app
 
 

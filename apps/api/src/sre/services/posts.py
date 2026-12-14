@@ -1,0 +1,288 @@
+"""Post preparation, Exact Mode guardrails, variant editing, and publish scheduling."""
+
+from __future__ import annotations
+
+import hashlib
+import uuid
+from dataclasses import asdict
+from datetime import UTC, datetime
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from sre.db.models import (
+    MediaAsset,
+    PlatformKind,
+    Post,
+    PostMediaAsset,
+    PostVariant,
+    PublishStatus,
+    SocialAccount,
+    UserMode,
+)
+from sre.services.compatibility import (
+    CompatibilityIssue,
+    MediaSpec,
+    assert_exact_mode_invariant,
+    check_platform_compatibility,
+)
+
+
+class PostValidationError(ValueError):
+    """Raised when a post violates mode invariants, media state, or compatibility rules."""
+
+
+class PostNotFoundError(LookupError):
+    """Raised when a post or variant does not exist in the requested workspace."""
+
+
+def compute_idempotency_key(*, variant_id: uuid.UUID, scheduled_for: datetime) -> str:
+    """Derive a deterministic SHA-256 idempotency key for a scheduled publish run."""
+    epoch = int(scheduled_for.astimezone(UTC).timestamp())
+    raw = f"{variant_id}:{epoch}".encode("ascii")
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _serialize_compatibility(
+    issues: list[CompatibilityIssue],
+) -> dict[str, list[dict[str, str | None]]]:
+    errors = [asdict(i) for i in issues if i.severity == "error"]
+    warnings = [asdict(i) for i in issues if i.severity == "warning"]
+    return {"errors": errors, "warnings": warnings}
+
+
+class PostService:
+    """Coordinates post creation, progressive-disclosure edits, and publish readiness."""
+
+    async def _load_ordered_media(
+        self, session: AsyncSession, *, workspace_id: uuid.UUID, media_ids: list[uuid.UUID]
+    ) -> list[MediaAsset]:
+        if not media_ids:
+            return []
+        stmt = select(MediaAsset).where(
+            MediaAsset.workspace_id == workspace_id,
+            MediaAsset.id.in_(media_ids),
+        )
+        rows = {asset.id: asset for asset in (await session.execute(stmt)).scalars()}
+        ordered: list[MediaAsset] = []
+        for mid in media_ids:
+            asset = rows.get(mid)
+            if asset is None:
+                raise PostValidationError(f"Media asset {mid} not found in workspace")
+            if not asset.upload_verified:
+                raise PostValidationError(f"Media asset {mid} has not completed R2 verification")
+            ordered.append(asset)
+        return ordered
+
+    async def _get_post_media(
+        self, session: AsyncSession, *, post_id: uuid.UUID
+    ) -> list[MediaAsset]:
+        stmt = (
+            select(MediaAsset)
+            .join(PostMediaAsset, PostMediaAsset.media_asset_id == MediaAsset.id)
+            .where(PostMediaAsset.post_id == post_id)
+            .order_by(PostMediaAsset.sort_order.asc())
+        )
+        return list((await session.execute(stmt)).scalars())
+
+    async def prepare_post(
+        self,
+        session: AsyncSession,
+        *,
+        workspace_id: uuid.UUID,
+        mode: UserMode,
+        raw_text: str,
+        source_url: str | None,
+        media_asset_ids: list[uuid.UUID],
+        target_platforms: list[PlatformKind],
+        made_with_ai: bool = False,
+        platform_titles: dict[PlatformKind, str] | None = None,
+    ) -> Post:
+        """Create a draft Post and per-platform variants with deterministic compatibility checks."""
+        if not target_platforms:
+            raise PostValidationError("At least one target platform is required")
+        dedup_platforms = list(dict.fromkeys(target_platforms))
+        media_assets = await self._load_ordered_media(
+            session, workspace_id=workspace_id, media_ids=media_asset_ids
+        )
+        media_specs = [
+            MediaSpec(
+                mime_type=a.mime_type,
+                duration_sec=a.duration_sec,
+                alt_text=a.generated_alt,
+            )
+            for a in media_assets
+        ]
+
+        post = Post(
+            workspace_id=workspace_id,
+            mode=mode,
+            raw_text=raw_text,
+            source_url=source_url,
+            made_with_ai=made_with_ai,
+            status="draft",
+        )
+        session.add(post)
+        await session.flush()
+
+        for idx, asset in enumerate(media_assets):
+            session.add(PostMediaAsset(post_id=post.id, media_asset_id=asset.id, sort_order=idx))
+
+        acct_stmt = select(SocialAccount).where(
+            SocialAccount.workspace_id == workspace_id,
+            SocialAccount.platform.in_(dedup_platforms),
+            SocialAccount.status == "active",
+        )
+        accounts_by_platform: dict[PlatformKind, SocialAccount] = {
+            acct.platform: acct for acct in (await session.execute(acct_stmt)).scalars()
+        }
+
+        titles = platform_titles or {}
+        for platform in dedup_platforms:
+            adapted_text = raw_text
+            assert_exact_mode_invariant(mode=mode, raw_text=raw_text, adapted_text=adapted_text)
+            title = titles.get(platform)
+            issues = check_platform_compatibility(
+                platform=platform, text=adapted_text, title=title, media=media_specs
+            )
+            variant_id = uuid.uuid4()
+            acct = accounts_by_platform.get(platform)
+            variant = PostVariant(
+                id=variant_id,
+                workspace_id=workspace_id,
+                post_id=post.id,
+                social_account_id=acct.id if acct is not None else None,
+                platform=platform,
+                is_enabled=True,
+                adapted_text=adapted_text,
+                title=title,
+                compatibility=_serialize_compatibility(issues),
+                idempotency_key=f"draft:{variant_id}",
+                publish_status=PublishStatus.DRAFT,
+            )
+            session.add(variant)
+
+        await session.flush()
+        return await self.get_post(session, workspace_id=workspace_id, post_id=post.id)
+
+    async def get_post(
+        self, session: AsyncSession, *, workspace_id: uuid.UUID, post_id: uuid.UUID
+    ) -> Post:
+        """Load a Post and its variants strictly scoped by workspace_id."""
+        stmt = (
+            select(Post)
+            .options(selectinload(Post.variants))
+            .where(Post.id == post_id, Post.workspace_id == workspace_id)
+        )
+        post = (await session.execute(stmt)).scalar_one_or_none()
+        if post is None:
+            raise PostNotFoundError("Post not found in workspace")
+        return post
+
+    async def update_variant(
+        self,
+        session: AsyncSession,
+        *,
+        workspace_id: uuid.UUID,
+        post_id: uuid.UUID,
+        platform: PlatformKind,
+        is_enabled: bool | None = None,
+        adapted_text: str | None = None,
+        title: str | None = None,
+        seo_keywords: list[str] | None = None,
+        alt_text: str | None = None,
+    ) -> PostVariant:
+        """Apply single-platform edits from the Pre-Flight Review Card and re-validate rules."""
+        post = await self.get_post(session, workspace_id=workspace_id, post_id=post_id)
+        variant = next((v for v in post.variants if v.platform == platform), None)
+        if variant is None:
+            raise PostNotFoundError(f"Variant for platform {platform.value} not found")
+        if variant.publish_status not in (PublishStatus.DRAFT, PublishStatus.FAILED):
+            raise PostValidationError(
+                f"Cannot edit variant while in status {variant.publish_status.value}"
+            )
+
+        if adapted_text is not None:
+            if post.mode == UserMode.EXACT and adapted_text != post.raw_text:
+                raise PostValidationError(
+                    "Cannot modify adapted_text while Exact Mode is active; switch off Exact Mode first."
+                )
+            variant.adapted_text = adapted_text
+        if is_enabled is not None:
+            variant.is_enabled = is_enabled
+        if title is not None:
+            variant.title = title
+        if seo_keywords is not None:
+            variant.seo_keywords = list(seo_keywords)
+        if alt_text is not None:
+            variant.alt_text = alt_text
+
+        media_assets = await self._get_post_media(session, post_id=post.id)
+        specs = [
+            MediaSpec(
+                mime_type=a.mime_type,
+                duration_sec=a.duration_sec,
+                alt_text=variant.alt_text or a.generated_alt,
+            )
+            for a in media_assets
+        ]
+        issues = check_platform_compatibility(
+            platform=platform,
+            text=variant.adapted_text,
+            title=variant.title,
+            media=specs,
+            tags=variant.seo_keywords,
+        )
+        variant.compatibility = _serialize_compatibility(issues)
+        await session.flush()
+        return variant
+
+    async def schedule_post(
+        self,
+        session: AsyncSession,
+        *,
+        workspace_id: uuid.UUID,
+        post_id: uuid.UUID,
+        scheduled_for: datetime | None = None,
+    ) -> Post:
+        """Verify zero compatibility errors on enabled variants and assign idempotency keys."""
+        post = await self.get_post(session, workspace_id=workspace_id, post_id=post_id)
+        enabled_variants = [v for v in post.variants if v.is_enabled]
+        if not enabled_variants:
+            raise PostValidationError("At least one platform variant must be enabled to publish")
+
+        blocking_errors: list[str] = []
+        for variant in enabled_variants:
+            assert_exact_mode_invariant(
+                mode=post.mode, raw_text=post.raw_text, adapted_text=variant.adapted_text
+            )
+            errors = variant.compatibility.get("errors", [])
+            if errors:
+                codes = ", ".join(str(e.get("code", "ERROR")) for e in errors)
+                blocking_errors.append(f"{variant.platform.value}: {codes}")
+
+        if blocking_errors:
+            raise PostValidationError(
+                f"Resolve compatibility errors before publishing: {'; '.join(blocking_errors)}"
+            )
+
+        target_time = (scheduled_for or datetime.now(UTC)).astimezone(UTC)
+        for variant in enabled_variants:
+            if variant.publish_status in (
+                PublishStatus.PUBLISHED,
+                PublishStatus.UNKNOWN_OUTCOME,
+                PublishStatus.ASSISTED_READY,
+            ):
+                continue
+            variant.scheduled_for = target_time
+            variant.idempotency_key = compute_idempotency_key(
+                variant_id=variant.id, scheduled_for=target_time
+            )
+            variant.publish_status = PublishStatus.SCHEDULED
+            variant.error_code = None
+            variant.error_message = None
+
+        post.status = "scheduled"
+        await session.flush()
+        return post
