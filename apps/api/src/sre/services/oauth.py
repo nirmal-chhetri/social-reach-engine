@@ -217,6 +217,10 @@ class OAuthService:
         if token_resp.status_code >= 400:
             raise OAuthFlowError(f"LinkedIn token exchange failed: {token_resp.status_code}")
         tok = token_resp.json()
+        if "access_token" not in tok:
+            raise OAuthFlowError(
+                str(tok.get("error_description") or "LinkedIn missing access_token")
+            )
         access_token = str(tok["access_token"])
         refresh_token = str(tok["refresh_token"]) if tok.get("refresh_token") else None
         expires_at = datetime.now(UTC) + timedelta(seconds=int(tok.get("expires_in", 5184000)))
@@ -228,6 +232,8 @@ class OAuthService:
         if profile_resp.status_code >= 400:
             raise OAuthFlowError("LinkedIn userinfo fetch failed")
         prof = profile_resp.json()
+        if "sub" not in prof:
+            raise OAuthFlowError("LinkedIn userinfo missing sub")
         return await self._vault_service.upsert_account(
             session,
             workspace_id=record.workspace_id,
@@ -255,7 +261,12 @@ class OAuthService:
         )
         if short_resp.status_code >= 400:
             raise OAuthFlowError(f"Meta token exchange failed: {short_resp.status_code}")
-        short_tok = str(short_resp.json()["access_token"])
+        short_data = short_resp.json()
+        if "access_token" not in short_data:
+            raise OAuthFlowError(
+                str(short_data.get("error", "Meta token response missing access_token"))
+            )
+        short_tok = str(short_data["access_token"])
 
         long_resp = await self._http.get(
             f"https://graph.facebook.com/{META_GRAPH_API_VERSION}/oauth/access_token",
@@ -269,6 +280,8 @@ class OAuthService:
         if long_resp.status_code >= 400:
             raise OAuthFlowError("Meta 60-day token exchange failed")
         long_data = long_resp.json()
+        if "access_token" not in long_data:
+            raise OAuthFlowError("Meta 60-day exchange response missing access_token")
         long_tok = str(long_data["access_token"])
         expires_at = datetime.now(UTC) + timedelta(days=59)
 
@@ -279,6 +292,8 @@ class OAuthService:
         if me_resp.status_code >= 400:
             raise OAuthFlowError("Meta profile fetch failed")
         me = me_resp.json()
+        if "id" not in me:
+            raise OAuthFlowError("Meta profile response missing id")
         return await self._vault_service.upsert_account(
             session,
             workspace_id=record.workspace_id,
@@ -308,6 +323,10 @@ class OAuthService:
         if tok_resp.status_code >= 400:
             raise OAuthFlowError(f"YouTube token exchange failed: {tok_resp.status_code}")
         tok = tok_resp.json()
+        if "access_token" not in tok:
+            raise OAuthFlowError(
+                str(tok.get("error_description") or "YouTube token missing access_token")
+            )
         access_token = str(tok["access_token"])
         refresh_token = str(tok["refresh_token"]) if tok.get("refresh_token") else None
         expires_at = datetime.now(UTC) + timedelta(seconds=int(tok.get("expires_in", 3599)))

@@ -106,9 +106,14 @@ class PostService:
         """Create a draft Post and per-platform variants with deterministic compatibility checks."""
         if not target_platforms:
             raise PostValidationError("At least one target platform is required")
+        if not raw_text.strip() and not media_asset_ids and not (source_url and source_url.strip()):
+            raise PostValidationError(
+                "Post requires non-empty copy, a source URL, or verified media"
+            )
         dedup_platforms = list(dict.fromkeys(target_platforms))
+        dedup_media_ids = list(dict.fromkeys(media_asset_ids))
         media_assets = await self._load_ordered_media(
-            session, workspace_id=workspace_id, media_ids=media_asset_ids
+            session, workspace_id=workspace_id, media_ids=dedup_media_ids
         )
 
         post = Post(
@@ -219,7 +224,11 @@ class PostService:
         variant = next((v for v in post.variants if v.platform == platform), None)
         if variant is None:
             raise PostNotFoundError(f"Variant for platform {platform.value} not found")
-        if variant.publish_status not in (PublishStatus.DRAFT, PublishStatus.FAILED):
+        if variant.publish_status not in (
+            PublishStatus.DRAFT,
+            PublishStatus.FAILED,
+            PublishStatus.SCHEDULED,
+        ):
             raise PostValidationError(
                 f"Cannot edit variant while in status {variant.publish_status.value}"
             )
@@ -288,7 +297,10 @@ class PostService:
                 f"Resolve compatibility errors before publishing: {'; '.join(blocking_errors)}"
             )
 
-        target_time = (scheduled_for or datetime.now(UTC)).astimezone(UTC)
+        raw_target = scheduled_for or datetime.now(UTC)
+        if raw_target.tzinfo is None:
+            raw_target = raw_target.replace(tzinfo=UTC)
+        target_time = raw_target.astimezone(UTC)
         for variant in enabled_variants:
             if variant.publish_status in (
                 PublishStatus.PUBLISHED,

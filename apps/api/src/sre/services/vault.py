@@ -21,6 +21,7 @@ class DecryptedSocialCredentials:
     workspace_id: uuid.UUID
     platform: PlatformKind
     external_account_id: str
+    account_handle: str | None
     access_token: str
     refresh_token: str | None
     token_expires_at: datetime | None
@@ -67,11 +68,13 @@ class SocialAccountVaultService:
 
         if existing is not None:
             existing.display_name = display_name
-            existing.account_handle = account_handle
+            if account_handle is not None:
+                existing.account_handle = account_handle
             existing.encrypted_access_token = enc_access
-            existing.encrypted_refresh_token = enc_refresh
+            if enc_refresh is not None:
+                existing.encrypted_refresh_token = enc_refresh
             existing.token_expires_at = token_expires_at
-            existing.scopes = list(scopes or [])
+            existing.scopes = list(scopes or existing.scopes)
             existing.status = "active"
             await session.flush()
             return existing
@@ -127,6 +130,7 @@ class SocialAccountVaultService:
             workspace_id=account.workspace_id,
             platform=account.platform,
             external_account_id=account.external_account_id,
+            account_handle=account.account_handle,
             access_token=access,
             refresh_token=refresh,
             token_expires_at=account.token_expires_at,

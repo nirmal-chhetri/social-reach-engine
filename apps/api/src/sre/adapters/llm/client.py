@@ -49,14 +49,15 @@ def _format_srt_timestamp(seconds: float) -> str:
 def segments_to_srt(segments: list[dict[str, Any]]) -> str:
     """Render Whisper verbose_json segments cleanly into standard SubRip (.srt) format."""
     blocks: list[str] = []
-    for idx, seg in enumerate(segments, start=1):
+    for seg in segments:
         text = str(seg.get("text", "")).strip()
         if not text:
             continue
+        cue_index = len(blocks) + 1
         start_s = float(seg.get("start", 0.0))
         end_s = float(seg.get("end", start_s + 1.0))
         blocks.append(
-            f"{idx}\n{_format_srt_timestamp(start_s)} --> {_format_srt_timestamp(end_s)}\n{text}"
+            f"{cue_index}\n{_format_srt_timestamp(start_s)} --> {_format_srt_timestamp(end_s)}\n{text}"
         )
     return "\n\n".join(blocks) + ("\n" if blocks else "")
 

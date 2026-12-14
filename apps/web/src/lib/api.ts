@@ -69,6 +69,16 @@ export const apiClient = {
     return requestJson(`/v1/oauth/${platform}/start`, { workspaceId });
   },
 
+  completeOAuthCallback(
+    workspaceId: string,
+    platform: PlatformKind,
+    code: string,
+    state: string
+  ): Promise<{ account_id: string; platform: PlatformKind; display_name: string }> {
+    const qs = new URLSearchParams({ code, state });
+    return requestJson(`/v1/oauth/${platform}/callback?${qs.toString()}`, { workspaceId });
+  },
+
   async uploadMediaDirect(
     workspaceId: string,
     file: File

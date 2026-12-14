@@ -23,6 +23,11 @@ ALLOWED_MEDIA_MIME_TYPES: frozenset[str] = frozenset(
         "image/webp",
         "video/mp4",
         "video/quicktime",
+        "video/webm",
+        "audio/mpeg",
+        "audio/mp4",
+        "audio/wav",
+        "audio/webm",
         "text/plain",
         "application/x-subrip",
     }

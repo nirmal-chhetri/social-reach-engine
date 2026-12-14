@@ -5,6 +5,7 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
+import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -158,6 +159,7 @@ class PublishOrchestrator:
                 return variant
             access_token = creds.access_token
             external_account_id = creds.external_account_id
+            account_handle = creds.account_handle
 
         media_payloads = await self._load_media_payloads(session, post_id=variant.post_id)
         variant_payload = VariantPayload(
@@ -179,7 +181,16 @@ class PublishOrchestrator:
                 break
 
             if state in (PublishStatus.DRAFT, PublishStatus.SCHEDULED):
-                res = await adapter.initiate_publish(variant_payload, media_payloads, access_token)
+                try:
+                    res = await adapter.initiate_publish(
+                        variant_payload, media_payloads, access_token
+                    )
+                except httpx.HTTPError as exc:
+                    res = PublishStepResult(
+                        state=PublishStatus.FAILED,
+                        error_code="NETWORK_INIT_ERROR",
+                        error_message=str(exc)[:280],
+                    )
                 self._apply_result(variant, res)
                 await session.commit()
                 if res.state in (
@@ -190,7 +201,14 @@ class PublishOrchestrator:
                 break
 
             if state == PublishStatus.PENDING_MEDIA:
-                res = await adapter.check_status(variant.pending_data or {}, access_token)
+                try:
+                    res = await adapter.check_status(variant.pending_data or {}, access_token)
+                except httpx.HTTPError as exc:
+                    res = PublishStepResult(
+                        state=PublishStatus.FAILED,
+                        error_code="NETWORK_POLL_ERROR",
+                        error_message=str(exc)[:280],
+                    )
                 self._apply_result(variant, res)
                 await session.commit()
                 if res.state == PublishStatus.READY_TO_PUBLISH:
@@ -198,21 +216,48 @@ class PublishOrchestrator:
                 break
 
             if state == PublishStatus.READY_TO_PUBLISH:
-                res = await adapter.finalize_publish(variant.pending_data or {}, access_token)
+                try:
+                    res = await adapter.finalize_publish(variant.pending_data or {}, access_token)
+                except httpx.HTTPError as exc:
+                    res = PublishStepResult(
+                        state=PublishStatus.FAILED,
+                        error_code="NETWORK_FINALIZE_ERROR",
+                        error_message=str(exc)[:280],
+                    )
                 self._apply_result(variant, res)
                 # Persist ARMING_FINALIZE durably before running final HTTP mutation.
                 await session.commit()
                 if res.state == PublishStatus.ARMING_FINALIZE:
-                    res_final = await adapter.finalize_publish(
-                        variant.pending_data or {}, access_token
-                    )
+                    try:
+                        res_final = await adapter.finalize_publish(
+                            variant.pending_data or {}, access_token
+                        )
+                    except httpx.HTTPError:
+                        res_final = PublishStepResult(
+                            state=PublishStatus.UNKNOWN_OUTCOME,
+                            pending_data=variant.pending_data,
+                            error_code="NETWORK_TIMEOUT_UNKNOWN",
+                            error_message=(
+                                "Publish request failed after arming; verify on account before retrying."
+                            ),
+                        )
                     self._apply_result(variant, res_final)
                     await session.commit()
                 break
 
             if state == PublishStatus.ARMING_FINALIZE:
                 # Crash/restart recovery: never re-run finalize directly; witness via check_status.
-                res = await adapter.check_status(variant.pending_data or {}, access_token)
+                try:
+                    res = await adapter.check_status(variant.pending_data or {}, access_token)
+                except httpx.HTTPError:
+                    res = PublishStepResult(
+                        state=PublishStatus.UNKNOWN_OUTCOME,
+                        pending_data=variant.pending_data,
+                        error_code="RECOVERY_CHECK_ERROR",
+                        error_message=(
+                            "Recovery witness failed after arming; verify on account before retrying."
+                        ),
+                    )
                 self._apply_result(variant, res)
                 await session.commit()
                 break

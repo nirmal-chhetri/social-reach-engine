@@ -474,7 +474,7 @@ export function PreFlightReviewCard({
           <div className="flex justify-end">
             <button
               type="button"
-              disabled={isBusy}
+              disabled={isBusy || !draftEdits[selectedVariant.platform]}
               onClick={async () => {
                 const edit = draftEdits[selectedVariant.platform];
                 if (!edit) return;
@@ -492,7 +492,7 @@ export function PreFlightReviewCard({
                     : {}),
                 });
               }}
-              className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm font-medium text-[var(--ink)] transition-[background-color] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm font-medium text-[var(--ink)] transition-[background-color,opacity] hover:bg-[var(--surface-subtle)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
             >
               Save Platform Override
             </button>

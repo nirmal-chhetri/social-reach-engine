@@ -23,6 +23,7 @@ const CONNECTABLE_CHANNELS: PlatformKind[] = ["linkedin", "instagram", "facebook
 function StudioApp() {
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab") === "analytics" ? "analytics" : "compose";
+  const connectedChannel = searchParams.get("connected");
 
   const [activeTab, setActiveTab] = useState<"compose" | "analytics">(initialTab);
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
@@ -38,7 +39,9 @@ function StudioApp() {
   const [isPreparing, setIsPreparing] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const [isAnalyticsLoading, setIsAnalyticsLoading] = useState(false);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(
+    connectedChannel ? `Connected ${connectedChannel} channel cleanly.` : null
+  );
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   useEffect(() => {
@@ -387,6 +390,7 @@ function StudioApp() {
 
             {activePost ? (
               <PreFlightReviewCard
+                key={activePost.id}
                 post={activePost}
                 isBusy={isPublishing}
                 onUpdateVariant={handleUpdateVariant}

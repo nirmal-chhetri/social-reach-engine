@@ -196,7 +196,14 @@ class InstagramAdapter(SocialPlatformAdapter):
                     error_code=f"IG_CAROUSEL_{carousel_resp.status_code}",
                     error_message=carousel_resp.text[:300],
                 )
-            creation_id = str(carousel_resp.json()["id"])
+            carousel_id = str(carousel_resp.json().get("id", ""))
+            if not carousel_id:
+                return PublishStepResult(
+                    state=PublishStatus.FAILED,
+                    error_code="IG_MISSING_CAROUSEL_ID",
+                    error_message="Meta did not return a carousel container ID.",
+                )
+            creation_id = carousel_id
 
         pub_resp = await self._http.post(
             f"{_GRAPH_BASE}/{ig_id}/media_publish",

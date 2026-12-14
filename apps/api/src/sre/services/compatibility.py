@@ -60,6 +60,16 @@ def check_platform_compatibility(
     media_items = media or []
     max_len = PLATFORM_MAX_LENGTHS[platform]
 
+    if not text.strip() and not media_items:
+        issues.append(
+            CompatibilityIssue(
+                severity="error",
+                code="EMPTY_CONTENT",
+                message=f"{platform.value} requires non-empty copy or media.",
+                suggested_action="Add caption text, attach media, or skip this channel.",
+            )
+        )
+
     if len(text) > max_len:
         issues.append(
             CompatibilityIssue(

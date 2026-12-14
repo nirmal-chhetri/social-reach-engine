@@ -71,8 +71,8 @@ class QuotaGuard:
 
     async def consume(self, *, bucket: str, amount: int, limit: int) -> int:
         """Atomically increment daily counter and fail fast if ceiling is exceeded."""
-        if amount < 0:
-            raise ValueError("Quota amount must be non-negative")
+        if amount <= 0:
+            raise ValueError("Quota amount must be positive")
         key = self._today_key(bucket)
 
         if self._redis is not None:

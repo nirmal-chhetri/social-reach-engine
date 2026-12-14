@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("Social Reach Studio critical workflow", () => {
+test.describe("Social Reach Studio critical & adversarial flows", () => {
   test("Exact Mode lock, IG compatibility skip fix, X Intent publish, and Analytics view", async ({
     page,
   }) => {
@@ -30,7 +30,7 @@ test.describe("Social Reach Studio critical workflow", () => {
     await expect(variantEditor).toHaveAttribute("readonly", "");
     await expect(variantEditor).toHaveValue(exactText);
 
-    // Switch back to Unified Summary, skip Instagram via inline fix, skip LinkedIn (no OAuth linked yet), publish X Intent
+    // Switch back to Unified Summary, skip Instagram via inline fix, skip LinkedIn, publish X Intent
     await page.getByRole("tab", { name: "Unified Summary" }).click();
     await page.getByRole("button", { name: "Skip Instagram" }).click();
     await expect(page.getByText(/Instagram requires at least one/i)).toBeHidden();
@@ -50,5 +50,42 @@ test.describe("Social Reach Studio critical workflow", () => {
     await expect(page).toHaveURL(/\?tab=analytics/);
     await expect(page.getByRole("heading", { name: "Closed-Loop Reach Performance" })).toBeVisible();
     await expect(page.getByRole("columnheader", { name: "Normalized Score" })).toBeVisible();
+  });
+
+  test("Optimize Mode single-platform override, fresh post state reset, and static OAuth route", async ({
+    page,
+  }) => {
+    await page.goto("/");
+
+    // Default Optimize Mode
+    await page.getByLabel("Post Copy").fill("First technical benchmark post");
+    await page.getByRole("button", { name: "Prepare Review Card" }).click();
+
+    // Open LinkedIn tab: Save button disabled until user edits copy
+    await page.getByRole("tab", { name: /LinkedIn/i }).click();
+    const saveBtn = page.getByRole("button", { name: "Save Platform Override" });
+    await expect(saveBtn).toBeDisabled();
+
+    const liEditor = page.getByLabel("LinkedIn Copy");
+    await expect(liEditor).not.toHaveAttribute("readonly", "");
+    await liEditor.fill("Edited LinkedIn-only hook override");
+    await expect(saveBtn).toBeEnabled();
+    await saveBtn.click();
+    await expect(page.getByText("Updated LinkedIn override.")).toBeVisible();
+
+    // Re-prepare a brand-new second post -> PreFlightReviewCard must NOT retain stale edits from Post #1
+    await page.getByLabel("Post Copy").fill("Fresh second post copy");
+    await page.getByRole("button", { name: "Prepare Review Card" }).click();
+    await page.getByRole("tab", { name: /LinkedIn/i }).click();
+    await expect(page.getByLabel("LinkedIn Copy")).toHaveValue("Fresh second post copy");
+
+    // Static OAuth callback route must exist (no 404) and handle missing params cleanly
+    await page.goto("/integrations/social/linkedin");
+    await expect(page.getByRole("heading", { name: "Channel Connection — LinkedIn" })).toBeVisible();
+    await expect(
+      page.getByText("Missing authorization code or security state parameter.")
+    ).toBeVisible();
+    await page.getByRole("link", { name: "Return to Workbench" }).click();
+    await expect(page.getByRole("heading", { name: "Social Reach Engine" })).toBeVisible();
   });
 });
