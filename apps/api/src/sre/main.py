@@ -9,14 +9,17 @@ from contextlib import asynccontextmanager
 import httpx
 import redis.asyncio as redis_async
 from fastapi import FastAPI, Request, Response
+from fastapi.middleware.cors import CORSMiddleware
 
 from sre.adapters.llm.client import DualLLMClient
 from sre.adapters.social.registry import SocialAdapterRegistry
 from sre.adapters.storage.r2 import R2StorageClient, StorageClientProtocol
-from sre.api.routes import analytics, health, media, oauth, posts
+from sre.api.routes import analytics, health, internal, media, oauth, posts, workspaces
 from sre.core.config import Settings, get_settings
 from sre.core.logging import configure_logging, request_id_ctx, workspace_id_ctx
+from sre.db.base import Base
 from sre.db.session import create_engine_and_sessionmaker
+from sre.services.maintenance import QuotaGuard
 from sre.services.oauth import OAuthStateStore
 
 
@@ -40,6 +43,13 @@ def create_app(
         app_instance.state.engine = engine
         app_instance.state.session_factory = session_factory
         app_instance.state.enforce_r2_readiness = enforce_r2_readiness
+
+        if (
+            resolved_settings.database_url.startswith("sqlite")
+            and resolved_settings.app_env == "development"
+        ):
+            async with engine.begin() as conn:
+                await conn.run_sync(Base.metadata.create_all)
 
         if storage_override is not None:
             app_instance.state.storage = storage_override
@@ -90,6 +100,7 @@ def create_app(
             groq_whisper_model=resolved_settings.groq_whisper_model,
         )
         app_instance.state.oauth_state_store = OAuthStateStore(app_instance.state.redis)
+        app_instance.state.quota_guard = QuotaGuard(app_instance.state.redis)
 
         try:
             yield
@@ -104,6 +115,23 @@ def create_app(
         title="Social Reach Engine API",
         version="0.1.0",
         lifespan=lifespan,
+    )
+
+    allowed_origins = list(
+        dict.fromkeys(
+            [
+                resolved_settings.frontend_url.rstrip("/"),
+                "http://localhost:3000",
+                "http://127.0.0.1:3000",
+            ]
+        )
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=allowed_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "X-Workspace-Id", "X-Request-Id", "Authorization"],
     )
 
     @app.middleware("http")
@@ -123,10 +151,12 @@ def create_app(
             workspace_id_ctx.reset(ws_token)
 
     app.include_router(health.router)
+    app.include_router(workspaces.router)
     app.include_router(media.router)
     app.include_router(posts.router)
     app.include_router(oauth.router)
     app.include_router(analytics.router)
+    app.include_router(internal.router)
     return app
 
 

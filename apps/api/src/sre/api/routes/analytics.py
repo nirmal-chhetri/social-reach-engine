@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sre.adapters.social.base import RawPlatformMetrics
@@ -25,6 +25,7 @@ from sre.api.schemas import (
     TrendSignalResponse,
 )
 from sre.services.analytics import AnalyticsService
+from sre.services.maintenance import YOUTUBE_DAILY_UNIT_LIMIT, QuotaExceededError, QuotaGuard
 from sre.services.posts import PostNotFoundError
 from sre.services.trends import TrendService
 
@@ -116,6 +117,7 @@ async def record_variant_metrics(
 
 @router.post("/trends/ingest", response_model=list[TrendSignalResponse])
 async def ingest_trends(
+    request: Request,
     payload: IngestTrendsRequest,
     workspace_id: Annotated[uuid.UUID, Depends(get_current_workspace_id)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
@@ -123,6 +125,7 @@ async def ingest_trends(
 ) -> list[TrendSignalResponse]:
     """Ingest free legal trend signals from YouTube mostPopular or public RSS feeds."""
     _ = workspace_id
+    quota_guard: QuotaGuard = request.app.state.quota_guard
     signals = []
     if payload.rss_feed_url:
         signals.extend(
@@ -134,6 +137,14 @@ async def ingest_trends(
             )
         )
     else:
+        try:
+            await quota_guard.consume(
+                bucket="youtube_units", amount=1, limit=YOUTUBE_DAILY_UNIT_LIMIT
+            )
+        except QuotaExceededError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc)
+            ) from exc
         signals.extend(
             await trend_service.ingest_youtube_most_popular(
                 session,

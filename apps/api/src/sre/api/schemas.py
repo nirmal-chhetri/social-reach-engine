@@ -232,3 +232,19 @@ class TrendSignalResponse(BaseModel):
     title_or_hook: str
     hook_pattern: str | None
     outlier_score: float
+
+
+class BootstrapWorkspaceRequest(BaseModel):
+    """Idempotent solo workspace bootstrap payload for Phase 1 setup."""
+
+    email: str = "founder@local.dev"
+    display_name: str = "Creator"
+    workspace_name: str = "Primary Studio"
+
+
+class WorkspaceSummaryResponse(BaseModel):
+    """Workspace summary and active social connections (zero token exposure)."""
+
+    workspace_id: uuid.UUID
+    name: str
+    accounts: list[SocialAccountResponse]

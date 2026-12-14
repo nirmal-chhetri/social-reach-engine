@@ -1,33 +1,33 @@
 # Production Readiness Review (PRR) Checklist
 
-Nothing moves to live personal testing (Phase 1) or public SaaS (Phase 2) without passing every item below.
+Track verification status honestly between **local code/CI verification** and **live zero-cost cloud deployment** ([deploy-zero-cost.md](deploy-zero-cost.md)).
 
 ## 1. Security & Secrets
-- [ ] `TOKEN_ENCRYPTION_KEY` generated cleanly (32-byte key) and excluded from Git.
-- [ ] All OAuth flows enforce PKCE + Redis-backed CSRF `state` with short TTL.
-- [ ] Zero plaintext OAuth tokens in DB rows, error traces, or structured logs.
-- [ ] R2 media URL validator rejects non-HTTPS or non-allowlisted hosts (SSRF guard).
-- [ ] Every API query scoping user resources filters strictly by `workspace_id`.
+- [x] `TOKEN_ENCRYPTION_KEY` uses 32-byte AES-256-GCM + AAD (`workspace_id:platform`) with key rotation (`test_security.py`).
+- [x] OAuth flows enforce `S256` PKCE + single-use workspace-bound CSRF `state` (`test_milestone3_e2e.py`).
+- [x] Zero plaintext OAuth tokens in DB rows, API responses, or structured JSON logs (`test_logging.py`, `test_api_and_vault.py`).
+- [x] R2 media URL validator rejects non-HTTPS, IP literals, embedded credentials, and non-allowlisted hosts (`test_security.py`).
+- [x] All tenant queries filter strictly by `workspace_id` (`test_api_and_vault.py`).
 
 ## 2. Correctness & Invariants
-- [ ] `Exact Mode` test passes: `adapted_text == raw_text` with zero LLM invocations.
-- [ ] Unique `idempotency_key` prevents duplicate publishes on simulated worker retry.
-- [ ] LinkedIn `ARMING_FINALIZE` transitions ambiguous timeouts to `UNKNOWN_OUTCOME` instead of double-posting.
-- [ ] Compatibility Engine blocks invalid submits (e.g., IG text-only, YT without video) before queueing.
+- [x] `Exact Mode` invariant preserves `adapted_text == raw_text` with zero LLM calls (`test_posts_and_publish.py`, `test_milestone3_e2e.py`, `studio.spec.ts`).
+- [x] Unique SHA-256 `idempotency_key` + terminal guards prevent duplicate publishes on worker retry (`test_posts_and_publish.py`).
+- [x] LinkedIn `ARMING_FINALIZE` transitions ambiguous timeouts to `UNKNOWN_OUTCOME` instead of double-posting (`test_social_adapters.py`, `test_posts_and_publish.py`).
+- [x] Compatibility Engine blocks invalid submits (e.g., IG text-only, YT without video) prior to queueing (`test_compatibility.py`, `studio.spec.ts`).
 
 ## 3. Resilience & Observability
-- [ ] `/healthz` and `/readyz` return accurate live/dependency readiness status.
-- [ ] Structured JSON logs include `request_id`, `workspace_id`, `post_id`, `variant_id`, and `platform`.
-- [ ] Every external `httpx` client defines explicit timeouts and bounded retries with jitter.
-- [ ] Daily token-refresh daemon tested against mock expiring Meta (60-day) and OAuth tokens.
+- [x] `/healthz` and `/readyz` verify DB, Redis, and R2 readiness cleanly (`test_api_and_vault.py`, `test_workspace_bootstrap.py`).
+- [x] Structured JSON logs attach `request_id` / `workspace_id` and redact credentials + `X-Amz-Signature` (`test_logging.py`).
+- [x] Outbound `httpx.AsyncClient` sets explicit connect/read/write/pool timeouts plus `retry_async_with_jitter` (`test_prr_guardrails.py`).
+- [x] Daily token-refresh cron (`/v1/internal/cron/refresh-tokens`) tested against expiring Meta & revoked LinkedIn tokens (`test_prr_guardrails.py`).
 
 ## 4. Budget & Quota Guardrails (\$0 Phase 1)
-- [ ] Upstash Redis daily counters enforce Groq Whisper (`<= 100 req/day`, `<= 2h audio/day`) and YouTube API (`< 10,000 units/day`) safety ceilings.
-- [ ] Orphaned draft media in R2 has a 14-day cleanup/TTL policy to stay under 10 GB.
-- [ ] Frontend deployed on Cloudflare Pages (commercial-OK free tier).
+- [x] `QuotaGuard` enforces daily ceilings for Groq Whisper (`<= 100 req/day`) and YouTube API (`< 9,500 units/day safety ceiling under 10,000`) (`test_prr_guardrails.py`).
+- [ ] Configure 14-day Cloudflare R2 object lifecycle rule & live Neon/Upstash/R2 environment secrets per [deploy-zero-cost.md](deploy-zero-cost.md).
+- [ ] Deploy `apps/web/out` to Cloudflare Pages & schedule daily `02:00 UTC` cron trigger in Inngest/GitHub Actions.
 
 ## 5. Quality Gates (CI)
-- [ ] `uv run ruff check .` and `uv run ruff format --check .` pass cleanly.
-- [ ] `uv run mypy apps/api/src` passes with zero errors (`--strict`).
-- [ ] `uv run pytest` (unit + integration) passes cleanly.
-- [ ] Frontend `tsc --noEmit`, ESLint, and Playwright E2E critical flow pass cleanly.
+- [x] `uv run ruff check apps/api` and `uv run ruff format --check apps/api` pass cleanly.
+- [x] `uv run mypy apps/api/src` (`strict = true`) passes cleanly.
+- [x] `uv run pytest` passes across unit + integration suites.
+- [x] Frontend `tsc --noEmit`, ESLint, `next build` (`output: "export"`), and Playwright E2E pass cleanly.

@@ -5,10 +5,11 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sre.adapters.llm.client import DualLLMClient, LLMUnavailableError
+from sre.adapters.storage.r2 import StorageNotConfiguredError
 from sre.api.deps import (
     get_current_workspace_id,
     get_db_session,
@@ -22,6 +23,7 @@ from sre.api.schemas import (
     TranscribeMediaRequest,
     TranscribeMediaResponse,
 )
+from sre.services.maintenance import GROQ_DAILY_REQUEST_LIMIT, QuotaExceededError, QuotaGuard
 from sre.services.media import MediaNotFoundError, MediaService, MediaValidationError
 
 router = APIRouter(prefix="/v1/media", tags=["media"])
@@ -51,6 +53,10 @@ async def presign_media_upload(
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
+    except StorageNotConfiguredError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+        ) from exc
 
     return PresignMediaResponse(
         asset_id=result.asset_id,
@@ -72,8 +78,14 @@ async def complete_media_upload(
         verified = await media_service.complete_upload(
             session, workspace_id=workspace_id, asset_id=asset_id
         )
+    except QuotaExceededError as exc:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc)) from exc
     except MediaNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except StorageNotConfiguredError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+        ) from exc
 
     return CompleteMediaResponse(
         asset_id=verified.asset_id,
@@ -87,6 +99,7 @@ async def complete_media_upload(
 
 @router.post("/{asset_id}/transcribe", response_model=TranscribeMediaResponse)
 async def transcribe_media_asset(
+    request: Request,
     asset_id: uuid.UUID,
     workspace_id: Annotated[uuid.UUID, Depends(get_current_workspace_id)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
@@ -95,7 +108,11 @@ async def transcribe_media_asset(
     payload: TranscribeMediaRequest | None = None,
 ) -> TranscribeMediaResponse:
     """Run Groq whisper-large-v3-turbo to extract transcript and store .srt captions in R2."""
+    quota_guard: QuotaGuard = request.app.state.quota_guard
     try:
+        await quota_guard.consume(
+            bucket="groq_whisper_req", amount=1, limit=GROQ_DAILY_REQUEST_LIMIT
+        )
         asset, srt = await media_service.transcribe_asset(
             session,
             workspace_id=workspace_id,
@@ -103,13 +120,15 @@ async def transcribe_media_asset(
             llm_client=llm_client,
             language=payload.language if payload else None,
         )
+    except QuotaExceededError as exc:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc)) from exc
     except MediaNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
     except MediaValidationError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
         ) from exc
-    except LLMUnavailableError as exc:
+    except (StorageNotConfiguredError, LLMUnavailableError) as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
         ) from exc

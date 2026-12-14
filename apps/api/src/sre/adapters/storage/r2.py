@@ -79,6 +79,10 @@ def sanitize_filename(filename: str) -> str:
     return cleaned[:96] or "media-bin"
 
 
+class StorageNotConfiguredError(RuntimeError):
+    """Raised when object storage operations run without Cloudflare R2 credentials."""
+
+
 class R2StorageClient:
     """Cloudflare R2 client enforcing S3v4 signatures, key scoping, and SSRF allowlists."""
 
@@ -100,9 +104,9 @@ class R2StorageClient:
         self._presign_expiry_seconds = presign_expiry_seconds
 
         if s3_client is not None:
-            self._s3: S3Client = s3_client
-        else:
-            endpoint_url = f"https://{account_id}.r2.cloudflarestorage.com"
+            self._s3: S3Client | None = s3_client
+        elif account_id.strip():
+            endpoint_url = f"https://{account_id.strip()}.r2.cloudflarestorage.com"
             self._s3 = boto3.client(
                 "s3",
                 endpoint_url=endpoint_url,
@@ -111,6 +115,15 @@ class R2StorageClient:
                 region_name="auto",
                 config=Config(signature_version="s3v4"),
             )
+        else:
+            self._s3 = None
+
+    def _require_s3(self) -> S3Client:
+        if self._s3 is None:
+            raise StorageNotConfiguredError(
+                "Cloudflare R2 credentials (R2_ACCOUNT_ID / keys) are not configured"
+            )
+        return self._s3
 
     def build_object_key(
         self, *, workspace_id: uuid.UUID, asset_id: uuid.UUID, filename: str
@@ -134,10 +147,11 @@ class R2StorageClient:
         byte_size: int,
     ) -> PresignedUpload:
         """Generate a short-lived presigned PUT URL bounded by size and MIME type."""
+        s3 = self._require_s3()
         r2_key = self.build_object_key(
             workspace_id=workspace_id, asset_id=asset_id, filename=filename
         )
-        upload_url = self._s3.generate_presigned_url(
+        upload_url = s3.generate_presigned_url(
             ClientMethod="put_object",
             Params={
                 "Bucket": self._bucket_name,
@@ -155,8 +169,9 @@ class R2StorageClient:
 
     def verify_uploaded_object(self, *, r2_key: str) -> StoredObjectInfo | None:
         """Confirm uploaded object existence and metadata via R2 HeadObject."""
+        s3 = self._require_s3()
         try:
-            head = self._s3.head_object(Bucket=self._bucket_name, Key=r2_key)
+            head = s3.head_object(Bucket=self._bucket_name, Key=r2_key)
         except ClientError:
             return None
         return StoredObjectInfo(
@@ -168,8 +183,9 @@ class R2StorageClient:
 
     def read_object_bytes(self, *, r2_key: str) -> bytes | None:
         """Download raw object bytes directly from private R2 bucket."""
+        s3 = self._require_s3()
         try:
-            obj = self._s3.get_object(Bucket=self._bucket_name, Key=r2_key)
+            obj = s3.get_object(Bucket=self._bucket_name, Key=r2_key)
         except ClientError:
             return None
         body = obj["Body"].read()
@@ -179,7 +195,8 @@ class R2StorageClient:
         self, *, r2_key: str, content: str, content_type: str = "application/x-subrip"
     ) -> str:
         """Upload generated text artifacts (such as .srt captions) into R2."""
-        self._s3.put_object(
+        s3 = self._require_s3()
+        s3.put_object(
             Bucket=self._bucket_name,
             Key=r2_key,
             Body=content.encode("utf-8"),
@@ -189,6 +206,8 @@ class R2StorageClient:
 
     def check_bucket_accessible(self) -> bool:
         """Verify R2 bucket credentials and reachability."""
+        if self._s3 is None:
+            return False
         try:
             self._s3.head_bucket(Bucket=self._bucket_name)
         except (ClientError, BotoCoreError):

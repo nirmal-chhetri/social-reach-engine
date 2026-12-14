@@ -64,6 +64,7 @@ class Settings(BaseSettings):
 
     # Dependency probe timeout in seconds
     readiness_timeout_seconds: float = Field(default=3.0, gt=0.1, le=15.0)
+    cron_secret: SecretStr = Field(default=SecretStr(""))
 
     @field_validator("allowed_media_hosts", mode="before")
     @classmethod

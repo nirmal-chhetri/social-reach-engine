@@ -1,0 +1,137 @@
+export type UserMode = "EXACT" | "OPTIMIZE" | "GENERATE";
+
+export type PlatformKind = "linkedin" | "instagram" | "facebook" | "youtube" | "tiktok" | "x";
+
+export type PublishStatus =
+  | "DRAFT"
+  | "SCHEDULED"
+  | "PENDING_MEDIA"
+  | "READY_TO_PUBLISH"
+  | "ARMING_FINALIZE"
+  | "PUBLISHED"
+  | "ASSISTED_READY"
+  | "UNKNOWN_OUTCOME"
+  | "FAILED";
+
+export interface CompatibilityIssue {
+  severity: "error" | "warning";
+  code: string;
+  message: string;
+  suggested_action?: string | null;
+}
+
+export interface VariantCompatibility {
+  errors: CompatibilityIssue[];
+  warnings: CompatibilityIssue[];
+}
+
+export interface VariantResponse {
+  id: string;
+  platform: PlatformKind;
+  is_enabled: boolean;
+  adapted_text: string;
+  title: string | null;
+  seo_keywords: string[];
+  alt_text: string | null;
+  structure_tags: Record<string, string | number | boolean>;
+  compatibility: VariantCompatibility;
+  publish_status: PublishStatus;
+  idempotency_key: string;
+  scheduled_for: string | null;
+  external_post_id: string | null;
+  release_url: string | null;
+  error_code: string | null;
+  error_message: string | null;
+}
+
+export interface PostReviewResponse {
+  id: string;
+  workspace_id: string;
+  mode: UserMode;
+  raw_text: string;
+  source_url: string | null;
+  made_with_ai: boolean;
+  status: string;
+  variants: VariantResponse[];
+}
+
+export interface SocialAccountSummary {
+  account_id: string;
+  platform: PlatformKind;
+  external_account_id: string;
+  display_name: string;
+  account_handle: string | null;
+  status: string;
+  token_expires_at: string | null;
+}
+
+export interface WorkspaceSummaryResponse {
+  workspace_id: string;
+  name: string;
+  accounts: SocialAccountSummary[];
+}
+
+export interface UploadedMediaSummary {
+  asset_id: string;
+  filename: string;
+  mime_type: string;
+  byte_size: number;
+  public_url: string;
+  transcript_text?: string;
+  srt_content?: string;
+  subtitle_r2_key?: string;
+}
+
+export interface PlatformOverviewStat {
+  platform: PlatformKind;
+  variants_measured: number;
+  total_impressions: number;
+  total_views: number;
+  total_likes: number;
+  total_comments: number;
+  total_shares_sends: number;
+  total_saves: number;
+  avg_normalized_score: number;
+}
+
+export interface StructurePatternStat {
+  platform: PlatformKind;
+  hook_type: string;
+  post_format: string;
+  sample_count: number;
+  avg_normalized_score: number;
+}
+
+export interface AnalyticsOverviewResponse {
+  window_days: number;
+  platforms: PlatformOverviewStat[];
+  top_patterns: StructurePatternStat[];
+}
+
+export interface TrendSignalItem {
+  id: string;
+  topic_cluster: string;
+  platform: PlatformKind;
+  source: string;
+  title_or_hook: string;
+  hook_pattern: string | null;
+  outlier_score: number;
+}
+
+export const PLATFORM_LABELS: Record<PlatformKind, string> = {
+  linkedin: "LinkedIn",
+  instagram: "Instagram",
+  facebook: "Facebook",
+  youtube: "YouTube",
+  tiktok: "TikTok",
+  x: "X (Assisted)",
+};
+
+export const PLATFORM_CHAR_LIMITS: Record<PlatformKind, number> = {
+  linkedin: 3000,
+  instagram: 2200,
+  facebook: 63206,
+  youtube: 5000,
+  tiktok: 2200,
+  x: 280,
+};
