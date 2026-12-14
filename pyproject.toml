@@ -4,10 +4,23 @@ version = "0.1.0"
 description = "AI cross-platform social media distribution and reach optimization engine"
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "alembic>=1.14.0",
+    "asyncpg>=0.30.0",
+    "boto3>=1.35.0",
+    "cryptography>=44.0.0",
+    "fastapi[standard]>=0.115.0",
+    "httpx>=0.28.0",
+    "pgvector>=0.3.6",
+    "pydantic-settings>=2.6.0",
+    "redis>=5.2.0",
+    "sqlalchemy[asyncio]>=2.0.36",
+]
 
 [dependency-groups]
 dev = [
+    "aiosqlite>=0.20.0",
+    "boto3-stubs[s3]>=1.35.0",
     "mypy>=1.13.0",
     "pytest>=8.3.0",
     "pytest-asyncio>=0.24.0",
@@ -17,34 +30,42 @@ dev = [
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["apps/api"]
+src = ["apps/api/src", "apps/api/tests"]
 
 [tool.ruff.lint]
 select = [
-    "E",   # pycodestyle errors
-    "W",   # pycodestyle warnings
-    "F",   # pyflakes
-    "I",   # isort
-    "B",   # flake8-bugbear
-    "UP",  # pyupgrade
-    "S",   # flake8-bandit (security checks)
+    "E",     # pycodestyle errors
+    "W",     # pycodestyle warnings
+    "F",     # pyflakes
+    "I",     # isort
+    "B",     # flake8-bugbear
+    "UP",    # pyupgrade
+    "S",     # flake8-bandit (security checks)
     "ASYNC", # flake8-async
-    "RUF", # ruff-specific rules
+    "RUF",   # ruff-specific rules
 ]
 ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]
-"apps/api/tests/**/*.py" = ["S101"] # allow assert in tests
+"apps/api/tests/**/*.py" = ["S101", "S105", "S106"] # allow assert and mock secrets in tests
+"apps/api/src/sre/core/config.py" = ["S105"]
 
 [tool.mypy]
 python_version = "3.12"
+mypy_path = "apps/api/src"
 strict = true
 warn_return_any = true
 warn_unused_configs = true
 disallow_untyped_defs = true
-plugins = []
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["pgvector.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
+pythonpath = ["apps/api/src"]
 testpaths = ["apps/api/tests"]
 asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
 addopts = "-ra -q"

@@ -1,0 +1,98 @@
+"""FastAPI application factory with structured logging, lifespan, and routers."""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+
+import redis.asyncio as redis_async
+from fastapi import FastAPI, Request, Response
+
+from sre.adapters.storage.r2 import R2StorageClient, StorageClientProtocol
+from sre.api.routes import health, media
+from sre.core.config import Settings, get_settings
+from sre.core.logging import configure_logging, request_id_ctx, workspace_id_ctx
+from sre.db.session import create_engine_and_sessionmaker
+
+
+def create_app(
+    *,
+    settings: Settings | None = None,
+    storage_override: StorageClientProtocol | None = None,
+    redis_override: object | None = None,
+    enforce_r2_readiness: bool = False,
+) -> FastAPI:
+    """Build and configure the FastAPI application instance."""
+    resolved_settings = settings or get_settings()
+    configure_logging(resolved_settings.log_level)
+
+    @asynccontextmanager
+    async def lifespan(app_instance: FastAPI) -> AsyncIterator[None]:
+        engine, session_factory = create_engine_and_sessionmaker(resolved_settings.database_url)
+        app_instance.state.settings = resolved_settings
+        app_instance.state.engine = engine
+        app_instance.state.session_factory = session_factory
+        app_instance.state.enforce_r2_readiness = enforce_r2_readiness
+
+        if storage_override is not None:
+            app_instance.state.storage = storage_override
+        else:
+            app_instance.state.storage = R2StorageClient(
+                account_id=resolved_settings.r2_account_id,
+                access_key_id=resolved_settings.r2_access_key_id,
+                secret_access_key=resolved_settings.r2_secret_access_key.get_secret_value(),
+                bucket_name=resolved_settings.r2_bucket_name,
+                public_base_url=resolved_settings.r2_public_base_url,
+                allowed_media_hosts=resolved_settings.allowed_media_hosts,
+                presign_expiry_seconds=resolved_settings.presign_expiry_seconds,
+            )
+
+        owned_redis: redis_async.Redis | None = None
+        if redis_override is not None:
+            app_instance.state.redis = redis_override
+        elif resolved_settings.redis_url:
+            owned_redis = redis_async.from_url(
+                resolved_settings.redis_url,
+                socket_connect_timeout=resolved_settings.readiness_timeout_seconds,
+                socket_timeout=resolved_settings.readiness_timeout_seconds,
+            )
+            app_instance.state.redis = owned_redis
+        else:
+            app_instance.state.redis = None
+
+        try:
+            yield
+        finally:
+            if owned_redis is not None:
+                await owned_redis.aclose()
+            await engine.dispose()
+
+    app = FastAPI(
+        title="Social Reach Engine API",
+        version="0.1.0",
+        lifespan=lifespan,
+    )
+
+    @app.middleware("http")
+    async def correlation_middleware(
+        request: Request,
+        call_next: Callable[[Request], Awaitable[Response]],
+    ) -> Response:
+        req_id = request.headers.get("X-Request-Id") or str(uuid.uuid4())
+        req_token = request_id_ctx.set(req_id)
+        ws_token = workspace_id_ctx.set(None)
+        try:
+            response = await call_next(request)
+            response.headers["X-Request-Id"] = req_id
+            return response
+        finally:
+            request_id_ctx.reset(req_token)
+            workspace_id_ctx.reset(ws_token)
+
+    app.include_router(health.router)
+    app.include_router(media.router)
+    return app
+
+
+app = create_app()

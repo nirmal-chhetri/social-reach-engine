@@ -1,0 +1,79 @@
+"""FastAPI dependencies and request-scoped workspace resolution."""
+
+from __future__ import annotations
+
+import uuid
+from collections.abc import AsyncIterator
+from typing import Annotated
+
+from fastapi import Depends, Header, HTTPException, Request, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from sre.adapters.storage.r2 import StorageClientProtocol
+from sre.core.config import Settings
+from sre.core.logging import workspace_id_ctx
+from sre.db.models import Workspace
+from sre.services.media import MediaService
+
+
+def get_app_settings(request: Request) -> Settings:
+    """Retrieve application settings stored on app.state."""
+    settings: Settings = request.app.state.settings
+    return settings
+
+
+async def get_db_session(request: Request) -> AsyncIterator[AsyncSession]:
+    """Yield an async database session with commit/rollback lifecycle."""
+    session_factory = request.app.state.session_factory
+    async with session_factory() as session:
+        try:
+            yield session
+            await session.commit()
+        except Exception:
+            await session.rollback()
+            raise
+
+
+def get_storage_client(request: Request) -> StorageClientProtocol:
+    """Retrieve the configured R2 storage client (or test double)."""
+    storage: StorageClientProtocol = request.app.state.storage
+    return storage
+
+
+def get_media_service(
+    settings: Annotated[Settings, Depends(get_app_settings)],
+    storage: Annotated[StorageClientProtocol, Depends(get_storage_client)],
+) -> MediaService:
+    """Construct MediaService bound to active storage adapter and size limits."""
+    return MediaService(storage, max_upload_bytes=settings.max_upload_bytes)
+
+
+async def get_current_workspace_id(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    x_workspace_id: Annotated[str | None, Header(alias="X-Workspace-Id")] = None,
+) -> uuid.UUID:
+    """Resolve and verify tenant workspace_id before running any scoped query."""
+    if not x_workspace_id:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="X-Workspace-Id header is required",
+        )
+    try:
+        workspace_uuid = uuid.UUID(x_workspace_id)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid X-Workspace-Id UUID",
+        ) from exc
+
+    stmt = select(Workspace.id).where(Workspace.id == workspace_uuid)
+    existing = (await session.execute(stmt)).scalar_one_or_none()
+    if existing is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Workspace not found",
+        )
+
+    workspace_id_ctx.set(str(workspace_uuid))
+    return workspace_uuid
