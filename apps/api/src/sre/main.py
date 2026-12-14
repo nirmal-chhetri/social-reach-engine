@@ -10,12 +10,14 @@ import httpx
 import redis.asyncio as redis_async
 from fastapi import FastAPI, Request, Response
 
+from sre.adapters.llm.client import DualLLMClient
 from sre.adapters.social.registry import SocialAdapterRegistry
 from sre.adapters.storage.r2 import R2StorageClient, StorageClientProtocol
-from sre.api.routes import health, media, posts
+from sre.api.routes import analytics, health, media, oauth, posts
 from sre.core.config import Settings, get_settings
 from sre.core.logging import configure_logging, request_id_ctx, workspace_id_ctx
 from sre.db.session import create_engine_and_sessionmaker
+from sre.services.oauth import OAuthStateStore
 
 
 def create_app(
@@ -24,6 +26,7 @@ def create_app(
     storage_override: StorageClientProtocol | None = None,
     redis_override: object | None = None,
     social_http_client_override: httpx.AsyncClient | None = None,
+    external_http_client_override: httpx.AsyncClient | None = None,
     enforce_r2_readiness: bool = False,
 ) -> FastAPI:
     """Build and configure the FastAPI application instance."""
@@ -75,6 +78,18 @@ def create_app(
         app_instance.state.social_registry = SocialAdapterRegistry.build_default(
             social_http, allowed_media_hosts=resolved_settings.allowed_media_hosts
         )
+        external_http = external_http_client_override or social_http
+        app_instance.state.external_http = external_http
+        app_instance.state.llm_client = DualLLMClient(
+            external_http,
+            gemini_api_key=resolved_settings.gemini_api_key.get_secret_value(),
+            groq_api_key=resolved_settings.groq_api_key.get_secret_value(),
+            gemini_chat_model=resolved_settings.gemini_chat_model,
+            gemini_embed_model=resolved_settings.gemini_embed_model,
+            groq_chat_model=resolved_settings.groq_chat_model,
+            groq_whisper_model=resolved_settings.groq_whisper_model,
+        )
+        app_instance.state.oauth_state_store = OAuthStateStore(app_instance.state.redis)
 
         try:
             yield
@@ -110,6 +125,8 @@ def create_app(
     app.include_router(health.router)
     app.include_router(media.router)
     app.include_router(posts.router)
+    app.include_router(oauth.router)
+    app.include_router(analytics.router)
     return app
 
 

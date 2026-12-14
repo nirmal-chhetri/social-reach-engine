@@ -91,6 +91,7 @@ class VariantResponse(BaseModel):
     title: str | None
     seo_keywords: list[str]
     alt_text: str | None
+    structure_tags: dict[str, Any] = Field(default_factory=dict)
     compatibility: dict[str, Any]
     publish_status: PublishStatus
     idempotency_key: str
@@ -112,3 +113,122 @@ class PostReviewResponse(BaseModel):
     made_with_ai: bool
     status: str
     variants: list[VariantResponse]
+
+
+class TranscribeMediaRequest(BaseModel):
+    """Optional transcription request options."""
+
+    language: str | None = Field(default=None, max_length=12)
+
+
+class TranscribeMediaResponse(BaseModel):
+    """Whisper transcription output stored alongside the media asset."""
+
+    asset_id: uuid.UUID
+    transcript_text: str
+    subtitle_r2_key: str
+    srt_content: str
+    duration_sec: float | None = None
+
+
+class OAuthStartResponse(BaseModel):
+    """Authorization redirect URL and one-time state token."""
+
+    platform: PlatformKind
+    authorize_url: str
+    state: str
+
+
+class SocialAccountResponse(BaseModel):
+    """Public summary of an encrypted connected social account (zero token leakage)."""
+
+    account_id: uuid.UUID
+    platform: PlatformKind
+    external_account_id: str
+    display_name: str
+    account_handle: str | None
+    status: str
+    token_expires_at: datetime | None
+
+
+class IngestMetricsRequest(BaseModel):
+    """Manual or webhook-fed raw platform metrics snapshot."""
+
+    horizon_tag: Literal["T+6h", "T+24h", "T+72h", "T+7d"]
+    impressions: int = Field(default=0, ge=0)
+    views: int = Field(default=0, ge=0)
+    watch_time_avg_s: float | None = Field(default=None, ge=0.0)
+    likes: int = Field(default=0, ge=0)
+    comments: int = Field(default=0, ge=0)
+    shares_sends: int = Field(default=0, ge=0)
+    saves: int = Field(default=0, ge=0)
+
+
+class MetricSnapshotResponse(BaseModel):
+    """Persisted normalized performance snapshot."""
+
+    metric_id: uuid.UUID
+    variant_id: uuid.UUID
+    platform: PlatformKind
+    horizon_tag: str
+    normalized_score: float
+    impressions: int
+    views: int
+    likes: int
+    comments: int
+    shares_sends: int
+    saves: int
+
+
+class PlatformOverviewResponse(BaseModel):
+    """Per-platform metrics rollup."""
+
+    platform: PlatformKind
+    variants_measured: int
+    total_impressions: int
+    total_views: int
+    total_likes: int
+    total_comments: int
+    total_shares_sends: int
+    total_saves: int
+    avg_normalized_score: float
+
+
+class StructurePatternResponse(BaseModel):
+    """Empirical performance grouped by hook and post format."""
+
+    platform: PlatformKind
+    hook_type: str
+    post_format: str
+    sample_count: int
+    avg_normalized_score: float
+
+
+class AnalyticsOverviewResponse(BaseModel):
+    """Closed-loop workspace reach overview and winning structure leaderboard."""
+
+    window_days: int
+    platforms: list[PlatformOverviewResponse]
+    top_patterns: list[StructurePatternResponse]
+
+
+class IngestTrendsRequest(BaseModel):
+    """Optional overrides for ingesting free YouTube or RSS trend signals."""
+
+    topic_cluster: str = "tech_ai"
+    video_category_id: str = "28"
+    region_code: str = "US"
+    rss_feed_url: str | None = None
+    rss_platform: PlatformKind = PlatformKind.LINKEDIN
+
+
+class TrendSignalResponse(BaseModel):
+    """Persisted trend hook pattern."""
+
+    id: uuid.UUID
+    topic_cluster: str
+    platform: PlatformKind
+    source: str
+    title_or_hook: str
+    hook_pattern: str | None
+    outlier_score: float

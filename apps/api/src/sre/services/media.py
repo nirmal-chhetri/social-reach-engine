@@ -123,3 +123,50 @@ class MediaService:
             public_url=stored.public_url,
             upload_verified=True,
         )
+
+    async def transcribe_asset(
+        self,
+        session: AsyncSession,
+        *,
+        workspace_id: uuid.UUID,
+        asset_id: uuid.UUID,
+        llm_client: object,
+        language: str | None = None,
+    ) -> tuple[MediaAsset, str]:
+        """Run Groq Whisper on verified audio/video media and store .srt subtitles in R2."""
+        from sre.adapters.llm.client import DualLLMClient
+
+        if not isinstance(llm_client, DualLLMClient):
+            raise TypeError("Expected DualLLMClient instance")
+
+        stmt = select(MediaAsset).where(
+            MediaAsset.id == asset_id,
+            MediaAsset.workspace_id == workspace_id,
+        )
+        asset = (await session.execute(stmt)).scalar_one_or_none()
+        if asset is None or not asset.upload_verified:
+            raise MediaNotFoundError("Verified media asset not found in workspace")
+        if not (asset.mime_type.startswith("video/") or asset.mime_type.startswith("audio/")):
+            raise MediaValidationError("Only audio or video assets can be transcribed")
+
+        media_bytes = self._storage.read_object_bytes(r2_key=asset.r2_key)
+        if not media_bytes:
+            raise MediaNotFoundError("Media bytes unavailable in object storage")
+
+        filename = asset.r2_key.rsplit("/", 1)[-1]
+        transcript = await llm_client.transcribe_media(
+            media_bytes=media_bytes,
+            filename=filename,
+            mime_type=asset.mime_type,
+            language=language,
+        )
+        srt_key = f"workspaces/{workspace_id}/assets/{asset.id}/captions.srt"
+        self._storage.put_text_object(
+            r2_key=srt_key, content=transcript.srt_content, content_type="application/x-subrip"
+        )
+        asset.transcript_text = transcript.text
+        asset.subtitle_r2_key = srt_key
+        if transcript.duration_sec is not None and asset.duration_sec is None:
+            asset.duration_sec = transcript.duration_sec
+        await session.flush()
+        return asset, transcript.srt_content

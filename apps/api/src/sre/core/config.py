@@ -44,6 +44,24 @@ class Settings(BaseSettings):
     presign_expiry_seconds: int = Field(default=600, ge=60, le=3600)
     max_upload_bytes: int = Field(default=100 * 1024 * 1024, gt=0)
 
+    # AI / Transcription / Trends (Free-tier APIs)
+    gemini_api_key: SecretStr = Field(default=SecretStr(""))
+    gemini_chat_model: str = "gemini-2.5-flash"
+    gemini_embed_model: str = "gemini-embedding-001"
+    groq_api_key: SecretStr = Field(default=SecretStr(""))
+    groq_chat_model: str = "llama-3.3-70b-versatile"
+    groq_whisper_model: str = "whisper-large-v3-turbo"
+    youtube_api_key: SecretStr = Field(default=SecretStr(""))
+
+    # OAuth Client Credentials
+    frontend_url: str = "http://localhost:3000"
+    linkedin_client_id: str = ""
+    linkedin_client_secret: SecretStr = Field(default=SecretStr(""))
+    meta_app_id: str = ""
+    meta_app_secret: SecretStr = Field(default=SecretStr(""))
+    google_client_id: str = ""
+    google_client_secret: SecretStr = Field(default=SecretStr(""))
+
     # Dependency probe timeout in seconds
     readiness_timeout_seconds: float = Field(default=3.0, gt=0.1, le=15.0)
 

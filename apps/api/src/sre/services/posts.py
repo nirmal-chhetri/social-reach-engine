@@ -27,6 +27,7 @@ from sre.services.compatibility import (
     assert_exact_mode_invariant,
     check_platform_compatibility,
 )
+from sre.services.optimizer import ReachOptimizer
 
 
 class PostValidationError(ValueError):
@@ -54,6 +55,9 @@ def _serialize_compatibility(
 
 class PostService:
     """Coordinates post creation, progressive-disclosure edits, and publish readiness."""
+
+    def __init__(self, optimizer: ReachOptimizer | None = None) -> None:
+        self._optimizer = optimizer or ReachOptimizer()
 
     async def _load_ordered_media(
         self, session: AsyncSession, *, workspace_id: uuid.UUID, media_ids: list[uuid.UUID]
@@ -106,14 +110,6 @@ class PostService:
         media_assets = await self._load_ordered_media(
             session, workspace_id=workspace_id, media_ids=media_asset_ids
         )
-        media_specs = [
-            MediaSpec(
-                mime_type=a.mime_type,
-                duration_sec=a.duration_sec,
-                alt_text=a.generated_alt,
-            )
-            for a in media_assets
-        ]
 
         post = Post(
             workspace_id=workspace_id,
@@ -140,11 +136,33 @@ class PostService:
 
         titles = platform_titles or {}
         for platform in dedup_platforms:
-            adapted_text = raw_text
-            assert_exact_mode_invariant(mode=mode, raw_text=raw_text, adapted_text=adapted_text)
-            title = titles.get(platform)
+            draft = await self._optimizer.prepare_variant(
+                session,
+                workspace_id=workspace_id,
+                mode=mode,
+                platform=platform,
+                raw_text=raw_text,
+                source_url=source_url,
+                media_assets=media_assets,
+                explicit_title=titles.get(platform),
+            )
+            assert_exact_mode_invariant(
+                mode=mode, raw_text=raw_text, adapted_text=draft.adapted_text
+            )
+            variant_specs = [
+                MediaSpec(
+                    mime_type=a.mime_type,
+                    duration_sec=a.duration_sec,
+                    alt_text=draft.alt_text or a.generated_alt,
+                )
+                for a in media_assets
+            ]
             issues = check_platform_compatibility(
-                platform=platform, text=adapted_text, title=title, media=media_specs
+                platform=platform,
+                text=draft.adapted_text,
+                title=draft.title,
+                media=variant_specs,
+                tags=draft.seo_keywords,
             )
             variant_id = uuid.uuid4()
             acct = accounts_by_platform.get(platform)
@@ -155,8 +173,11 @@ class PostService:
                 social_account_id=acct.id if acct is not None else None,
                 platform=platform,
                 is_enabled=True,
-                adapted_text=adapted_text,
-                title=title,
+                adapted_text=draft.adapted_text,
+                title=draft.title,
+                seo_keywords=draft.seo_keywords,
+                alt_text=draft.alt_text,
+                structure_tags=draft.structure_tags,
                 compatibility=_serialize_compatibility(issues),
                 idempotency_key=f"draft:{variant_id}",
                 publish_status=PublishStatus.DRAFT,

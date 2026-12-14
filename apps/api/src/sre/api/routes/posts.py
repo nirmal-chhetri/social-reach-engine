@@ -37,6 +37,7 @@ def _to_variant_response(variant: PostVariant) -> VariantResponse:
         title=variant.title,
         seo_keywords=list(variant.seo_keywords),
         alt_text=variant.alt_text,
+        structure_tags=dict(variant.structure_tags),
         compatibility=dict(variant.compatibility),
         publish_status=variant.publish_status,
         idempotency_key=variant.idempotency_key,

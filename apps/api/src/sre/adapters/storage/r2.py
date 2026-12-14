@@ -63,6 +63,12 @@ class StorageClientProtocol(Protocol):
 
     def verify_uploaded_object(self, *, r2_key: str) -> StoredObjectInfo | None: ...
 
+    def read_object_bytes(self, *, r2_key: str) -> bytes | None: ...
+
+    def put_text_object(
+        self, *, r2_key: str, content: str, content_type: str = "application/x-subrip"
+    ) -> str: ...
+
     def check_bucket_accessible(self) -> bool: ...
 
 
@@ -159,6 +165,27 @@ class R2StorageClient:
             content_type=str(head.get("ContentType", "application/octet-stream")),
             public_url=self.build_public_url(r2_key),
         )
+
+    def read_object_bytes(self, *, r2_key: str) -> bytes | None:
+        """Download raw object bytes directly from private R2 bucket."""
+        try:
+            obj = self._s3.get_object(Bucket=self._bucket_name, Key=r2_key)
+        except ClientError:
+            return None
+        body = obj["Body"].read()
+        return bytes(body)
+
+    def put_text_object(
+        self, *, r2_key: str, content: str, content_type: str = "application/x-subrip"
+    ) -> str:
+        """Upload generated text artifacts (such as .srt captions) into R2."""
+        self._s3.put_object(
+            Bucket=self._bucket_name,
+            Key=r2_key,
+            Body=content.encode("utf-8"),
+            ContentType=content_type,
+        )
+        return self.build_public_url(r2_key)
 
     def check_bucket_accessible(self) -> bool:
         """Verify R2 bucket credentials and reachability."""
