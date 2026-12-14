@@ -22,6 +22,9 @@ out/
 .turbo/
 playwright-report/
 test-results/
+next-env.d.ts
+*.tsbuildinfo
+*.log
 
 # Environment & Secrets
 .env
