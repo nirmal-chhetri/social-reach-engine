@@ -14,6 +14,7 @@ build/
 *.egg-info/
 *.db
 *.db-*
+.sre_media/
 
 # Node / Next.js
 node_modules/

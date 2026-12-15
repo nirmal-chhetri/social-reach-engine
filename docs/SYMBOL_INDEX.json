@@ -582,9 +582,131 @@
       ]
     },
     {
+      "path": "apps/api/src/sre/adapters/storage/local.py",
+      "language": "python",
+      "lines": 137,
+      "doc": "Local disk StorageClientProtocol adapter for card-free development testing.",
+      "routes": [],
+      "models": [],
+      "symbols": [
+        {
+          "kind": "class",
+          "name": "LocalStorageError",
+          "signature": "class LocalStorageError(ValueError)",
+          "doc": "Raised on invalid local object key, signature, or upload payload.",
+          "start_line": 17,
+          "end_line": 18
+        },
+        {
+          "kind": "class",
+          "name": "LocalDiskStorageClient",
+          "signature": "class LocalDiskStorageClient",
+          "doc": "Writes uploaded media to a bounded local workspace folder with HMAC-signed URLs.",
+          "start_line": 21,
+          "end_line": 137
+        },
+        {
+          "kind": "method",
+          "name": "LocalDiskStorageClient.__init__",
+          "signature": "def __init__(*, base_dir, api_public_base_url, signing_secret, presign_expiry_seconds) -> None",
+          "doc": "",
+          "start_line": 24,
+          "end_line": 36
+        },
+        {
+          "kind": "method",
+          "name": "LocalDiskStorageClient._safe_path",
+          "signature": "def _safe_path(r2_key: str) -> Path",
+          "doc": "",
+          "start_line": 38,
+          "end_line": 45
+        },
+        {
+          "kind": "method",
+          "name": "LocalDiskStorageClient._meta_path",
+          "signature": "def _meta_path(target: Path) -> Path",
+          "doc": "",
+          "start_line": 47,
+          "end_line": 48
+        },
+        {
+          "kind": "method",
+          "name": "LocalDiskStorageClient.sign_key",
+          "signature": "def sign_key(*, r2_key: str, method: str, exp: int) -> str",
+          "doc": "",
+          "start_line": 50,
+          "end_line": 52
+        },
+        {
+          "kind": "method",
+          "name": "LocalDiskStorageClient.verify_signature",
+          "signature": "def verify_signature(*, r2_key: str, method: str, exp: int, sig: str) -> bool",
+          "doc": "",
+          "start_line": 54,
+          "end_line": 58
+        },
+        {
+          "kind": "method",
+          "name": "LocalDiskStorageClient.build_public_url",
+          "signature": "def build_public_url(r2_key: str) -> str",
+          "doc": "",
+          "start_line": 60,
+          "end_line": 64
+        },
+        {
+          "kind": "method",
+          "name": "LocalDiskStorageClient.create_presigned_upload",
+          "signature": "def create_presigned_upload(*, workspace_id, asset_id, filename, mime_type, byte_size) -> PresignedUpload",
+          "doc": "",
+          "start_line": 66,
+          "end_line": 85
+        },
+        {
+          "kind": "method",
+          "name": "LocalDiskStorageClient.write_uploaded_object",
+          "signature": "def write_uploaded_object(*, r2_key: str, content: bytes, content_type: str) -> None",
+          "doc": "",
+          "start_line": 87,
+          "end_line": 94
+        },
+        {
+          "kind": "method",
+          "name": "LocalDiskStorageClient.verify_uploaded_object",
+          "signature": "def verify_uploaded_object(*, r2_key: str) -> StoredObjectInfo | None",
+          "doc": "",
+          "start_line": 96,
+          "end_line": 117
+        },
+        {
+          "kind": "method",
+          "name": "LocalDiskStorageClient.read_object_bytes",
+          "signature": "def read_object_bytes(*, r2_key: str) -> bytes | None",
+          "doc": "",
+          "start_line": 119,
+          "end_line": 126
+        },
+        {
+          "kind": "method",
+          "name": "LocalDiskStorageClient.put_text_object",
+          "signature": "def put_text_object(*, r2_key: str, content: str, content_type: str) -> str",
+          "doc": "",
+          "start_line": 128,
+          "end_line": 134
+        },
+        {
+          "kind": "method",
+          "name": "LocalDiskStorageClient.check_bucket_accessible",
+          "signature": "def check_bucket_accessible() -> bool",
+          "doc": "",
+          "start_line": 136,
+          "end_line": 137
+        }
+      ]
+    },
+    {
       "path": "apps/api/src/sre/adapters/storage/r2.py",
       "language": "python",
-      "lines": 220,
+      "lines": 226,
       "doc": "Cloudflare R2 S3-compatible presigned upload & verification adapter.",
       "routes": [],
       "models": [],
@@ -673,88 +795,88 @@
           "kind": "class",
           "name": "R2StorageClient",
           "signature": "class R2StorageClient",
-          "doc": "Cloudflare R2 client enforcing S3v4 signatures, key scoping, and SSRF allowlists.",
+          "doc": "S3v4 storage client for Cloudflare R2, Backblaze B2, and compatible buckets.",
           "start_line": 91,
-          "end_line": 220
+          "end_line": 226
         },
         {
           "kind": "method",
           "name": "R2StorageClient.__init__",
-          "signature": "def __init__(*, account_id, access_key_id, secret_access_key, bucket_name, public_base_url, allowed_media_hosts, presign_expiry_seconds, s3_client) -> None",
+          "signature": "def __init__(*, account_id, access_key_id, secret_access_key, bucket_name, public_base_url, allowed_media_hosts, presign_expiry_seconds, endpoint_url, region_name, s3_client) -> None",
           "doc": "",
           "start_line": 94,
-          "end_line": 124
+          "end_line": 130
         },
         {
           "kind": "method",
           "name": "R2StorageClient._require_s3",
           "signature": "def _require_s3() -> S3Client",
           "doc": "",
-          "start_line": 126,
-          "end_line": 131
+          "start_line": 132,
+          "end_line": 137
         },
         {
           "kind": "method",
           "name": "R2StorageClient.build_object_key",
           "signature": "def build_object_key(*, workspace_id: uuid.UUID, asset_id: uuid.UUID, filename: str) -> str",
           "doc": "Build a tenant-scoped R2 object key.",
-          "start_line": 133,
-          "end_line": 138
+          "start_line": 139,
+          "end_line": 144
         },
         {
           "kind": "method",
           "name": "R2StorageClient.build_public_url",
           "signature": "def build_public_url(r2_key: str) -> str",
           "doc": "Build and SSRF-validate the public CDN URL for platform ingestion.",
-          "start_line": 140,
-          "end_line": 143
+          "start_line": 146,
+          "end_line": 149
         },
         {
           "kind": "method",
           "name": "R2StorageClient.create_presigned_upload",
           "signature": "def create_presigned_upload(*, workspace_id, asset_id, filename, mime_type, byte_size) -> PresignedUpload",
           "doc": "Generate a short-lived presigned PUT URL bounded by size and MIME type.",
-          "start_line": 145,
-          "end_line": 173
+          "start_line": 151,
+          "end_line": 179
         },
         {
           "kind": "method",
           "name": "R2StorageClient.verify_uploaded_object",
           "signature": "def verify_uploaded_object(*, r2_key: str) -> StoredObjectInfo | None",
           "doc": "Confirm uploaded object existence and metadata via R2 HeadObject.",
-          "start_line": 175,
-          "end_line": 187
+          "start_line": 181,
+          "end_line": 193
         },
         {
           "kind": "method",
           "name": "R2StorageClient.read_object_bytes",
           "signature": "def read_object_bytes(*, r2_key: str) -> bytes | None",
           "doc": "Download raw object bytes directly from private R2 bucket.",
-          "start_line": 189,
-          "end_line": 197
+          "start_line": 195,
+          "end_line": 203
         },
         {
           "kind": "method",
           "name": "R2StorageClient.put_text_object",
           "signature": "def put_text_object(*, r2_key: str, content: str, content_type: str) -> str",
           "doc": "Upload generated text artifacts (such as .srt captions) into R2.",
-          "start_line": 199,
-          "end_line": 210
+          "start_line": 205,
+          "end_line": 216
         },
         {
           "kind": "method",
           "name": "R2StorageClient.check_bucket_accessible",
           "signature": "def check_bucket_accessible() -> bool",
           "doc": "Verify R2 bucket credentials and reachability.",
-          "start_line": 212,
-          "end_line": 220
+          "start_line": 218,
+          "end_line": 226
         }
       ]
     },
     {
       "path": "apps/api/src/sre/api/deps.py",
       "language": "python",
-      "lines": 235,
+      "lines": 237,
       "doc": "FastAPI dependencies and request-scoped workspace resolution.",
       "routes": [],
       "models": [],
@@ -826,34 +948,34 @@
         {
           "kind": "function",
           "name": "get_publish_orchestrator",
-          "signature": "def get_publish_orchestrator(request, settings, vault_service) -> PublishOrchestrator",
+          "signature": "def get_publish_orchestrator(request, settings, vault_service, storage) -> PublishOrchestrator",
           "doc": "Construct PublishOrchestrator backed by active social adapter registry and Vault.",
           "start_line": 110,
-          "end_line": 122
+          "end_line": 124
         },
         {
           "kind": "function",
           "name": "get_oauth_service",
           "signature": "def get_oauth_service(request, settings, vault_service) -> OAuthService",
           "doc": "Construct PKCE-hardened OAuthService.",
-          "start_line": 125,
-          "end_line": 136
+          "start_line": 127,
+          "end_line": 138
         },
         {
           "kind": "function",
           "name": "get_analytics_service",
           "signature": "def get_analytics_service(request, vault_service, llm_client) -> AnalyticsService",
           "doc": "Construct AnalyticsService for normalized scoring and style promotion.",
-          "start_line": 139,
-          "end_line": 150
+          "start_line": 141,
+          "end_line": 152
         },
         {
           "kind": "function",
           "name": "get_current_workspace_id",
           "signature": "async def get_current_workspace_id(session, settings, authorization, x_workspace_id) -> uuid.UUID",
           "doc": "Resolve and verify tenant workspace_id via signed JWT or dev X-Workspace-Id header.",
-          "start_line": 153,
-          "end_line": 235
+          "start_line": 155,
+          "end_line": 237
         }
       ]
     },
@@ -1069,7 +1191,7 @@
     {
       "path": "apps/api/src/sre/api/routes/media.py",
       "language": "python",
-      "lines": 142,
+      "lines": 206,
       "doc": "Direct-to-R2 presigned upload and verification routes.",
       "routes": [
         {
@@ -1077,24 +1199,40 @@
           "path": "/v1/media/presign",
           "handler": "presign_media_upload",
           "file": "apps/api/src/sre/api/routes/media.py",
-          "start_line": 37,
-          "end_line": 66
+          "start_line": 41,
+          "end_line": 70
         },
         {
           "method": "POST",
           "path": "/v1/media/{asset_id}/complete",
           "handler": "complete_media_upload",
           "file": "apps/api/src/sre/api/routes/media.py",
-          "start_line": 70,
-          "end_line": 97
+          "start_line": 74,
+          "end_line": 101
         },
         {
           "method": "POST",
           "path": "/v1/media/{asset_id}/transcribe",
           "handler": "transcribe_media_asset",
           "file": "apps/api/src/sre/api/routes/media.py",
-          "start_line": 101,
-          "end_line": 142
+          "start_line": 105,
+          "end_line": 146
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/media/local/{object_key:path}",
+          "handler": "put_local_media_object",
+          "file": "apps/api/src/sre/api/routes/media.py",
+          "start_line": 159,
+          "end_line": 185
+        },
+        {
+          "method": "GET",
+          "path": "/v1/media/local/{object_key:path}",
+          "handler": "get_local_media_object",
+          "file": "apps/api/src/sre/api/routes/media.py",
+          "start_line": 189,
+          "end_line": 206
         }
       ],
       "models": [],
@@ -1104,24 +1242,48 @@
           "name": "presign_media_upload",
           "signature": "async def presign_media_upload(payload, workspace_id, session, media_service) -> PresignMediaResponse",
           "doc": "Issue a short-lived R2 presigned PUT URL and record a pending media asset.",
-          "start_line": 37,
-          "end_line": 66
+          "start_line": 41,
+          "end_line": 70
         },
         {
           "kind": "function",
           "name": "complete_media_upload",
           "signature": "async def complete_media_upload(asset_id, workspace_id, session, media_service) -> CompleteMediaResponse",
           "doc": "Verify object existence in Cloudflare R2 and mark asset ready for publishing.",
-          "start_line": 70,
-          "end_line": 97
+          "start_line": 74,
+          "end_line": 101
         },
         {
           "kind": "function",
           "name": "transcribe_media_asset",
           "signature": "async def transcribe_media_asset(request, asset_id, workspace_id, session, media_service, llm_client, payload) -> TranscribeMediaResponse",
           "doc": "Run Groq whisper-large-v3-turbo to extract transcript and store .srt captions in R2.",
-          "start_line": 101,
-          "end_line": 142
+          "start_line": 105,
+          "end_line": 146
+        },
+        {
+          "kind": "function",
+          "name": "_require_local_storage",
+          "signature": "def _require_local_storage(storage: StorageClientProtocol) -> LocalDiskStorageClient",
+          "doc": "",
+          "start_line": 149,
+          "end_line": 155
+        },
+        {
+          "kind": "function",
+          "name": "put_local_media_object",
+          "signature": "async def put_local_media_object(object_key, request, settings, storage, exp, sig) -> dict[str, object]",
+          "doc": "Receive signed direct PUT uploads when STORAGE_BACKEND=local in development.",
+          "start_line": 159,
+          "end_line": 185
+        },
+        {
+          "kind": "function",
+          "name": "get_local_media_object",
+          "signature": "async def get_local_media_object(object_key, storage, exp, sig) -> Response",
+          "doc": "Serve signed local dev media objects without exposing arbitrary paths.",
+          "start_line": 189,
+          "end_line": 206
         }
       ]
     },
@@ -1603,7 +1765,7 @@
     {
       "path": "apps/api/src/sre/core/config.py",
       "language": "python",
-      "lines": 98,
+      "lines": 103,
       "doc": "Application configuration loaded from environment variables.",
       "routes": [],
       "models": [],
@@ -1614,23 +1776,23 @@
           "signature": "class Settings(BaseSettings)",
           "doc": "Typed runtime settings with strict defaults for zero-cost Phase 1.",
           "start_line": 14,
-          "end_line": 92
+          "end_line": 97
         },
         {
           "kind": "method",
           "name": "Settings._split_hosts",
           "signature": "def _split_hosts(value: str | list[str]) -> list[str]",
           "doc": "",
-          "start_line": 84,
-          "end_line": 92
+          "start_line": 89,
+          "end_line": 97
         },
         {
           "kind": "function",
           "name": "get_settings",
           "signature": "def get_settings() -> Settings",
           "doc": "Return cached Settings instance.",
-          "start_line": 96,
-          "end_line": 98
+          "start_line": 101,
+          "end_line": 103
         }
       ]
     },
@@ -2229,7 +2391,7 @@
     {
       "path": "apps/api/src/sre/main.py",
       "language": "python",
-      "lines": 165,
+      "lines": 183,
       "doc": "FastAPI application factory with structured logging, lifespan, and routers.",
       "routes": [],
       "models": [],
@@ -2239,8 +2401,8 @@
           "name": "create_app",
           "signature": "def create_app(*, settings, storage_override, redis_override, social_http_client_override, external_http_client_override, enforce_r2_readiness) -> FastAPI",
           "doc": "Build and configure the FastAPI application instance.",
-          "start_line": 26,
-          "end_line": 162
+          "start_line": 28,
+          "end_line": 180
         }
       ]
     },
@@ -2981,7 +3143,7 @@
     {
       "path": "apps/api/src/sre/services/publisher.py",
       "language": "python",
-      "lines": 265,
+      "lines": 272,
       "doc": "Idempotent publish orchestrator driving the two-phase variant state machine.",
       "routes": [],
       "models": [],
@@ -2991,48 +3153,48 @@
           "name": "PublishOrchestrator",
           "signature": "class PublishOrchestrator",
           "doc": "Executes variant publishing safely with DB-committed arming before non-idempotent writes.",
-          "start_line": 39,
-          "end_line": 265
+          "start_line": 41,
+          "end_line": 272
         },
         {
           "kind": "method",
           "name": "PublishOrchestrator.__init__",
-          "signature": "def __init__(*, registry, vault_service, r2_public_base_url, allowed_media_hosts) -> None",
+          "signature": "def __init__(*, registry, vault_service, r2_public_base_url, allowed_media_hosts, storage) -> None",
           "doc": "",
-          "start_line": 42,
-          "end_line": 53
+          "start_line": 44,
+          "end_line": 57
         },
         {
           "kind": "method",
           "name": "PublishOrchestrator._load_variant",
           "signature": "async def _load_variant(session: AsyncSession, *, workspace_id: uuid.UUID, variant_id: uuid.UUID) -> PostVariant",
           "doc": "",
-          "start_line": 55,
-          "end_line": 66
+          "start_line": 59,
+          "end_line": 70
         },
         {
           "kind": "method",
           "name": "PublishOrchestrator._load_media_payloads",
           "signature": "async def _load_media_payloads(session: AsyncSession, *, post_id: uuid.UUID) -> list[MediaAssetPayload]",
           "doc": "",
-          "start_line": 68,
-          "end_line": 96
+          "start_line": 72,
+          "end_line": 103
         },
         {
           "kind": "method",
           "name": "PublishOrchestrator._apply_result",
           "signature": "def _apply_result(variant: PostVariant, result: PublishStepResult) -> None",
           "doc": "",
-          "start_line": 98,
-          "end_line": 111
+          "start_line": 105,
+          "end_line": 118
         },
         {
           "kind": "method",
           "name": "PublishOrchestrator.execute_variant",
           "signature": "async def execute_variant(session: AsyncSession, *, workspace_id: uuid.UUID, variant_id: uuid.UUID, max_steps: int) -> PostVariant",
           "doc": "Advance a variant through the publish state machine safely and idempotently.",
-          "start_line": 113,
-          "end_line": 265
+          "start_line": 120,
+          "end_line": 272
         }
       ]
     },
@@ -4085,24 +4247,40 @@
       "path": "/v1/media/presign",
       "handler": "presign_media_upload",
       "file": "apps/api/src/sre/api/routes/media.py",
-      "start_line": 37,
-      "end_line": 66
+      "start_line": 41,
+      "end_line": 70
     },
     {
       "method": "POST",
       "path": "/v1/media/{asset_id}/complete",
       "handler": "complete_media_upload",
       "file": "apps/api/src/sre/api/routes/media.py",
-      "start_line": 70,
-      "end_line": 97
+      "start_line": 74,
+      "end_line": 101
     },
     {
       "method": "POST",
       "path": "/v1/media/{asset_id}/transcribe",
       "handler": "transcribe_media_asset",
       "file": "apps/api/src/sre/api/routes/media.py",
-      "start_line": 101,
-      "end_line": 142
+      "start_line": 105,
+      "end_line": 146
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/media/local/{object_key:path}",
+      "handler": "put_local_media_object",
+      "file": "apps/api/src/sre/api/routes/media.py",
+      "start_line": 159,
+      "end_line": 185
+    },
+    {
+      "method": "GET",
+      "path": "/v1/media/local/{object_key:path}",
+      "handler": "get_local_media_object",
+      "file": "apps/api/src/sre/api/routes/media.py",
+      "start_line": 189,
+      "end_line": 206
     },
     {
       "method": "GET",

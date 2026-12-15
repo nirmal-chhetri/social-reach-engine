@@ -38,7 +38,12 @@ class Settings(BaseSettings):
     )
     token_encryption_legacy_keys: dict[str, str] = Field(default_factory=dict)
 
-    # Cloudflare R2 (S3-compatible)
+    # Object Storage (S3-compatible R2 / Backblaze B2, or 'local' in development)
+    storage_backend: Literal["s3", "local"] = "s3"
+    s3_endpoint_url: str = ""
+    s3_region: str = "auto"
+    local_storage_dir: str = ".sre_media"
+    api_public_base_url: str = "http://127.0.0.1:8000"
     r2_account_id: str = ""
     r2_access_key_id: str = ""
     r2_secret_access_key: SecretStr = Field(default=SecretStr(""))

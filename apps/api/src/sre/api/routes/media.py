@@ -5,16 +5,19 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sre.adapters.llm.client import DualLLMClient, LLMUnavailableError
-from sre.adapters.storage.r2 import StorageNotConfiguredError
+from sre.adapters.storage.local import LocalDiskStorageClient, LocalStorageError
+from sre.adapters.storage.r2 import StorageClientProtocol, StorageNotConfiguredError
 from sre.api.deps import (
+    get_app_settings,
     get_current_workspace_id,
     get_db_session,
     get_llm_client,
     get_media_service,
+    get_storage_client,
 )
 from sre.api.schemas import (
     CompleteMediaResponse,
@@ -23,6 +26,7 @@ from sre.api.schemas import (
     TranscribeMediaRequest,
     TranscribeMediaResponse,
 )
+from sre.core.config import Settings
 from sre.services.maintenance import GROQ_DAILY_REQUEST_LIMIT, QuotaExceededError, QuotaGuard
 from sre.services.media import MediaNotFoundError, MediaService, MediaValidationError
 
@@ -140,3 +144,63 @@ async def transcribe_media_asset(
         srt_content=srt,
         duration_sec=asset.duration_sec,
     )
+
+
+def _require_local_storage(storage: StorageClientProtocol) -> LocalDiskStorageClient:
+    if not isinstance(storage, LocalDiskStorageClient):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Local storage endpoints are disabled",
+        )
+    return storage
+
+
+@router.put("/local/{object_key:path}")
+async def put_local_media_object(
+    object_key: str,
+    request: Request,
+    settings: Annotated[Settings, Depends(get_app_settings)],
+    storage: Annotated[StorageClientProtocol, Depends(get_storage_client)],
+    exp: int = Query(...),
+    sig: str = Query(...),
+) -> dict[str, object]:
+    """Receive signed direct PUT uploads when STORAGE_BACKEND=local in development."""
+    local = _require_local_storage(storage)
+    if not local.verify_signature(r2_key=object_key, method="PUT", exp=exp, sig=sig):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid or expired local upload signature",
+        )
+    body = await request.body()
+    if not body or len(body) > settings.max_upload_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail="Uploaded file missing or exceeds byte size limit",
+        )
+    content_type = request.headers.get("Content-Type", "application/octet-stream").split(";")[0]
+    try:
+        local.write_uploaded_object(r2_key=object_key, content=body, content_type=content_type)
+    except LocalStorageError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return {"stored": True, "byte_size": len(body)}
+
+
+@router.get("/local/{object_key:path}")
+async def get_local_media_object(
+    object_key: str,
+    storage: Annotated[StorageClientProtocol, Depends(get_storage_client)],
+    exp: int = Query(...),
+    sig: str = Query(...),
+) -> Response:
+    """Serve signed local dev media objects without exposing arbitrary paths."""
+    local = _require_local_storage(storage)
+    if not local.verify_signature(r2_key=object_key, method="GET", exp=exp, sig=sig):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Invalid or expired local read signature",
+        )
+    info = local.verify_uploaded_object(r2_key=object_key)
+    raw = local.read_object_bytes(r2_key=object_key)
+    if info is None or raw is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Local object not found")
+    return Response(content=raw, media_type=info.content_type)

@@ -17,6 +17,8 @@ from sre.adapters.social.base import (
     VariantPayload,
 )
 from sre.adapters.social.registry import SocialAdapterRegistry
+from sre.adapters.storage.local import LocalDiskStorageClient
+from sre.adapters.storage.r2 import StorageClientProtocol
 from sre.core.security import validate_media_url
 from sre.db.models import (
     MediaAsset,
@@ -46,11 +48,13 @@ class PublishOrchestrator:
         vault_service: SocialAccountVaultService,
         r2_public_base_url: str,
         allowed_media_hosts: list[str],
+        storage: StorageClientProtocol | None = None,
     ) -> None:
         self._registry = registry
         self._vault_service = vault_service
         self._r2_public_base_url = r2_public_base_url.rstrip("/")
         self._allowed_media_hosts = allowed_media_hosts
+        self._storage = storage
 
     async def _load_variant(
         self, session: AsyncSession, *, workspace_id: uuid.UUID, variant_id: uuid.UUID
@@ -77,10 +81,13 @@ class PublishOrchestrator:
         assets = list((await session.execute(stmt)).scalars())
         payloads: list[MediaAssetPayload] = []
         for asset in assets:
-            url = validate_media_url(
-                f"{self._r2_public_base_url}/{asset.r2_key.lstrip('/')}",
-                self._allowed_media_hosts,
-            )
+            if isinstance(self._storage, LocalDiskStorageClient):
+                url = self._storage.build_public_url(asset.r2_key)
+            else:
+                url = validate_media_url(
+                    f"{self._r2_public_base_url}/{asset.r2_key.lstrip('/')}",
+                    self._allowed_media_hosts,
+                )
             payloads.append(
                 MediaAssetPayload(
                     asset_id=asset.id,

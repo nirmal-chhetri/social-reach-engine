@@ -13,6 +13,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import update
 
+from sre.adapters.storage.r2 import R2StorageClient
 from sre.core.config import Settings
 from sre.core.security import TokenVault
 from sre.db.base import Base
@@ -368,3 +369,103 @@ async def test_strict_jwt_auth_and_retry_safety_guards(tmp_path: Path) -> None:
             )
             assert ok_retry.status_code == 200
             assert ok_retry.json()["publish_status"] == "ASSISTED_READY"
+
+
+@pytest.mark.asyncio
+async def test_local_storage_roundtrip_and_production_safety_guard(tmp_path: Path) -> None:
+    key_b64 = base64.urlsafe_b64encode(os.urandom(32)).decode("ascii")
+    prod_app = create_app(
+        settings=Settings(
+            _env_file=None,
+            app_env="production",
+            database_url=f"sqlite+aiosqlite:///{(tmp_path / 'prod.db').as_posix()}",
+            token_encryption_key=key_b64,
+            storage_backend="local",
+            local_storage_dir=str(tmp_path / "prod_media"),
+        )
+    )
+    with pytest.raises(RuntimeError, match="forbidden in production"):
+        async with prod_app.router.lifespan_context(prod_app):
+            pass
+
+    dev_app = create_app(
+        settings=Settings(
+            _env_file=None,
+            app_env="development",
+            database_url=f"sqlite+aiosqlite:///{(tmp_path / 'dev_local.db').as_posix()}",
+            token_encryption_key=key_b64,
+            storage_backend="local",
+            local_storage_dir=str(tmp_path / "dev_media"),
+            api_public_base_url="http://127.0.0.1:8000",
+        )
+    )
+    async with dev_app.router.lifespan_context(dev_app):
+        async with AsyncClient(
+            transport=ASGITransport(app=dev_app), base_url="http://127.0.0.1:8000"
+        ) as client:
+            ws_id = (await client.post("/v1/workspaces/bootstrap")).json()["workspace_id"]
+            headers = {"X-Workspace-Id": ws_id}
+
+            presign = await client.post(
+                "/v1/media/presign",
+                headers=headers,
+                json={"filename": "hero.png", "mime_type": "image/png", "byte_size": 9},
+            )
+            assert presign.status_code == 201
+            upload_path = presign.json()["upload_url"].replace("http://127.0.0.1:8000", "")
+            asset_id = presign.json()["asset_id"]
+
+            # Forged signature must fail 403
+            forged = await client.put(
+                upload_path.rsplit("sig=", 1)[0] + "sig=deadbeef",
+                content=b"png-bytes",
+                headers={"Content-Type": "image/png"},
+            )
+            assert forged.status_code == 403
+
+            put_ok = await client.put(
+                upload_path,
+                content=b"png-bytes",
+                headers={"Content-Type": "image/png"},
+            )
+            assert put_ok.status_code == 200
+
+            comp = await client.post(f"/v1/media/{asset_id}/complete", headers=headers)
+            assert comp.status_code == 200
+            public_path = comp.json()["public_url"].replace("http://127.0.0.1:8000", "")
+
+            fetched = await client.get(public_path)
+            assert fetched.status_code == 200
+            assert fetched.content == b"png-bytes"
+
+            prep = await client.post(
+                "/v1/posts/prepare",
+                headers=headers,
+                json={
+                    "mode": "EXACT",
+                    "raw_text": "Local image upload works cleanly",
+                    "media_asset_ids": [asset_id],
+                    "target_platforms": ["instagram", "x"],
+                },
+            )
+            assert prep.status_code == 201
+            ig_variant = next(v for v in prep.json()["variants"] if v["platform"] == "instagram")
+            assert ig_variant["compatibility"]["errors"] == []
+
+
+def test_s3_endpoint_override_configures_backblaze_b2_client() -> None:
+    client = R2StorageClient(
+        account_id="",
+        access_key_id="b2-key-id",
+        secret_access_key="b2-secret",
+        bucket_name="b2-bucket",
+        public_base_url="https://f004.backblazeb2.com/file/b2-bucket",
+        allowed_media_hosts=["f004.backblazeb2.com"],
+        endpoint_url="https://s3.us-west-004.backblazeb2.com",
+        region_name="us-west-004",
+    )
+    assert client._s3 is not None
+    assert client._s3.meta.endpoint_url == "https://s3.us-west-004.backblazeb2.com"
+    assert client.build_public_url("workspaces/1/assets/2/pic.png") == (
+        "https://f004.backblazeb2.com/file/b2-bucket/workspaces/1/assets/2/pic.png"
+    )

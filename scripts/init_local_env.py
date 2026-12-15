@@ -38,7 +38,12 @@ AUTH_REQUIRE_LOGIN=false
 AUTH_PASSCODE={passcode}
 CRON_SECRET={cron_secret}
 
-# Optional Cloudflare R2 (needed only for real binary image/video uploads)
+# Object Storage: 'local' works card-free on your PC; switch to 's3' + S3_ENDPOINT_URL for Backblaze B2 / R2
+STORAGE_BACKEND=local
+S3_ENDPOINT_URL=
+S3_REGION=auto
+API_PUBLIC_BASE_URL=http://127.0.0.1:8000
+LOCAL_STORAGE_DIR=.sre_media
 R2_ACCOUNT_ID=
 R2_ACCESS_KEY_ID=
 R2_SECRET_ACCESS_KEY=

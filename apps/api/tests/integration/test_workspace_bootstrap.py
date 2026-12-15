@@ -67,6 +67,7 @@ async def test_default_app_boots_safely_without_r2_credentials(tmp_path: Path) -
     key_b64 = base64.urlsafe_b64encode(os.urandom(32)).decode("ascii")
     app = create_app(
         settings=Settings(
+            _env_file=None,
             app_env="development",
             database_url=f"sqlite+aiosqlite:///{(tmp_path / 'dev.db').as_posix()}",
             token_encryption_key=key_b64,

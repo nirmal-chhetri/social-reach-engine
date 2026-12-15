@@ -13,10 +13,12 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from sre.adapters.llm.client import DualLLMClient
 from sre.adapters.social.registry import SocialAdapterRegistry
+from sre.adapters.storage.local import LocalDiskStorageClient
 from sre.adapters.storage.r2 import R2StorageClient, StorageClientProtocol
 from sre.api.routes import analytics, health, internal, media, oauth, posts, workspaces
 from sre.core.config import Settings, get_settings
 from sre.core.logging import configure_logging, request_id_ctx, workspace_id_ctx
+from sre.core.security import resolve_auth_secret
 from sre.db.base import Base
 from sre.db.session import create_engine_and_sessionmaker
 from sre.services.maintenance import QuotaGuard
@@ -53,6 +55,20 @@ def create_app(
 
         if storage_override is not None:
             app_instance.state.storage = storage_override
+        elif resolved_settings.storage_backend == "local":
+            if resolved_settings.app_env == "production":
+                raise RuntimeError("STORAGE_BACKEND=local is forbidden in production")
+            signing_secret = resolve_auth_secret(
+                resolved_settings.auth_secret_key.get_secret_value(),
+                fallback_seed=resolved_settings.token_encryption_key.get_secret_value(),
+                require_explicit=False,
+            )
+            app_instance.state.storage = LocalDiskStorageClient(
+                base_dir=resolved_settings.local_storage_dir,
+                api_public_base_url=resolved_settings.api_public_base_url,
+                signing_secret=signing_secret,
+                presign_expiry_seconds=resolved_settings.presign_expiry_seconds,
+            )
         else:
             app_instance.state.storage = R2StorageClient(
                 account_id=resolved_settings.r2_account_id,
@@ -62,6 +78,8 @@ def create_app(
                 public_base_url=resolved_settings.r2_public_base_url,
                 allowed_media_hosts=resolved_settings.allowed_media_hosts,
                 presign_expiry_seconds=resolved_settings.presign_expiry_seconds,
+                endpoint_url=resolved_settings.s3_endpoint_url,
+                region_name=resolved_settings.s3_region,
             )
 
         owned_redis: redis_async.Redis | None = None
@@ -132,7 +150,7 @@ def create_app(
         CORSMiddleware,
         allow_origins=allowed_origins,
         allow_credentials=True,
-        allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Content-Type", "X-Workspace-Id", "X-Request-Id", "Authorization"],
     )
 

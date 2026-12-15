@@ -89,7 +89,7 @@ class StorageNotConfiguredError(RuntimeError):
 
 
 class R2StorageClient:
-    """Cloudflare R2 client enforcing S3v4 signatures, key scoping, and SSRF allowlists."""
+    """S3v4 storage client for Cloudflare R2, Backblaze B2, and compatible buckets."""
 
     def __init__(
         self,
@@ -101,6 +101,8 @@ class R2StorageClient:
         public_base_url: str,
         allowed_media_hosts: list[str],
         presign_expiry_seconds: int = 600,
+        endpoint_url: str = "",
+        region_name: str = "auto",
         s3_client: S3Client | None = None,
     ) -> None:
         self._bucket_name = bucket_name
@@ -110,14 +112,18 @@ class R2StorageClient:
 
         if s3_client is not None:
             self._s3: S3Client | None = s3_client
-        elif account_id.strip():
-            endpoint_url = f"https://{account_id.strip()}.r2.cloudflarestorage.com"
+        elif endpoint_url.strip() or account_id.strip():
+            resolved_endpoint = (
+                endpoint_url.strip().rstrip("/")
+                if endpoint_url.strip()
+                else f"https://{account_id.strip()}.r2.cloudflarestorage.com"
+            )
             self._s3 = boto3.client(
                 "s3",
-                endpoint_url=endpoint_url,
+                endpoint_url=resolved_endpoint,
                 aws_access_key_id=access_key_id,
                 aws_secret_access_key=secret_access_key,
-                region_name="auto",
+                region_name=region_name.strip() or "auto",
                 config=Config(signature_version="s3v4"),
             )
         else:

@@ -16,9 +16,11 @@
 | `POST` | `/v1/internal/cron/refresh-tokens` | `run_token_refresh_cron` | `apps/api/src/sre/api/routes/internal.py#L79-L100` |
 | `POST` | `/v1/internal/cron/dispatch-scheduled` | `run_scheduled_dispatch_cron` | `apps/api/src/sre/api/routes/internal.py#L104-L120` |
 | `POST` | `/v1/internal/cron/sync-metrics` | `run_metrics_sync_cron` | `apps/api/src/sre/api/routes/internal.py#L124-L137` |
-| `POST` | `/v1/media/presign` | `presign_media_upload` | `apps/api/src/sre/api/routes/media.py#L37-L66` |
-| `POST` | `/v1/media/{asset_id}/complete` | `complete_media_upload` | `apps/api/src/sre/api/routes/media.py#L70-L97` |
-| `POST` | `/v1/media/{asset_id}/transcribe` | `transcribe_media_asset` | `apps/api/src/sre/api/routes/media.py#L101-L142` |
+| `POST` | `/v1/media/presign` | `presign_media_upload` | `apps/api/src/sre/api/routes/media.py#L41-L70` |
+| `POST` | `/v1/media/{asset_id}/complete` | `complete_media_upload` | `apps/api/src/sre/api/routes/media.py#L74-L101` |
+| `POST` | `/v1/media/{asset_id}/transcribe` | `transcribe_media_asset` | `apps/api/src/sre/api/routes/media.py#L105-L146` |
+| `PUT` | `/v1/media/local/{object_key:path}` | `put_local_media_object` | `apps/api/src/sre/api/routes/media.py#L159-L185` |
+| `GET` | `/v1/media/local/{object_key:path}` | `get_local_media_object` | `apps/api/src/sre/api/routes/media.py#L189-L206` |
 | `GET` | `/v1/oauth/{platform}/start` | `oauth_start` | `apps/api/src/sre/api/routes/oauth.py#L20-L32` |
 | `GET` | `/v1/oauth/{platform}/callback` | `oauth_callback` | `apps/api/src/sre/api/routes/oauth.py#L36-L64` |
 | `GET` | `/v1/posts` | `list_posts` | `apps/api/src/sre/api/routes/posts.py#L73-L81` |
@@ -56,16 +58,17 @@
 - `apps/api/src/sre/adapters/social/meta.py` (382L): `InstagramAdapter` (L25-L273), `FacebookAdapter` (L276-L382)
 - `apps/api/src/sre/adapters/social/registry.py` (73L): `SocialAdapterRegistry` (L19-L73)
 - `apps/api/src/sre/adapters/social/youtube_and_x.py` (259L): `YouTubeAdapter` (L30-L212), `XAssistedIntentAdapter` (L215-L259)
-- `apps/api/src/sre/adapters/storage/r2.py` (220L): `PresignedUpload` (L38-L43), `StoredObjectInfo` (L47-L53), `StorageClientProtocol` (L56-L77), `sanitize_filename` (L80-L84), `StorageNotConfiguredError` (L87-L88), `R2StorageClient` (L91-L220)
-- `apps/api/src/sre/api/deps.py` (235L): `get_app_settings` (L36-L39), `get_db_session` (L42-L51), `get_storage_client` (L54-L57), `get_media_service` (L60-L65), `get_llm_client` (L68-L71), `get_trend_service` (L74-L82)
+- `apps/api/src/sre/adapters/storage/local.py` (137L): `LocalStorageError` (L17-L18), `LocalDiskStorageClient` (L21-L137)
+- `apps/api/src/sre/adapters/storage/r2.py` (226L): `PresignedUpload` (L38-L43), `StoredObjectInfo` (L47-L53), `StorageClientProtocol` (L56-L77), `sanitize_filename` (L80-L84), `StorageNotConfiguredError` (L87-L88), `R2StorageClient` (L91-L226)
+- `apps/api/src/sre/api/deps.py` (237L): `get_app_settings` (L36-L39), `get_db_session` (L42-L51), `get_storage_client` (L54-L57), `get_media_service` (L60-L65), `get_llm_client` (L68-L71), `get_trend_service` (L74-L82)
 - `apps/api/src/sre/api/schemas.py` (260L): `HealthResponse` (L14-L17), `ReadinessResponse` (L20-L24), `PresignMediaRequest` (L27-L32), `PresignMediaResponse` (L35-L41), `CompleteMediaResponse` (L44-L52), `PreparePostRequest` (L55-L64)
-- `apps/api/src/sre/core/config.py` (98L): `Settings` (L14-L92), `get_settings` (L96-L98)
+- `apps/api/src/sre/core/config.py` (103L): `Settings` (L14-L97), `get_settings` (L101-L103)
 - `apps/api/src/sre/core/logging.py` (82L): `redact_value` (L31-L46), `JsonFormatter` (L49-L72), `configure_logging` (L75-L82)
 - `apps/api/src/sre/core/security.py` (227L): `VaultError` (L23-L24), `MediaUrlRejectedError` (L27-L28), `TokenVault` (L47-L104), `validate_media_url` (L107-L130), `SessionTokenError` (L133-L134), `SessionClaims` (L138-L144)
 - `apps/api/src/sre/db/base.py` (54L): `Base` (L14-L15), `StringArray` (L18-L35), `EmbeddingVector` (L38-L51)
 - `apps/api/src/sre/db/models.py` (347L): `UserMode` (L34-L39), `PlatformKind` (L42-L50), `PublishStatus` (L53-L64), `User` (L67-L78), `Workspace` (L81-L93), `SocialAccount` (L96-L132)
 - `apps/api/src/sre/db/session.py` (29L): `create_engine_and_sessionmaker` (L14-L23), `check_db_ready` (L26-L29)
-- `apps/api/src/sre/main.py` (165L): `create_app` (L26-L162)
+- `apps/api/src/sre/main.py` (183L): `create_app` (L28-L180)
 - `apps/api/src/sre/services/analytics.py` (342L): `PlatformOverviewStat` (L37-L48), `StructurePatternStat` (L52-L59), `WorkspaceAnalyticsOverview` (L63-L68), `compute_weighted_engagement` (L71-L82), `compute_engagement_density` (L85-L88), `compute_normalized_reach_score` (L91-L105)
 - `apps/api/src/sre/services/compatibility.py` (201L): `MediaSpec` (L24-L37), `CompatibilityIssue` (L41-L47), `check_platform_compatibility` (L50-L195), `assert_exact_mode_invariant` (L198-L201)
 - `apps/api/src/sre/services/maintenance.py` (341L): `QuotaExceededError` (L30-L31), `TokenRefreshSummary` (L35-L41), `retry_async_with_jitter` (L44-L63), `QuotaGuard` (L66-L98), `TokenMaintenanceService` (L101-L170), `ScheduledDispatchSummary` (L174-L182)
@@ -73,7 +76,7 @@
 - `apps/api/src/sre/services/oauth.py` (385L): `OAuthFlowError` (L27-L28), `OAuthStateRecord` (L32-L38), `OAuthStateStore` (L41-L84), `OAuthService` (L92-L385)
 - `apps/api/src/sre/services/optimizer.py` (235L): `OptimizedVariantSchema` (L23-L29), `PreparedVariantDraft` (L33-L40), `extract_structure_tags` (L43-L82), `ReachOptimizer` (L104-L235)
 - `apps/api/src/sre/services/posts.py` (377L): `PostConflictError` (L37-L38), `PostValidationError` (L41-L42), `PostNotFoundError` (L45-L46), `compute_idempotency_key` (L49-L53), `PostService` (L64-L377)
-- `apps/api/src/sre/services/publisher.py` (265L): `PublishOrchestrator` (L39-L265)
+- `apps/api/src/sre/services/publisher.py` (272L): `PublishOrchestrator` (L41-L272)
 - `apps/api/src/sre/services/style_memory.py` (118L): `StyleExemplar` (L18-L25), `cosine_similarity` (L28-L37), `StyleMemoryService` (L40-L118)
 - `apps/api/src/sre/services/trends.py` (145L): `classify_hook_pattern` (L22-L32), `TrendService` (L35-L145)
 - `apps/api/src/sre/services/vault.py` (137L): `DecryptedSocialCredentials` (L17-L27), `SocialAccountVaultService` (L30-L137)

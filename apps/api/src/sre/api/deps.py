@@ -111,6 +111,7 @@ def get_publish_orchestrator(
     request: Request,
     settings: Annotated[Settings, Depends(get_app_settings)],
     vault_service: Annotated[SocialAccountVaultService, Depends(get_vault_service)],
+    storage: Annotated[StorageClientProtocol, Depends(get_storage_client)],
 ) -> PublishOrchestrator:
     """Construct PublishOrchestrator backed by active social adapter registry and Vault."""
     registry: SocialAdapterRegistry = request.app.state.social_registry
@@ -119,6 +120,7 @@ def get_publish_orchestrator(
         vault_service=vault_service,
         r2_public_base_url=settings.r2_public_base_url,
         allowed_media_hosts=settings.allowed_media_hosts,
+        storage=storage,
     )
 
 
