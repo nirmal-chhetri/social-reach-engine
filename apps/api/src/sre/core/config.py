@@ -1,17 +1,21 @@
 """Application configuration loaded from environment variables."""
 
+import json
 from functools import lru_cache
-from typing import Literal
+from pathlib import Path
+from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+_API_ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
 
 
 class Settings(BaseSettings):
     """Typed runtime settings with strict defaults for zero-cost Phase 1."""
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=(_API_ENV_FILE, ".env"),
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",
@@ -40,7 +44,9 @@ class Settings(BaseSettings):
     r2_secret_access_key: SecretStr = Field(default=SecretStr(""))
     r2_bucket_name: str = "sre-media-dev"
     r2_public_base_url: str = "https://media.example.invalid"
-    allowed_media_hosts: list[str] = Field(default_factory=lambda: ["media.example.invalid"])
+    allowed_media_hosts: Annotated[list[str], NoDecode] = Field(
+        default_factory=lambda: ["media.example.invalid"]
+    )
     presign_expiry_seconds: int = Field(default=600, ge=60, le=3600)
     max_upload_bytes: int = Field(default=100 * 1024 * 1024, gt=0)
 
@@ -77,7 +83,12 @@ class Settings(BaseSettings):
     @classmethod
     def _split_hosts(cls, value: str | list[str]) -> list[str]:
         if isinstance(value, str):
-            return [h.strip().lower() for h in value.split(",") if h.strip()]
+            stripped = value.strip()
+            if stripped.startswith("["):
+                parsed = json.loads(stripped)
+                if isinstance(parsed, list):
+                    return [str(h).strip().lower() for h in parsed if str(h).strip()]
+            return [h.strip().lower() for h in stripped.split(",") if h.strip()]
         return [h.strip().lower() for h in value if h.strip()]
 
 

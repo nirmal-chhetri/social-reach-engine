@@ -1603,7 +1603,7 @@
     {
       "path": "apps/api/src/sre/core/config.py",
       "language": "python",
-      "lines": 87,
+      "lines": 98,
       "doc": "Application configuration loaded from environment variables.",
       "routes": [],
       "models": [],
@@ -1613,24 +1613,24 @@
           "name": "Settings",
           "signature": "class Settings(BaseSettings)",
           "doc": "Typed runtime settings with strict defaults for zero-cost Phase 1.",
-          "start_line": 10,
-          "end_line": 81
+          "start_line": 14,
+          "end_line": 92
         },
         {
           "kind": "method",
           "name": "Settings._split_hosts",
           "signature": "def _split_hosts(value: str | list[str]) -> list[str]",
           "doc": "",
-          "start_line": 78,
-          "end_line": 81
+          "start_line": 84,
+          "end_line": 92
         },
         {
           "kind": "function",
           "name": "get_settings",
           "signature": "def get_settings() -> Settings",
           "doc": "Return cached Settings instance.",
-          "start_line": 85,
-          "end_line": 87
+          "start_line": 96,
+          "end_line": 98
         }
       ]
     },

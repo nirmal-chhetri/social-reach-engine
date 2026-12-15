@@ -2,9 +2,11 @@
 
 import base64
 import os
+from pathlib import Path
 
 import pytest
 
+from sre.core.config import Settings
 from sre.core.security import MediaUrlRejectedError, TokenVault, VaultError, validate_media_url
 
 
@@ -71,3 +73,14 @@ def test_ssrf_media_url_validator_rejects_unsafe_targets(bad_url: str) -> None:
 def test_ssrf_media_url_validator_accepts_allowlisted_https() -> None:
     url = "https://media.example.com/workspaces/ws-1/assets/1/clip.mp4"
     assert validate_media_url(url, ["MEDIA.EXAMPLE.COM"]) == url
+
+
+def test_settings_parses_comma_and_json_allowed_media_hosts_from_dotenv(tmp_path: Path) -> None:
+    env_file = tmp_path / ".env"
+    env_file.write_text("ALLOWED_MEDIA_HOSTS=media.one.test,cdn.two.test\n", encoding="utf-8")
+    loaded = Settings(_env_file=env_file)
+    assert loaded.allowed_media_hosts == ["media.one.test", "cdn.two.test"]
+
+    env_file.write_text('ALLOWED_MEDIA_HOSTS=["Media.Json.Test"]\n', encoding="utf-8")
+    loaded_json = Settings(_env_file=env_file)
+    assert loaded_json.allowed_media_hosts == ["media.json.test"]

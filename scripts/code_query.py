@@ -69,7 +69,9 @@ def cmd_route(index: dict[str, Any], query: str) -> int:
     hits = 0
     for r in index.get("api_routes", []):
         if q in r["path"].lower() or q in r["handler"].lower():
-            print(f"{r['method']} {r['path']} -> {r['handler']} ({r['file']}:{r['start_line']}-{r['end_line']})")
+            print(
+                f"{r['method']} {r['path']} -> {r['handler']} ({r['file']}:{r['start_line']}-{r['end_line']})"
+            )
             hits += 1
     for nr in index.get("next_routes", []):
         if q in nr["route"].lower() or q in nr["file"].lower():
@@ -88,7 +90,9 @@ def cmd_file(index: dict[str, Any], path_substr: str) -> int:
             matched += 1
             print(f"FILE: {f['path']} ({f['lines']} lines)")
             for sym in f.get("symbols", []):
-                print(f"  L{sym['start_line']}-L{sym['end_line']} [{sym['kind']}] {sym['signature']}")
+                print(
+                    f"  L{sym['start_line']}-L{sym['end_line']} [{sym['kind']}] {sym['signature']}"
+                )
     if matched == 0:
         print(f"No indexed files matched '{path_substr}'.")
     return 0

@@ -71,7 +71,11 @@ def _extract_route_decorator(
             and func.attr.lower() in http_methods
         ):
             sub_path = ""
-            if dec.args and isinstance(dec.args[0], ast.Constant) and isinstance(dec.args[0].value, str):
+            if (
+                dec.args
+                and isinstance(dec.args[0], ast.Constant)
+                and isinstance(dec.args[0].value, str)
+            ):
                 sub_path = dec.args[0].value
             full_path = f"{router_prefix.rstrip('/')}/{sub_path.lstrip('/')}".rstrip("/") or "/"
             return func.attr.upper(), full_path
@@ -114,7 +118,9 @@ def _parse_python_file(path: Path) -> dict[str, Any]:
             class_entry: dict[str, Any] = {
                 "kind": "class",
                 "name": node.name,
-                "signature": f"class {node.name}({', '.join(bases)})" if bases else f"class {node.name}",
+                "signature": f"class {node.name}({', '.join(bases)})"
+                if bases
+                else f"class {node.name}",
                 "doc": _first_docline(node),
                 "start_line": node.lineno,
                 "end_line": node.end_lineno or node.lineno,
@@ -135,7 +141,11 @@ def _parse_python_file(path: Path) -> dict[str, Any]:
                             table_name = item.value.value
                 elif isinstance(item, ast.AnnAssign) and isinstance(item.target, ast.Name):
                     ann_str = _unparse(item.annotation)
-                    if "Mapped[" in ann_str and not ann_str.startswith("Mapped[list") and ":" not in item.target.id:
+                    if (
+                        "Mapped[" in ann_str
+                        and not ann_str.startswith("Mapped[list")
+                        and ":" not in item.target.id
+                    ):
                         columns.append(item.target.id)
                 elif isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
                     if item.name.startswith("__") and item.name != "__init__":
@@ -214,9 +224,7 @@ def _collect_ts_index() -> list[dict[str, Any]]:
 
 
 def _build_index() -> dict[str, Any]:
-    py_paths = sorted(
-        p for p in API_SRC_DIR.rglob("*.py") if p.name != "__init__.py"
-    )
+    py_paths = sorted(p for p in API_SRC_DIR.rglob("*.py") if p.name != "__init__.py")
     py_files = [_parse_python_file(p) for p in py_paths]
     ts_files = _collect_ts_index()
 
@@ -237,8 +245,7 @@ def _build_index() -> dict[str, Any]:
     ]
 
     test_files = sorted(
-        p.relative_to(REPO_ROOT).as_posix()
-        for p in (REPO_ROOT / "apps").rglob("test_*.py")
+        p.relative_to(REPO_ROOT).as_posix() for p in (REPO_ROOT / "apps").rglob("test_*.py")
     ) + sorted(
         p.relative_to(REPO_ROOT).as_posix()
         for p in (REPO_ROOT / "apps" / "web" / "tests").rglob("*.spec.ts")
@@ -327,13 +334,18 @@ def _render_codemap(index: dict[str, Any]) -> str:
         trimmed = rendered.encode("utf-8")[: CODEMAP_SOFT_CAP_BYTES - 120].decode(
             "utf-8", errors="ignore"
         )
-        rendered = trimmed.rsplit("\n", 1)[0] + "\n\n*(Truncated at 14KB cap — use `scripts/code_query.py` for full index.)*\n"
+        rendered = (
+            trimmed.rsplit("\n", 1)[0]
+            + "\n\n*(Truncated at 14KB cap — use `scripts/code_query.py` for full index.)*\n"
+        )
     return rendered
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build or verify CODEMAP.md and SYMBOL_INDEX.json")
-    parser.add_argument("--check", action="store_true", help="Fail if generated files differ on disk")
+    parser.add_argument(
+        "--check", action="store_true", help="Fail if generated files differ on disk"
+    )
     args = parser.parse_args()
 
     index = _build_index()

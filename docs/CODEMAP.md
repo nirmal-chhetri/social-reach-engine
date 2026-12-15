@@ -59,7 +59,7 @@
 - `apps/api/src/sre/adapters/storage/r2.py` (220L): `PresignedUpload` (L38-L43), `StoredObjectInfo` (L47-L53), `StorageClientProtocol` (L56-L77), `sanitize_filename` (L80-L84), `StorageNotConfiguredError` (L87-L88), `R2StorageClient` (L91-L220)
 - `apps/api/src/sre/api/deps.py` (235L): `get_app_settings` (L36-L39), `get_db_session` (L42-L51), `get_storage_client` (L54-L57), `get_media_service` (L60-L65), `get_llm_client` (L68-L71), `get_trend_service` (L74-L82)
 - `apps/api/src/sre/api/schemas.py` (260L): `HealthResponse` (L14-L17), `ReadinessResponse` (L20-L24), `PresignMediaRequest` (L27-L32), `PresignMediaResponse` (L35-L41), `CompleteMediaResponse` (L44-L52), `PreparePostRequest` (L55-L64)
-- `apps/api/src/sre/core/config.py` (87L): `Settings` (L10-L81), `get_settings` (L85-L87)
+- `apps/api/src/sre/core/config.py` (98L): `Settings` (L14-L92), `get_settings` (L96-L98)
 - `apps/api/src/sre/core/logging.py` (82L): `redact_value` (L31-L46), `JsonFormatter` (L49-L72), `configure_logging` (L75-L82)
 - `apps/api/src/sre/core/security.py` (227L): `VaultError` (L23-L24), `MediaUrlRejectedError` (L27-L28), `TokenVault` (L47-L104), `validate_media_url` (L107-L130), `SessionTokenError` (L133-L134), `SessionClaims` (L138-L144)
 - `apps/api/src/sre/db/base.py` (54L): `Base` (L14-L15), `StringArray` (L18-L35), `EmbeddingVector` (L38-L51)
