@@ -73,7 +73,7 @@
 - `apps/api/src/sre/services/compatibility.py` (201L): `MediaSpec` (L24-L37), `CompatibilityIssue` (L41-L47), `check_platform_compatibility` (L50-L195), `assert_exact_mode_invariant` (L198-L201)
 - `apps/api/src/sre/services/maintenance.py` (341L): `QuotaExceededError` (L30-L31), `TokenRefreshSummary` (L35-L41), `retry_async_with_jitter` (L44-L63), `QuotaGuard` (L66-L98), `TokenMaintenanceService` (L101-L170), `ScheduledDispatchSummary` (L174-L182)
 - `apps/api/src/sre/services/media.py` (172L): `MediaValidationError` (L15-L16), `MediaNotFoundError` (L19-L20), `PresignMediaResult` (L24-L30), `VerifiedMediaResult` (L34-L42), `MediaService` (L45-L172)
-- `apps/api/src/sre/services/oauth.py` (385L): `OAuthFlowError` (L27-L28), `OAuthStateRecord` (L32-L38), `OAuthStateStore` (L41-L84), `OAuthService` (L92-L385)
+- `apps/api/src/sre/services/oauth.py` (397L): `OAuthFlowError` (L27-L28), `OAuthStateRecord` (L32-L38), `OAuthStateStore` (L41-L84), `OAuthService` (L92-L397)
 - `apps/api/src/sre/services/optimizer.py` (235L): `OptimizedVariantSchema` (L23-L29), `PreparedVariantDraft` (L33-L40), `extract_structure_tags` (L43-L82), `ReachOptimizer` (L104-L235)
 - `apps/api/src/sre/services/posts.py` (377L): `PostConflictError` (L37-L38), `PostValidationError` (L41-L42), `PostNotFoundError` (L45-L46), `compute_idempotency_key` (L49-L53), `PostService` (L64-L377)
 - `apps/api/src/sre/services/publisher.py` (272L): `PublishOrchestrator` (L41-L272)

@@ -2809,7 +2809,7 @@
     {
       "path": "apps/api/src/sre/services/oauth.py",
       "language": "python",
-      "lines": 385,
+      "lines": 397,
       "doc": "OAuth 2.0 PKCE state store, authorization URL builders, and encrypted account linking.",
       "routes": [],
       "models": [],
@@ -2876,7 +2876,7 @@
           "signature": "class OAuthService",
           "doc": "PKCE-hardened OAuth 2.0 handshake and encrypted Vault persistence.",
           "start_line": 92,
-          "end_line": 385
+          "end_line": 397
         },
         {
           "kind": "method",
@@ -2900,39 +2900,39 @@
           "signature": "async def start_oauth(*, workspace_id: uuid.UUID, platform: PlatformKind) -> tuple[str, str]",
           "doc": "Generate authorization URL, PKCE challenge, and ephemeral state token.",
           "start_line": 112,
-          "end_line": 179
+          "end_line": 191
         },
         {
           "kind": "method",
           "name": "OAuthService.handle_callback",
           "signature": "async def handle_callback(session, *, workspace_id, platform, code, state) -> SocialAccount",
           "doc": "Consume CSRF state, exchange code for tokens, fetch profile, and store encrypted.",
-          "start_line": 181,
-          "end_line": 201
+          "start_line": 193,
+          "end_line": 213
         },
         {
           "kind": "method",
           "name": "OAuthService._finish_linkedin",
           "signature": "async def _finish_linkedin(session: AsyncSession, *, record: OAuthStateRecord, code: str) -> SocialAccount",
           "doc": "",
-          "start_line": 203,
-          "end_line": 248
+          "start_line": 215,
+          "end_line": 260
         },
         {
           "kind": "method",
           "name": "OAuthService._finish_meta",
           "signature": "async def _finish_meta(session: AsyncSession, *, record: OAuthStateRecord, code: str) -> SocialAccount",
           "doc": "",
-          "start_line": 250,
-          "end_line": 336
+          "start_line": 262,
+          "end_line": 348
         },
         {
           "kind": "method",
           "name": "OAuthService._finish_youtube",
           "signature": "async def _finish_youtube(session: AsyncSession, *, record: OAuthStateRecord, code: str) -> SocialAccount",
           "doc": "",
-          "start_line": 338,
-          "end_line": 385
+          "start_line": 350,
+          "end_line": 397
         }
       ]
     },

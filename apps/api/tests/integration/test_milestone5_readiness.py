@@ -469,3 +469,27 @@ def test_s3_endpoint_override_configures_backblaze_b2_client() -> None:
     assert client.build_public_url("workspaces/1/assets/2/pic.png") == (
         "https://f004.backblazeb2.com/file/b2-bucket/workspaces/1/assets/2/pic.png"
     )
+
+
+@pytest.mark.asyncio
+async def test_oauth_start_rejects_unconfigured_client_id_cleanly(tmp_path: Path) -> None:
+    key_b64 = base64.urlsafe_b64encode(os.urandom(32)).decode("ascii")
+    app = create_app(
+        settings=Settings(
+            _env_file=None,
+            app_env="test",
+            database_url=f"sqlite+aiosqlite:///{(tmp_path / 'no_oauth.db').as_posix()}",
+            token_encryption_key=key_b64,
+        ),
+        storage_override=InMemoryR2Storage(),
+    )
+    async with app.router.lifespan_context(app):
+        async with app.state.engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            ws_id = (await client.post("/v1/workspaces/bootstrap")).json()["workspace_id"]
+            headers = {"X-Workspace-Id": ws_id}
+            for plat in ("youtube", "instagram", "facebook", "linkedin"):
+                res = await client.get(f"/v1/oauth/{plat}/start", headers=headers)
+                assert res.status_code == 422
+                assert "not configured" in res.json()["detail"].lower()

@@ -71,9 +71,9 @@ class DualLLMClient:
         *,
         gemini_api_key: str = "",
         groq_api_key: str = "",
-        gemini_chat_model: str = "gemini-2.5-flash",
+        gemini_chat_model: str = "gemini-3.5-flash-lite",
         gemini_embed_model: str = "gemini-embedding-001",
-        groq_chat_model: str = "llama-3.3-70b-versatile",
+        groq_chat_model: str = "openai/gpt-oss-120b",
         groq_whisper_model: str = "whisper-large-v3-turbo",
     ) -> None:
         self._http = http_client
