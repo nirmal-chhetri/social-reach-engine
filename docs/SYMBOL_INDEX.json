@@ -2963,7 +2963,7 @@
     {
       "path": "apps/api/src/sre/services/optimizer.py",
       "language": "python",
-      "lines": 235,
+      "lines": 303,
       "doc": "4-stage Scientific Reach Optimizer honoring Exact Mode strict immutability.",
       "routes": [],
       "models": [],
@@ -2973,71 +2973,87 @@
           "name": "OptimizedVariantSchema",
           "signature": "class OptimizedVariantSchema(BaseModel)",
           "doc": "Strict structured JSON response expected from Gemini/Groq.",
-          "start_line": 23,
-          "end_line": 29
+          "start_line": 24,
+          "end_line": 30
         },
         {
           "kind": "class",
           "name": "PreparedVariantDraft",
           "signature": "class PreparedVariantDraft",
           "doc": "Output of mode-routed preparation prior to compatibility validation.",
-          "start_line": 33,
-          "end_line": 40
+          "start_line": 34,
+          "end_line": 41
         },
         {
           "kind": "function",
           "name": "extract_structure_tags",
           "signature": "def extract_structure_tags(*, raw_text, media_assets, source_url, now_utc) -> dict[str, object]",
           "doc": "Deterministically extract measurable structural features for closed-loop analytics.",
-          "start_line": 43,
-          "end_line": 82
+          "start_line": 44,
+          "end_line": 83
         },
         {
           "kind": "function",
           "name": "_extract_baseline_keywords",
           "signature": "def _extract_baseline_keywords(text: str, limit: int) -> list[str]",
           "doc": "",
-          "start_line": 85,
-          "end_line": 93
+          "start_line": 86,
+          "end_line": 94
         },
         {
           "kind": "function",
           "name": "_clamp_to_limit",
           "signature": "def _clamp_to_limit(text: str, max_len: int) -> str",
           "doc": "",
-          "start_line": 96,
-          "end_line": 101
+          "start_line": 97,
+          "end_line": 102
         },
         {
           "kind": "class",
           "name": "ReachOptimizer",
           "signature": "class ReachOptimizer",
           "doc": "Mode-aware 4-stage optimizer balancing reach, SEO, and user voice fidelity.",
-          "start_line": 104,
-          "end_line": 235
+          "start_line": 105,
+          "end_line": 303
         },
         {
           "kind": "method",
           "name": "ReachOptimizer.__init__",
           "signature": "def __init__(*, llm_client, style_memory, trend_service) -> None",
           "doc": "",
-          "start_line": 107,
-          "end_line": 116
+          "start_line": 108,
+          "end_line": 117
+        },
+        {
+          "kind": "method",
+          "name": "ReachOptimizer._generate_draft_from_context",
+          "signature": "async def _generate_draft_from_context(*, mode, platform, raw_text, source_url, transcripts, combined_context, default_alt, structure_tags, exemplars, trend_hooks, explicit_title) -> PreparedVariantDraft",
+          "doc": "",
+          "start_line": 119,
+          "end_line": 196
+        },
+        {
+          "kind": "method",
+          "name": "ReachOptimizer.prepare_variants_batch",
+          "signature": "async def prepare_variants_batch(session, *, workspace_id, mode, platforms, raw_text, source_url, media_assets, platform_titles) -> dict[PlatformKind, PreparedVariantDraft]",
+          "doc": "Prepare multiple platform variants concurrently with shared single query embedding.",
+          "start_line": 198,
+          "end_line": 278
         },
         {
           "kind": "method",
           "name": "ReachOptimizer.prepare_variant",
           "signature": "async def prepare_variant(session, *, workspace_id, mode, platform, raw_text, source_url, media_assets, explicit_title) -> PreparedVariantDraft",
-          "doc": "Prepare a platform variant strictly obeying EXACT vs OPTIMIZE vs GENERATE semantics.",
-          "start_line": 118,
-          "end_line": 235
+          "doc": "Prepare a single platform variant strictly obeying EXACT vs OPTIMIZE vs GENERATE.",
+          "start_line": 280,
+          "end_line": 303
         }
       ]
     },
     {
       "path": "apps/api/src/sre/services/posts.py",
       "language": "python",
-      "lines": 377,
+      "lines": 378,
       "doc": "Post preparation, Exact Mode guardrails, variant editing, and publish scheduling.",
       "routes": [],
       "models": [],
@@ -3088,7 +3104,7 @@
           "signature": "class PostService",
           "doc": "Coordinates post creation, progressive-disclosure edits, and publish readiness.",
           "start_line": 64,
-          "end_line": 377
+          "end_line": 378
         },
         {
           "kind": "method",
@@ -3120,47 +3136,47 @@
           "signature": "async def prepare_post(session, *, workspace_id, mode, raw_text, source_url, media_asset_ids, target_platforms, made_with_ai, platform_titles) -> Post",
           "doc": "Create a draft Post and per-platform variants with deterministic compatibility checks.",
           "start_line": 101,
-          "end_line": 201
+          "end_line": 202
         },
         {
           "kind": "method",
           "name": "PostService.get_post",
           "signature": "async def get_post(session: AsyncSession, *, workspace_id: uuid.UUID, post_id: uuid.UUID) -> Post",
           "doc": "Load a Post and its variants strictly scoped by workspace_id.",
-          "start_line": 203,
-          "end_line": 215
+          "start_line": 204,
+          "end_line": 216
         },
         {
           "kind": "method",
           "name": "PostService.update_variant",
           "signature": "async def update_variant(session, *, workspace_id, post_id, platform, is_enabled, adapted_text, title, seo_keywords, alt_text) -> PostVariant",
           "doc": "Apply single-platform edits from the Pre-Flight Review Card and re-validate rules.",
-          "start_line": 217,
-          "end_line": 277
+          "start_line": 218,
+          "end_line": 278
         },
         {
           "kind": "method",
           "name": "PostService.schedule_post",
           "signature": "async def schedule_post(session, *, workspace_id, post_id, scheduled_for) -> Post",
           "doc": "Verify zero compatibility errors on enabled variants and assign idempotency keys.",
-          "start_line": 279,
-          "end_line": 329
+          "start_line": 280,
+          "end_line": 330
         },
         {
           "kind": "method",
           "name": "PostService.list_posts",
           "signature": "async def list_posts(session: AsyncSession, *, workspace_id: uuid.UUID, limit: int) -> list[Post]",
           "doc": "Return workspace posts ordered newest-first with variant summaries.",
-          "start_line": 331,
-          "end_line": 342
+          "start_line": 332,
+          "end_line": 343
         },
         {
           "kind": "method",
           "name": "PostService.retry_variant",
           "signature": "async def retry_variant(session, *, workspace_id, variant_id, orchestrator, allow_unknown_override) -> PostVariant",
           "doc": "Safely retry a failed variant while guarding UNKNOWN_OUTCOME double-posts.",
-          "start_line": 344,
-          "end_line": 377
+          "start_line": 345,
+          "end_line": 378
         }
       ]
     },

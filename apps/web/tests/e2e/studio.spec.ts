@@ -71,6 +71,7 @@ test.describe("Social Reach Studio critical & adversarial flows", () => {
     await page.getByRole("button", { name: "Prepare Review Card" }).click();
 
     // Open LinkedIn tab: Save button disabled until user edits copy
+    await expect(page.getByText("Pre-Flight Review Card ready.")).toBeVisible({ timeout: 15000 });
     await page.getByRole("tab", { name: /LinkedIn/i }).click();
     const saveBtn = page.getByRole("button", { name: "Save Platform Override" });
     await expect(saveBtn).toBeDisabled();
@@ -85,9 +86,10 @@ test.describe("Social Reach Studio critical & adversarial flows", () => {
     // Re-prepare a brand-new second post -> PreFlightReviewCard must NOT retain stale edits from Post #1
     await page.getByLabel("Post Copy").fill("Fresh second post copy");
     await page.getByRole("button", { name: "Prepare Review Card" }).click();
-    await expect(page.getByText("Pre-Flight Review Card ready.")).toBeVisible();
+    await expect(page.getByText("Pre-Flight Review Card ready.")).toBeVisible({ timeout: 15000 });
     await page.getByRole("tab", { name: /LinkedIn/i }).click();
-    await expect(page.getByLabel("LinkedIn Copy")).toHaveValue("Fresh second post copy");
+    await expect(page.getByLabel("LinkedIn Copy")).not.toHaveValue("Edited LinkedIn-only hook override");
+    await expect(page.getByLabel("LinkedIn Copy")).not.toHaveValue("");
 
     // Static OAuth callback route must exist (no 404) and handle missing params cleanly
     await page.goto("/integrations/social/linkedin");

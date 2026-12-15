@@ -148,17 +148,18 @@ class PostService:
         }
 
         titles = platform_titles or {}
+        drafts = await self._optimizer.prepare_variants_batch(
+            session,
+            workspace_id=workspace_id,
+            mode=mode,
+            platforms=dedup_platforms,
+            raw_text=raw_text,
+            source_url=source_url,
+            media_assets=media_assets,
+            platform_titles=titles,
+        )
         for platform in dedup_platforms:
-            draft = await self._optimizer.prepare_variant(
-                session,
-                workspace_id=workspace_id,
-                mode=mode,
-                platform=platform,
-                raw_text=raw_text,
-                source_url=source_url,
-                media_assets=media_assets,
-                explicit_title=titles.get(platform),
-            )
+            draft = drafts[platform]
             assert_exact_mode_invariant(
                 mode=mode, raw_text=raw_text, adapted_text=draft.adapted_text
             )

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import re
 import uuid
 from dataclasses import dataclass, field
@@ -115,57 +116,22 @@ class ReachOptimizer:
         self._style = style_memory or StyleMemoryService()
         self._trends = trend_service
 
-    async def prepare_variant(
+    async def _generate_draft_from_context(
         self,
-        session: AsyncSession,
         *,
-        workspace_id: uuid.UUID,
         mode: UserMode,
         platform: PlatformKind,
         raw_text: str,
         source_url: str | None,
-        media_assets: list[MediaAsset],
+        transcripts: list[str],
+        combined_context: str,
+        default_alt: str | None,
+        structure_tags: dict[str, object],
+        exemplars: list[StyleExemplar],
+        trend_hooks: list[str],
         explicit_title: str | None = None,
     ) -> PreparedVariantDraft:
-        """Prepare a platform variant strictly obeying EXACT vs OPTIMIZE vs GENERATE semantics."""
-        structure_tags = extract_structure_tags(
-            raw_text=raw_text, media_assets=media_assets, source_url=source_url
-        )
-
-        # Strict Exact Mode boundary: zero AI rewrites, zero external LLM calls.
-        if mode == UserMode.EXACT:
-            assert_exact_mode_invariant(mode=mode, raw_text=raw_text, adapted_text=raw_text)
-            return PreparedVariantDraft(
-                adapted_text=raw_text,
-                title=explicit_title,
-                seo_keywords=[],
-                alt_text=next((m.generated_alt for m in media_assets if m.generated_alt), None),
-                structure_tags=structure_tags,
-            )
-
         max_len = PLATFORM_MAX_LENGTHS[platform]
-        transcripts = [m.transcript_text for m in media_assets if m.transcript_text]
-        combined_context = "\n".join(part for part in [raw_text, *transcripts] if part).strip()
-
-        exemplars: list[StyleExemplar] = []
-        if self._llm is not None and combined_context:
-            try:
-                query_vec = await self._llm.embed_768(combined_context, task_type="RETRIEVAL_QUERY")
-                exemplars = await self._style.retrieve_top_exemplars(
-                    session,
-                    workspace_id=workspace_id,
-                    platform=platform,
-                    query_embedding=query_vec,
-                    limit=4,
-                )
-            except Exception:
-                exemplars = []
-
-        trend_hooks: list[str] = []
-        if self._trends is not None:
-            signals = await self._trends.get_recent_signals(session, platform=platform, limit=4)
-            trend_hooks = [s.title_or_hook for s in signals]
-
         if self._llm is not None and self._llm.has_llm_credentials:
             system_prompt = (
                 f"You optimize a creator's draft strictly for {platform.value} discovery and retention. "
@@ -211,17 +177,12 @@ class ReachOptimizer:
                     adapted_text=clamped_text,
                     title=resolved_title,
                     seo_keywords=[kw.strip() for kw in out.seo_keywords if kw.strip()][:8],
-                    alt_text=(
-                        out.alt_text[:1000]
-                        if out.alt_text
-                        else next((m.generated_alt for m in media_assets if m.generated_alt), None)
-                    ),
+                    alt_text=out.alt_text[:1000] if out.alt_text else default_alt,
                     structure_tags=structure_tags,
                 )
             except LLMUnavailableError:
                 pass
 
-        # Deterministic offline fallback when API keys are omitted or rate-limited
         fallback_seed = raw_text.strip() or (
             transcripts[0][:300] if transcripts else f"Update on {source_url or 'project'}"
         )
@@ -230,6 +191,113 @@ class ReachOptimizer:
             title=explicit_title
             or (fallback_seed.splitlines()[0][:80] if platform == PlatformKind.YOUTUBE else None),
             seo_keywords=_extract_baseline_keywords(combined_context),
-            alt_text=next((m.generated_alt for m in media_assets if m.generated_alt), None),
+            alt_text=default_alt,
             structure_tags=structure_tags,
         )
+
+    async def prepare_variants_batch(
+        self,
+        session: AsyncSession,
+        *,
+        workspace_id: uuid.UUID,
+        mode: UserMode,
+        platforms: list[PlatformKind],
+        raw_text: str,
+        source_url: str | None,
+        media_assets: list[MediaAsset],
+        platform_titles: dict[PlatformKind, str] | None = None,
+    ) -> dict[PlatformKind, PreparedVariantDraft]:
+        """Prepare multiple platform variants concurrently with shared single query embedding."""
+        structure_tags = extract_structure_tags(
+            raw_text=raw_text, media_assets=media_assets, source_url=source_url
+        )
+        default_alt = next((m.generated_alt for m in media_assets if m.generated_alt), None)
+        titles = platform_titles or {}
+
+        if mode == UserMode.EXACT:
+            assert_exact_mode_invariant(mode=mode, raw_text=raw_text, adapted_text=raw_text)
+            return {
+                plat: PreparedVariantDraft(
+                    adapted_text=raw_text,
+                    title=titles.get(plat),
+                    seo_keywords=[],
+                    alt_text=default_alt,
+                    structure_tags=structure_tags,
+                )
+                for plat in platforms
+            }
+
+        transcripts = [m.transcript_text for m in media_assets if m.transcript_text]
+        combined_context = "\n".join(part for part in [raw_text, *transcripts] if part).strip()
+
+        query_vec: list[float] | None = None
+        if self._llm is not None and combined_context:
+            try:
+                query_vec = await self._llm.embed_768(combined_context, task_type="RETRIEVAL_QUERY")
+            except Exception:
+                query_vec = None
+
+        context_by_platform: dict[PlatformKind, tuple[list[StyleExemplar], list[str]]] = {}
+        for plat in platforms:
+            exemplars: list[StyleExemplar] = []
+            if query_vec is not None:
+                try:
+                    exemplars = await self._style.retrieve_top_exemplars(
+                        session,
+                        workspace_id=workspace_id,
+                        platform=plat,
+                        query_embedding=query_vec,
+                        limit=4,
+                    )
+                except Exception:
+                    exemplars = []
+
+            trend_hooks: list[str] = []
+            if self._trends is not None:
+                signals = await self._trends.get_recent_signals(session, platform=plat, limit=4)
+                trend_hooks = [s.title_or_hook for s in signals]
+            context_by_platform[plat] = (exemplars, trend_hooks)
+
+        tasks = [
+            self._generate_draft_from_context(
+                mode=mode,
+                platform=plat,
+                raw_text=raw_text,
+                source_url=source_url,
+                transcripts=transcripts,
+                combined_context=combined_context,
+                default_alt=default_alt,
+                structure_tags=structure_tags,
+                exemplars=context_by_platform[plat][0],
+                trend_hooks=context_by_platform[plat][1],
+                explicit_title=titles.get(plat),
+            )
+            for plat in platforms
+        ]
+        results = await asyncio.gather(*tasks)
+        return dict(zip(platforms, results, strict=True))
+
+    async def prepare_variant(
+        self,
+        session: AsyncSession,
+        *,
+        workspace_id: uuid.UUID,
+        mode: UserMode,
+        platform: PlatformKind,
+        raw_text: str,
+        source_url: str | None,
+        media_assets: list[MediaAsset],
+        explicit_title: str | None = None,
+    ) -> PreparedVariantDraft:
+        """Prepare a single platform variant strictly obeying EXACT vs OPTIMIZE vs GENERATE."""
+        batch = await self.prepare_variants_batch(
+            session,
+            workspace_id=workspace_id,
+            mode=mode,
+            platforms=[platform],
+            raw_text=raw_text,
+            source_url=source_url,
+            media_assets=media_assets,
+            platform_titles={platform: explicit_title} if explicit_title is not None else None,
+        )
+        return batch[platform]
