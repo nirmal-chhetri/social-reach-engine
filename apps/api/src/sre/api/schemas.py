@@ -59,7 +59,8 @@ class PreparePostRequest(BaseModel):
     raw_text: str = ""
     source_url: str | None = None
     media_asset_ids: list[uuid.UUID] = Field(default_factory=list)
-    target_platforms: list[PlatformKind] = Field(min_length=1)
+    target_platforms: list[PlatformKind] = Field(default_factory=list)
+    target_account_ids: list[uuid.UUID] = Field(default_factory=list)
     made_with_ai: bool = False
     platform_titles: dict[PlatformKind, str] = Field(default_factory=dict)
 
@@ -92,6 +93,8 @@ class VariantResponse(BaseModel):
 
     id: uuid.UUID
     platform: PlatformKind
+    social_account_id: uuid.UUID | None = None
+    account_label: str | None = None
     is_enabled: bool
     adapted_text: str
     title: str | None

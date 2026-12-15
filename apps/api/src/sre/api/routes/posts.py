@@ -38,6 +38,7 @@ def _to_variant_response(variant: PostVariant) -> VariantResponse:
     return VariantResponse(
         id=variant.id,
         platform=variant.platform,
+        social_account_id=variant.social_account_id,
         is_enabled=variant.is_enabled,
         adapted_text=variant.adapted_text,
         title=variant.title,
@@ -98,6 +99,7 @@ async def prepare_post(
             source_url=payload.source_url,
             media_asset_ids=payload.media_asset_ids,
             target_platforms=payload.target_platforms,
+            target_account_ids=payload.target_account_ids,
             made_with_ai=payload.made_with_ai,
             platform_titles=payload.platform_titles,
         )
@@ -139,6 +141,37 @@ async def update_variant(
             workspace_id=workspace_id,
             post_id=post_id,
             platform=platform,
+            is_enabled=payload.is_enabled,
+            adapted_text=payload.adapted_text,
+            title=payload.title,
+            seo_keywords=payload.seo_keywords,
+            alt_text=payload.alt_text,
+        )
+    except PostNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except PostValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+    return _to_variant_response(variant)
+
+
+@router.patch("/{post_id}/variants/id/{variant_id}", response_model=VariantResponse)
+async def update_variant_by_id(
+    post_id: uuid.UUID,
+    variant_id: uuid.UUID,
+    payload: UpdateVariantRequest,
+    workspace_id: Annotated[uuid.UUID, Depends(get_current_workspace_id)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    post_service: Annotated[PostService, Depends(get_post_service)],
+) -> VariantResponse:
+    """Edit a specific account variant by ID and re-validate compatibility rules."""
+    try:
+        variant = await post_service.update_variant(
+            session,
+            workspace_id=workspace_id,
+            post_id=post_id,
+            variant_id=variant_id,
             is_enabled=payload.is_enabled,
             adapted_text=payload.adapted_text,
             title=payload.title,

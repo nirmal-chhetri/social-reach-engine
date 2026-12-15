@@ -107,22 +107,65 @@ class PostService:
         raw_text: str,
         source_url: str | None,
         media_asset_ids: list[uuid.UUID],
-        target_platforms: list[PlatformKind],
+        target_platforms: list[PlatformKind] | None = None,
+        target_account_ids: list[uuid.UUID] | None = None,
         made_with_ai: bool = False,
         platform_titles: dict[PlatformKind, str] | None = None,
     ) -> Post:
-        """Create a draft Post and per-platform variants with deterministic compatibility checks."""
-        if not target_platforms:
-            raise PostValidationError("At least one target platform is required")
+        """Create a draft Post and per-account/platform variants with compatibility checks."""
+        raw_platforms = target_platforms or []
+        raw_account_ids = target_account_ids or []
+        if not raw_platforms and not raw_account_ids:
+            raise PostValidationError("At least one target channel or platform is required")
         if not raw_text.strip() and not media_asset_ids and not (source_url and source_url.strip()):
             raise PostValidationError(
                 "Post requires non-empty copy, a source URL, or verified media"
             )
-        dedup_platforms = list(dict.fromkeys(target_platforms))
+        dedup_platforms = list(dict.fromkeys(raw_platforms))
+        dedup_account_ids = list(dict.fromkeys(raw_account_ids))
         dedup_media_ids = list(dict.fromkeys(media_asset_ids))
         media_assets = await self._load_ordered_media(
             session, workspace_id=workspace_id, media_ids=dedup_media_ids
         )
+
+        selected_accounts: list[SocialAccount] = []
+        if dedup_account_ids:
+            sel_stmt = select(SocialAccount).where(
+                SocialAccount.workspace_id == workspace_id,
+                SocialAccount.id.in_(dedup_account_ids),
+                SocialAccount.status == "active",
+            )
+            by_id = {acct.id: acct for acct in (await session.execute(sel_stmt)).scalars()}
+            for aid in dedup_account_ids:
+                acct = by_id.get(aid)
+                if acct is None:
+                    raise PostValidationError(f"Connected account {aid} not found in workspace")
+                selected_accounts.append(acct)
+
+        accounts_by_platform: dict[PlatformKind, SocialAccount] = {}
+        if dedup_platforms:
+            acct_stmt = select(SocialAccount).where(
+                SocialAccount.workspace_id == workspace_id,
+                SocialAccount.platform.in_(dedup_platforms),
+                SocialAccount.status == "active",
+            )
+            accounts_by_platform = {
+                acct.platform: acct for acct in (await session.execute(acct_stmt)).scalars()
+            }
+
+        targets: list[tuple[PlatformKind, SocialAccount | None, str]] = []
+        seen_keys: set[str] = set()
+        for acct in selected_accounts:
+            tkey = str(acct.id)
+            if tkey not in seen_keys:
+                seen_keys.add(tkey)
+                targets.append((acct.platform, acct, tkey))
+        for platform in dedup_platforms:
+            acct = accounts_by_platform.get(platform)
+            tkey = str(acct.id) if acct is not None else f"platform:{platform.value}"
+            if tkey not in seen_keys:
+                seen_keys.add(tkey)
+                targets.append((platform, acct, tkey))
 
         post = Post(
             workspace_id=workspace_id,
@@ -138,27 +181,19 @@ class PostService:
         for idx, asset in enumerate(media_assets):
             session.add(PostMediaAsset(post_id=post.id, media_asset_id=asset.id, sort_order=idx))
 
-        acct_stmt = select(SocialAccount).where(
-            SocialAccount.workspace_id == workspace_id,
-            SocialAccount.platform.in_(dedup_platforms),
-            SocialAccount.status == "active",
-        )
-        accounts_by_platform: dict[PlatformKind, SocialAccount] = {
-            acct.platform: acct for acct in (await session.execute(acct_stmt)).scalars()
-        }
-
         titles = platform_titles or {}
+        batch_platforms = list(dict.fromkeys(plat for plat, _, _ in targets))
         drafts = await self._optimizer.prepare_variants_batch(
             session,
             workspace_id=workspace_id,
             mode=mode,
-            platforms=dedup_platforms,
+            platforms=batch_platforms,
             raw_text=raw_text,
             source_url=source_url,
             media_assets=media_assets,
             platform_titles=titles,
         )
-        for platform in dedup_platforms:
+        for platform, acct, target_key in targets:
             draft = drafts[platform]
             assert_exact_mode_invariant(
                 mode=mode, raw_text=raw_text, adapted_text=draft.adapted_text
@@ -179,13 +214,13 @@ class PostService:
                 tags=draft.seo_keywords,
             )
             variant_id = uuid.uuid4()
-            acct = accounts_by_platform.get(platform)
             variant = PostVariant(
                 id=variant_id,
                 workspace_id=workspace_id,
                 post_id=post.id,
                 social_account_id=acct.id if acct is not None else None,
                 platform=platform,
+                target_key=target_key,
                 is_enabled=True,
                 adapted_text=draft.adapted_text,
                 title=draft.title,
@@ -221,18 +256,25 @@ class PostService:
         *,
         workspace_id: uuid.UUID,
         post_id: uuid.UUID,
-        platform: PlatformKind,
+        platform: PlatformKind | None = None,
+        variant_id: uuid.UUID | None = None,
         is_enabled: bool | None = None,
         adapted_text: str | None = None,
         title: str | None = None,
         seo_keywords: list[str] | None = None,
         alt_text: str | None = None,
     ) -> PostVariant:
-        """Apply single-platform edits from the Pre-Flight Review Card and re-validate rules."""
+        """Apply single-variant edits from the Pre-Flight Review Card and re-validate rules."""
         post = await self.get_post(session, workspace_id=workspace_id, post_id=post_id)
-        variant = next((v for v in post.variants if v.platform == platform), None)
+        if variant_id is not None:
+            variant = next((v for v in post.variants if v.id == variant_id), None)
+        elif platform is not None:
+            variant = next((v for v in post.variants if v.platform == platform), None)
+        else:
+            variant = None
         if variant is None:
-            raise PostNotFoundError(f"Variant for platform {platform.value} not found")
+            raise PostNotFoundError("Target variant not found for post")
+        resolved_platform = variant.platform
         if variant.publish_status not in (
             PublishStatus.DRAFT,
             PublishStatus.FAILED,
@@ -267,7 +309,7 @@ class PostService:
             for a in media_assets
         ]
         issues = check_platform_compatibility(
-            platform=platform,
+            platform=resolved_platform,
             text=variant.adapted_text,
             title=variant.title,
             media=specs,

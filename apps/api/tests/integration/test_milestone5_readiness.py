@@ -497,3 +497,113 @@ async def test_oauth_start_rejects_unconfigured_client_id_cleanly(tmp_path: Path
             trends_res = await client.get("/v1/analytics/trends", headers=headers)
             assert trends_res.status_code == 200
             assert trends_res.json() == []
+
+
+@pytest.mark.asyncio
+async def test_multi_account_post_variants_and_supabase_jwt_auth(tmp_path: Path) -> None:
+    import hashlib
+    import hmac
+    import json
+    import time
+
+    key_b64 = base64.urlsafe_b64encode(os.urandom(32)).decode("ascii")
+    sb_secret = "supabase-hs256-test-secret-0123456789"
+    app = create_app(
+        settings=Settings(
+            _env_file=None,
+            app_env="test",
+            database_url=f"sqlite+aiosqlite:///{(tmp_path / 'multi_acct.db').as_posix()}",
+            token_encryption_key=key_b64,
+            auth_require_login=True,
+            auth_secret_key="local-jwt-secret",
+            supabase_jwt_secret=sb_secret,
+        ),
+        storage_override=InMemoryR2Storage(),
+    )
+
+    def _make_sb_jwt(sub: str, email: str) -> str:
+        def _b64(d: dict[str, object]) -> str:
+            return base64.urlsafe_b64encode(json.dumps(d).encode()).rstrip(b"=").decode("ascii")
+
+        h = _b64({"alg": "HS256", "typ": "JWT"})
+        p = _b64(
+            {"sub": sub, "email": email, "role": "authenticated", "exp": int(time.time()) + 3600}
+        )
+        sig = (
+            base64.urlsafe_b64encode(
+                hmac.new(
+                    sb_secret.encode("utf-8"), f"{h}.{p}".encode("ascii"), hashlib.sha256
+                ).digest()
+            )
+            .rstrip(b"=")
+            .decode("ascii")
+        )
+        return f"{h}.{p}.{sig}"
+
+    async with app.router.lifespan_context(app):
+        async with app.state.engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+
+        sb_tok = _make_sb_jwt("sb-user-1", "creator@agency.dev")
+        auth_h = {"Authorization": f"Bearer {sb_tok}"}
+
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            # First request auto-provisions Supabase user & workspace
+            accounts_empty = await client.get("/v1/workspaces/accounts", headers=auth_h)
+            assert accounts_empty.status_code == 200
+
+            # Seed TWO LinkedIn accounts inside the same workspace
+            async with app.state.session_factory() as session:
+                from sqlalchemy import select
+
+                from sre.db.models import Workspace
+
+                ws_id = (await session.execute(select(Workspace.id).limit(1))).scalar_one()
+                vault = SocialAccountVaultService(
+                    TokenVault(active_key_id="k1", active_key_b64=key_b64)
+                )
+                li_personal = await vault.upsert_account(
+                    session,
+                    workspace_id=ws_id,
+                    platform=PlatformKind.LINKEDIN,
+                    external_account_id="urn:li:person:111",
+                    display_name="Founder Personal",
+                    account_handle=None,
+                    access_token="tok-1",
+                )
+                li_company = await vault.upsert_account(
+                    session,
+                    workspace_id=ws_id,
+                    platform=PlatformKind.LINKEDIN,
+                    external_account_id="urn:li:organization:222",
+                    display_name="Company Brand",
+                    account_handle=None,
+                    access_token="tok-2",
+                )
+                await session.commit()
+
+            # Prepare one post targeting BOTH LinkedIn accounts simultaneously + X Intent
+            prep = await client.post(
+                "/v1/posts/prepare",
+                headers=auth_h,
+                json={
+                    "mode": "EXACT",
+                    "raw_text": "Simultaneous multi-account launch!",
+                    "target_account_ids": [str(li_personal.id), str(li_company.id)],
+                    "target_platforms": ["x"],
+                },
+            )
+            assert prep.status_code == 201
+            variants = prep.json()["variants"]
+            assert len(variants) == 3
+            li_variants = [v for v in variants if v["platform"] == "linkedin"]
+            assert len(li_variants) == 2
+
+            # Edit only the Company Brand variant by variant_id
+            patch_res = await client.patch(
+                f"/v1/posts/{prep.json()['id']}/variants/id/{li_variants[1]['id']}",
+                headers=auth_h,
+                json={"is_enabled": False},
+            )
+            assert patch_res.status_code == 200
+            assert patch_res.json()["is_enabled"] is False

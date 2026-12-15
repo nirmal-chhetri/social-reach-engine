@@ -197,6 +197,7 @@ export const apiClient = {
       source_url: string | null;
       media_asset_ids: string[];
       target_platforms: PlatformKind[];
+      target_account_ids?: string[];
       made_with_ai: boolean;
       platform_titles?: Partial<Record<PlatformKind, string>>;
     }
@@ -221,6 +222,25 @@ export const apiClient = {
     }
   ): Promise<VariantResponse> {
     return requestJson<VariantResponse>(`/v1/posts/${postId}/variants/${platform}`, {
+      method: "PATCH",
+      workspaceId,
+      body: JSON.stringify(payload),
+    });
+  },
+
+  updateVariantById(
+    workspaceId: string,
+    postId: string,
+    variantId: string,
+    payload: {
+      is_enabled?: boolean;
+      adapted_text?: string;
+      title?: string;
+      seo_keywords?: string[];
+      alt_text?: string;
+    }
+  ): Promise<VariantResponse> {
+    return requestJson<VariantResponse>(`/v1/posts/${postId}/variants/id/${variantId}`, {
       method: "PATCH",
       workspaceId,
       body: JSON.stringify(payload),

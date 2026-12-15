@@ -225,3 +225,28 @@ def verify_session_token(token: str, *, secret: bytes) -> SessionClaims:
         raise
     except Exception as exc:
         raise SessionTokenError("Invalid token claims") from exc
+
+
+def verify_supabase_jwt(token: str, *, jwt_secret: str) -> tuple[str, str]:
+    """Verify a Supabase Auth HS256 JWT; returns (auth_subject, email). Never trusts user_metadata."""
+    parts = token.strip().split(".")
+    if len(parts) != 3:
+        raise SessionTokenError("Malformed Supabase token")
+    header_b64, payload_b64, sig_b64 = parts
+    signing_input = f"{header_b64}.{payload_b64}".encode("ascii")
+    expected_sig = _b64url_encode(
+        hmac.new(jwt_secret.encode("utf-8"), signing_input, hashlib.sha256).digest()
+    )
+    if not hmac.compare_digest(sig_b64, expected_sig):
+        raise SessionTokenError("Invalid Supabase token signature")
+    try:
+        data = json.loads(_b64url_decode(payload_b64).decode("utf-8"))
+        if int(data.get("exp", 0)) < int(time.time()):
+            raise SessionTokenError("Supabase session expired")
+        if data.get("role") != "authenticated" or not data.get("sub"):
+            raise SessionTokenError("Supabase token missing authenticated subject")
+        return str(data["sub"]), str(data.get("email", ""))
+    except SessionTokenError:
+        raise
+    except Exception as exc:
+        raise SessionTokenError("Invalid Supabase claims") from exc

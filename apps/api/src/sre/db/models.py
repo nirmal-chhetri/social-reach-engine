@@ -88,6 +88,9 @@ class Workspace(Base):
     owner_user_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False
     )
+    plan_tier: Mapped[str] = mapped_column(Text, default="free", nullable=False)
+    encrypted_gemini_key: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
+    encrypted_groq_key: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False
     )
@@ -201,12 +204,13 @@ class Post(Base):
 
 
 class PostVariant(Base):
-    """Per-platform copy, compatibility checks, and idempotent publish state."""
+    """Per-account copy, compatibility checks, and idempotent publish state."""
 
     __tablename__ = "post_variants"
     __table_args__ = (
-        UniqueConstraint("post_id", "platform", name="uq_post_variant_post_platform"),
+        UniqueConstraint("post_id", "target_key", name="uq_post_variant_post_target"),
         Index("idx_post_variants_schedule", "publish_status", "scheduled_for"),
+        Index("idx_post_variants_workspace_created", "workspace_id", "created_at"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -223,6 +227,7 @@ class PostVariant(Base):
         Enum(PlatformKind, name="platform_kind", values_callable=lambda e: [m.value for m in e]),
         nullable=False,
     )
+    target_key: Mapped[str] = mapped_column(Text, default="", nullable=False)
     is_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     adapted_text: Mapped[str] = mapped_column(Text, default="", nullable=False)
     title: Mapped[str | None] = mapped_column(Text, nullable=True)

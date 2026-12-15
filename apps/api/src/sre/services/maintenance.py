@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from sre.adapters.social.registry import SocialAdapterRegistry
 from sre.core.security import TokenVault
-from sre.db.models import PostMetric, PostVariant, PublishStatus, SocialAccount
+from sre.db.models import MediaAsset, PostMetric, PostVariant, PublishStatus, SocialAccount
 from sre.services.vault import SocialAccountVaultService
 
 if TYPE_CHECKING:
@@ -339,3 +339,49 @@ class MetricsSyncJobService:
             synced=synced,
             skipped=skipped,
         )
+
+
+class MediaCleanupService:
+    """Purges old MediaAsset records no longer needed by in-flight posts (10 GB B2/R2 cap)."""
+
+    async def cleanup_expired_media(
+        self,
+        session: AsyncSession,
+        *,
+        older_than_hours: int = 24,
+        limit: int = 100,
+    ) -> int:
+        cutoff = datetime.now(UTC) - timedelta(hours=older_than_hours)
+        in_flight_subq = (
+            select(PostVariant.post_id)
+            .where(
+                PostVariant.publish_status.in_(
+                    [
+                        PublishStatus.DRAFT,
+                        PublishStatus.SCHEDULED,
+                        PublishStatus.PENDING_MEDIA,
+                        PublishStatus.READY_TO_PUBLISH,
+                        PublishStatus.ARMING_FINALIZE,
+                    ]
+                )
+            )
+            .scalar_subquery()
+        )
+        from sre.db.models import PostMediaAsset
+
+        protected_assets = select(PostMediaAsset.media_asset_id).where(
+            PostMediaAsset.post_id.in_(in_flight_subq)
+        )
+        stmt = (
+            select(MediaAsset)
+            .where(
+                MediaAsset.created_at <= cutoff,
+                ~MediaAsset.id.in_(protected_assets),
+            )
+            .limit(limit)
+        )
+        expired = list((await session.execute(stmt)).scalars())
+        for asset in expired:
+            await session.delete(asset)
+        await session.flush()
+        return len(expired)

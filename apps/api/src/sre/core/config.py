@@ -78,11 +78,13 @@ class Settings(BaseSettings):
     readiness_timeout_seconds: float = Field(default=3.0, gt=0.1, le=15.0)
     cron_secret: SecretStr = Field(default=SecretStr(""))
 
-    # Signed Session / JWT Auth
+    # Signed Session / JWT Auth (Built-in HS256 or Supabase Auth 50k MAU free)
     auth_secret_key: SecretStr = Field(default=SecretStr(""))
     auth_require_login: bool = False
     auth_passcode: SecretStr = Field(default=SecretStr(""))
     auth_token_ttl_seconds: int = Field(default=86400 * 7, ge=300, le=86400 * 30)
+    supabase_url: str = ""
+    supabase_jwt_secret: SecretStr = Field(default=SecretStr(""))
 
     @field_validator("allowed_media_hosts", mode="before")
     @classmethod

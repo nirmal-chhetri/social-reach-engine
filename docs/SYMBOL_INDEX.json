@@ -876,7 +876,7 @@
     {
       "path": "apps/api/src/sre/api/deps.py",
       "language": "python",
-      "lines": 237,
+      "lines": 271,
       "doc": "FastAPI dependencies and request-scoped workspace resolution.",
       "routes": [],
       "models": [],
@@ -886,96 +886,96 @@
           "name": "get_app_settings",
           "signature": "def get_app_settings(request: Request) -> Settings",
           "doc": "Retrieve application settings stored on app.state.",
-          "start_line": 36,
-          "end_line": 39
+          "start_line": 37,
+          "end_line": 40
         },
         {
           "kind": "function",
           "name": "get_db_session",
           "signature": "async def get_db_session(request: Request) -> AsyncIterator[AsyncSession]",
           "doc": "Yield an async database session with commit/rollback lifecycle.",
-          "start_line": 42,
-          "end_line": 51
+          "start_line": 43,
+          "end_line": 52
         },
         {
           "kind": "function",
           "name": "get_storage_client",
           "signature": "def get_storage_client(request: Request) -> StorageClientProtocol",
           "doc": "Retrieve the configured R2 storage client (or test double).",
-          "start_line": 54,
-          "end_line": 57
+          "start_line": 55,
+          "end_line": 58
         },
         {
           "kind": "function",
           "name": "get_media_service",
           "signature": "def get_media_service(settings, storage) -> MediaService",
           "doc": "Construct MediaService bound to active storage adapter and size limits.",
-          "start_line": 60,
-          "end_line": 65
+          "start_line": 61,
+          "end_line": 66
         },
         {
           "kind": "function",
           "name": "get_llm_client",
           "signature": "def get_llm_client(request: Request) -> DualLLMClient",
           "doc": "Retrieve the configured DualLLMClient (Gemini primary + Groq fallback).",
-          "start_line": 68,
-          "end_line": 71
+          "start_line": 69,
+          "end_line": 72
         },
         {
           "kind": "function",
           "name": "get_trend_service",
           "signature": "def get_trend_service(request: Request, settings: Annotated[Settings, Depends(get_app_settings)]) -> TrendService",
           "doc": "Construct TrendService using the shared async HTTP client.",
-          "start_line": 74,
-          "end_line": 82
+          "start_line": 75,
+          "end_line": 83
         },
         {
           "kind": "function",
           "name": "get_post_service",
           "signature": "def get_post_service(llm_client, trend_service) -> PostService",
           "doc": "Construct PostService wired with ReachOptimizer, StyleMemory, and TrendService.",
-          "start_line": 85,
-          "end_line": 95
+          "start_line": 86,
+          "end_line": 96
         },
         {
           "kind": "function",
           "name": "get_vault_service",
           "signature": "def get_vault_service(settings: Annotated[Settings, Depends(get_app_settings)]) -> SocialAccountVaultService",
           "doc": "Construct AES-256-GCM SocialAccountVaultService.",
-          "start_line": 98,
-          "end_line": 107
+          "start_line": 99,
+          "end_line": 108
         },
         {
           "kind": "function",
           "name": "get_publish_orchestrator",
           "signature": "def get_publish_orchestrator(request, settings, vault_service, storage) -> PublishOrchestrator",
           "doc": "Construct PublishOrchestrator backed by active social adapter registry and Vault.",
-          "start_line": 110,
-          "end_line": 124
+          "start_line": 111,
+          "end_line": 125
         },
         {
           "kind": "function",
           "name": "get_oauth_service",
           "signature": "def get_oauth_service(request, settings, vault_service) -> OAuthService",
           "doc": "Construct PKCE-hardened OAuthService.",
-          "start_line": 127,
-          "end_line": 138
+          "start_line": 128,
+          "end_line": 139
         },
         {
           "kind": "function",
           "name": "get_analytics_service",
           "signature": "def get_analytics_service(request, vault_service, llm_client) -> AnalyticsService",
           "doc": "Construct AnalyticsService for normalized scoring and style promotion.",
-          "start_line": 141,
-          "end_line": 152
+          "start_line": 142,
+          "end_line": 153
         },
         {
           "kind": "function",
           "name": "get_current_workspace_id",
           "signature": "async def get_current_workspace_id(session, settings, authorization, x_workspace_id) -> uuid.UUID",
           "doc": "Resolve and verify tenant workspace_id via signed JWT or dev X-Workspace-Id header.",
-          "start_line": 155,
-          "end_line": 237
+          "start_line": 156,
+          "end_line": 271
         }
       ]
     },
@@ -1124,7 +1124,7 @@
     {
       "path": "apps/api/src/sre/api/routes/internal.py",
       "language": "python",
-      "lines": 137,
+      "lines": 150,
       "doc": "Internal operational maintenance routes (token refresh, dispatch, metrics sync).",
       "routes": [
         {
@@ -1132,24 +1132,32 @@
           "path": "/v1/internal/cron/refresh-tokens",
           "handler": "run_token_refresh_cron",
           "file": "apps/api/src/sre/api/routes/internal.py",
-          "start_line": 79,
-          "end_line": 100
+          "start_line": 80,
+          "end_line": 101
         },
         {
           "method": "POST",
           "path": "/v1/internal/cron/dispatch-scheduled",
           "handler": "run_scheduled_dispatch_cron",
           "file": "apps/api/src/sre/api/routes/internal.py",
-          "start_line": 104,
-          "end_line": 120
+          "start_line": 105,
+          "end_line": 121
         },
         {
           "method": "POST",
           "path": "/v1/internal/cron/sync-metrics",
           "handler": "run_metrics_sync_cron",
           "file": "apps/api/src/sre/api/routes/internal.py",
-          "start_line": 124,
-          "end_line": 137
+          "start_line": 125,
+          "end_line": 138
+        },
+        {
+          "method": "POST",
+          "path": "/v1/internal/cron/cleanup-media",
+          "handler": "run_media_cleanup_cron",
+          "file": "apps/api/src/sre/api/routes/internal.py",
+          "start_line": 142,
+          "end_line": 150
         }
       ],
       "models": [],
@@ -1159,56 +1167,64 @@
           "name": "_verify_cron_secret",
           "signature": "def _verify_cron_secret(settings, x_cron_secret) -> None",
           "doc": "",
-          "start_line": 32,
-          "end_line": 47
+          "start_line": 33,
+          "end_line": 48
         },
         {
           "kind": "class",
           "name": "TokenRefreshJobResponse",
           "signature": "class TokenRefreshJobResponse(BaseModel)",
           "doc": "Summary returned by the daily OAuth refresh daemon.",
-          "start_line": 50,
-          "end_line": 56
+          "start_line": 51,
+          "end_line": 57
         },
         {
           "kind": "class",
           "name": "ScheduledDispatchJobResponse",
           "signature": "class ScheduledDispatchJobResponse(BaseModel)",
           "doc": "Summary returned by the scheduled post & pending-media worker.",
-          "start_line": 59,
-          "end_line": 67
+          "start_line": 60,
+          "end_line": 68
         },
         {
           "kind": "class",
           "name": "MetricsSyncJobResponse",
           "signature": "class MetricsSyncJobResponse(BaseModel)",
           "doc": "Summary returned by the analytics horizon sync job.",
-          "start_line": 70,
-          "end_line": 75
+          "start_line": 71,
+          "end_line": 76
         },
         {
           "kind": "function",
           "name": "run_token_refresh_cron",
           "signature": "async def run_token_refresh_cron(request, settings, session, _auth, within_days) -> TokenRefreshJobResponse",
           "doc": "Proactively refresh OAuth tokens expiring within `within_days`.",
-          "start_line": 79,
-          "end_line": 100
+          "start_line": 80,
+          "end_line": 101
         },
         {
           "kind": "function",
           "name": "run_scheduled_dispatch_cron",
           "signature": "async def run_scheduled_dispatch_cron(session, orchestrator, _auth, limit) -> ScheduledDispatchJobResponse",
           "doc": "Advance due SCHEDULED and PENDING_MEDIA variants via PublishOrchestrator.",
-          "start_line": 104,
-          "end_line": 120
+          "start_line": 105,
+          "end_line": 121
         },
         {
           "kind": "function",
           "name": "run_metrics_sync_cron",
           "signature": "async def run_metrics_sync_cron(session, analytics_service, _auth, limit) -> MetricsSyncJobResponse",
           "doc": "Poll live platform insights across due T+6h/24h/72h/7d horizons.",
-          "start_line": 124,
-          "end_line": 137
+          "start_line": 125,
+          "end_line": 138
+        },
+        {
+          "kind": "function",
+          "name": "run_media_cleanup_cron",
+          "signature": "async def run_media_cleanup_cron(session, _auth, older_than_hours) -> dict[str, int]",
+          "doc": "Prune expired MediaAsset records no longer attached to active drafts/scheduled posts.",
+          "start_line": 142,
+          "end_line": 150
         }
       ]
     },
@@ -1357,7 +1373,7 @@
     {
       "path": "apps/api/src/sre/api/routes/posts.py",
       "language": "python",
-      "lines": 233,
+      "lines": 266,
       "doc": "Post preparation, variant editing, publishing, and execution routes.",
       "routes": [
         {
@@ -1365,56 +1381,64 @@
           "path": "/v1/posts",
           "handler": "list_posts",
           "file": "apps/api/src/sre/api/routes/posts.py",
-          "start_line": 73,
-          "end_line": 81
+          "start_line": 74,
+          "end_line": 82
         },
         {
           "method": "POST",
           "path": "/v1/posts/prepare",
           "handler": "prepare_post",
           "file": "apps/api/src/sre/api/routes/posts.py",
-          "start_line": 85,
-          "end_line": 108
+          "start_line": 86,
+          "end_line": 110
         },
         {
           "method": "GET",
           "path": "/v1/posts/{post_id}",
           "handler": "get_post",
           "file": "apps/api/src/sre/api/routes/posts.py",
-          "start_line": 112,
-          "end_line": 123
+          "start_line": 114,
+          "end_line": 125
         },
         {
           "method": "PATCH",
           "path": "/v1/posts/{post_id}/variants/{platform}",
           "handler": "update_variant",
           "file": "apps/api/src/sre/api/routes/posts.py",
-          "start_line": 127,
-          "end_line": 154
+          "start_line": 129,
+          "end_line": 156
+        },
+        {
+          "method": "PATCH",
+          "path": "/v1/posts/{post_id}/variants/id/{variant_id}",
+          "handler": "update_variant_by_id",
+          "file": "apps/api/src/sre/api/routes/posts.py",
+          "start_line": 160,
+          "end_line": 187
         },
         {
           "method": "POST",
           "path": "/v1/posts/{post_id}/publish",
           "handler": "publish_post",
           "file": "apps/api/src/sre/api/routes/posts.py",
-          "start_line": 158,
-          "end_line": 191
+          "start_line": 191,
+          "end_line": 224
         },
         {
           "method": "POST",
           "path": "/v1/posts/variants/{variant_id}/step",
           "handler": "step_variant_execution",
           "file": "apps/api/src/sre/api/routes/posts.py",
-          "start_line": 195,
-          "end_line": 208
+          "start_line": 228,
+          "end_line": 241
         },
         {
           "method": "POST",
           "path": "/v1/posts/variants/{variant_id}/retry",
           "handler": "retry_variant_execution",
           "file": "apps/api/src/sre/api/routes/posts.py",
-          "start_line": 212,
-          "end_line": 233
+          "start_line": 245,
+          "end_line": 266
         }
       ],
       "models": [],
@@ -1425,71 +1449,79 @@
           "signature": "def _to_variant_response(variant: PostVariant) -> VariantResponse",
           "doc": "",
           "start_line": 37,
-          "end_line": 55
+          "end_line": 56
         },
         {
           "kind": "function",
           "name": "_to_post_response",
           "signature": "def _to_post_response(post: Post) -> PostReviewResponse",
           "doc": "",
-          "start_line": 58,
-          "end_line": 69
+          "start_line": 59,
+          "end_line": 70
         },
         {
           "kind": "function",
           "name": "list_posts",
           "signature": "async def list_posts(workspace_id, session, post_service, limit) -> list[PostReviewResponse]",
           "doc": "List workspace posts and per-platform states ordered newest-first.",
-          "start_line": 73,
-          "end_line": 81
+          "start_line": 74,
+          "end_line": 82
         },
         {
           "kind": "function",
           "name": "prepare_post",
           "signature": "async def prepare_post(payload, workspace_id, session, post_service) -> PostReviewResponse",
           "doc": "Create a post and run compatibility/mode preparation across target platforms.",
-          "start_line": 85,
-          "end_line": 108
+          "start_line": 86,
+          "end_line": 110
         },
         {
           "kind": "function",
           "name": "get_post",
           "signature": "async def get_post(post_id, workspace_id, session, post_service) -> PostReviewResponse",
           "doc": "Fetch a post and its per-platform variants.",
-          "start_line": 112,
-          "end_line": 123
+          "start_line": 114,
+          "end_line": 125
         },
         {
           "kind": "function",
           "name": "update_variant",
           "signature": "async def update_variant(post_id, platform, payload, workspace_id, session, post_service) -> VariantResponse",
           "doc": "Edit a single platform variant and re-validate compatibility rules.",
-          "start_line": 127,
-          "end_line": 154
+          "start_line": 129,
+          "end_line": 156
+        },
+        {
+          "kind": "function",
+          "name": "update_variant_by_id",
+          "signature": "async def update_variant_by_id(post_id, variant_id, payload, workspace_id, session, post_service) -> VariantResponse",
+          "doc": "Edit a specific account variant by ID and re-validate compatibility rules.",
+          "start_line": 160,
+          "end_line": 187
         },
         {
           "kind": "function",
           "name": "publish_post",
           "signature": "async def publish_post(post_id, payload, workspace_id, session, post_service, orchestrator) -> PostReviewResponse",
           "doc": "Schedule (or immediately run) enabled variants cleanly with idempotency keys.",
-          "start_line": 158,
-          "end_line": 191
+          "start_line": 191,
+          "end_line": 224
         },
         {
           "kind": "function",
           "name": "step_variant_execution",
           "signature": "async def step_variant_execution(variant_id, workspace_id, session, orchestrator) -> VariantResponse",
           "doc": "Advance an async scheduled/pending variant (invoked by durable job worker).",
-          "start_line": 195,
-          "end_line": 208
+          "start_line": 228,
+          "end_line": 241
         },
         {
           "kind": "function",
           "name": "retry_variant_execution",
           "signature": "async def retry_variant_execution(variant_id, workspace_id, session, post_service, orchestrator, payload) -> VariantResponse",
           "doc": "Safely retry a failed variant with UNKNOWN_OUTCOME double-post protection.",
-          "start_line": 212,
-          "end_line": 233
+          "start_line": 245,
+          "end_line": 266
         }
       ]
     },
@@ -1587,7 +1619,7 @@
     {
       "path": "apps/api/src/sre/api/schemas.py",
       "language": "python",
-      "lines": 260,
+      "lines": 263,
       "doc": "Pydantic v2 request and response contracts for API endpoints.",
       "routes": [],
       "models": [],
@@ -1638,158 +1670,158 @@
           "signature": "class PreparePostRequest(BaseModel)",
           "doc": "Request to create a Post and prepare per-platform Pre-Flight variants.",
           "start_line": 55,
-          "end_line": 64
+          "end_line": 65
         },
         {
           "kind": "class",
           "name": "UpdateVariantRequest",
           "signature": "class UpdateVariantRequest(BaseModel)",
           "doc": "Per-platform Pre-Flight override payload.",
-          "start_line": 67,
-          "end_line": 74
+          "start_line": 68,
+          "end_line": 75
         },
         {
           "kind": "class",
           "name": "PublishPostRequest",
           "signature": "class PublishPostRequest(BaseModel)",
           "doc": "Schedule or immediately trigger publishing for a prepared post.",
-          "start_line": 77,
-          "end_line": 81
+          "start_line": 78,
+          "end_line": 82
         },
         {
           "kind": "class",
           "name": "RetryVariantRequest",
           "signature": "class RetryVariantRequest(BaseModel)",
           "doc": "Retry payload for failed variants with double-post safety guard.",
-          "start_line": 84,
-          "end_line": 87
+          "start_line": 85,
+          "end_line": 88
         },
         {
           "kind": "class",
           "name": "VariantResponse",
           "signature": "class VariantResponse(BaseModel)",
           "doc": "Pre-Flight Review Card per-platform variant summary.",
-          "start_line": 90,
-          "end_line": 108
+          "start_line": 91,
+          "end_line": 111
         },
         {
           "kind": "class",
           "name": "PostReviewResponse",
           "signature": "class PostReviewResponse(BaseModel)",
           "doc": "Unified Pre-Flight Review Card response.",
-          "start_line": 111,
-          "end_line": 122
+          "start_line": 114,
+          "end_line": 125
         },
         {
           "kind": "class",
           "name": "TranscribeMediaRequest",
           "signature": "class TranscribeMediaRequest(BaseModel)",
           "doc": "Optional transcription request options.",
-          "start_line": 125,
-          "end_line": 128
+          "start_line": 128,
+          "end_line": 131
         },
         {
           "kind": "class",
           "name": "TranscribeMediaResponse",
           "signature": "class TranscribeMediaResponse(BaseModel)",
           "doc": "Whisper transcription output stored alongside the media asset.",
-          "start_line": 131,
-          "end_line": 138
+          "start_line": 134,
+          "end_line": 141
         },
         {
           "kind": "class",
           "name": "OAuthStartResponse",
           "signature": "class OAuthStartResponse(BaseModel)",
           "doc": "Authorization redirect URL and one-time state token.",
-          "start_line": 141,
-          "end_line": 146
+          "start_line": 144,
+          "end_line": 149
         },
         {
           "kind": "class",
           "name": "SocialAccountResponse",
           "signature": "class SocialAccountResponse(BaseModel)",
           "doc": "Public summary of an encrypted connected social account (zero token leakage).",
-          "start_line": 149,
-          "end_line": 158
+          "start_line": 152,
+          "end_line": 161
         },
         {
           "kind": "class",
           "name": "IngestMetricsRequest",
           "signature": "class IngestMetricsRequest(BaseModel)",
           "doc": "Manual or webhook-fed raw platform metrics snapshot.",
-          "start_line": 161,
-          "end_line": 171
+          "start_line": 164,
+          "end_line": 174
         },
         {
           "kind": "class",
           "name": "MetricSnapshotResponse",
           "signature": "class MetricSnapshotResponse(BaseModel)",
           "doc": "Persisted normalized performance snapshot.",
-          "start_line": 174,
-          "end_line": 187
+          "start_line": 177,
+          "end_line": 190
         },
         {
           "kind": "class",
           "name": "PlatformOverviewResponse",
           "signature": "class PlatformOverviewResponse(BaseModel)",
           "doc": "Per-platform metrics rollup.",
-          "start_line": 190,
-          "end_line": 201
+          "start_line": 193,
+          "end_line": 204
         },
         {
           "kind": "class",
           "name": "StructurePatternResponse",
           "signature": "class StructurePatternResponse(BaseModel)",
           "doc": "Empirical performance grouped by hook and post format.",
-          "start_line": 204,
-          "end_line": 211
+          "start_line": 207,
+          "end_line": 214
         },
         {
           "kind": "class",
           "name": "AnalyticsOverviewResponse",
           "signature": "class AnalyticsOverviewResponse(BaseModel)",
           "doc": "Closed-loop workspace reach overview and winning structure leaderboard.",
-          "start_line": 214,
-          "end_line": 219
+          "start_line": 217,
+          "end_line": 222
         },
         {
           "kind": "class",
           "name": "IngestTrendsRequest",
           "signature": "class IngestTrendsRequest(BaseModel)",
           "doc": "Optional overrides for ingesting free YouTube or RSS trend signals.",
-          "start_line": 222,
-          "end_line": 229
+          "start_line": 225,
+          "end_line": 232
         },
         {
           "kind": "class",
           "name": "TrendSignalResponse",
           "signature": "class TrendSignalResponse(BaseModel)",
           "doc": "Persisted trend hook pattern.",
-          "start_line": 232,
-          "end_line": 241
+          "start_line": 235,
+          "end_line": 244
         },
         {
           "kind": "class",
           "name": "BootstrapWorkspaceRequest",
           "signature": "class BootstrapWorkspaceRequest(BaseModel)",
           "doc": "Idempotent solo workspace bootstrap payload for Phase 1 setup.",
-          "start_line": 244,
-          "end_line": 250
+          "start_line": 247,
+          "end_line": 253
         },
         {
           "kind": "class",
           "name": "WorkspaceSummaryResponse",
           "signature": "class WorkspaceSummaryResponse(BaseModel)",
           "doc": "Workspace summary and active social connections (zero token exposure).",
-          "start_line": 253,
-          "end_line": 260
+          "start_line": 256,
+          "end_line": 263
         }
       ]
     },
     {
       "path": "apps/api/src/sre/core/config.py",
       "language": "python",
-      "lines": 103,
+      "lines": 105,
       "doc": "Application configuration loaded from environment variables.",
       "routes": [],
       "models": [],
@@ -1800,23 +1832,23 @@
           "signature": "class Settings(BaseSettings)",
           "doc": "Typed runtime settings with strict defaults for zero-cost Phase 1.",
           "start_line": 14,
-          "end_line": 97
+          "end_line": 99
         },
         {
           "kind": "method",
           "name": "Settings._split_hosts",
           "signature": "def _split_hosts(value: str | list[str]) -> list[str]",
           "doc": "",
-          "start_line": 89,
-          "end_line": 97
+          "start_line": 91,
+          "end_line": 99
         },
         {
           "kind": "function",
           "name": "get_settings",
           "signature": "def get_settings() -> Settings",
           "doc": "Return cached Settings instance.",
-          "start_line": 101,
-          "end_line": 103
+          "start_line": 103,
+          "end_line": 105
         }
       ]
     },
@@ -1865,7 +1897,7 @@
     {
       "path": "apps/api/src/sre/core/security.py",
       "language": "python",
-      "lines": 227,
+      "lines": 252,
       "doc": "Cryptographic Token Vault (AES-256-GCM + AAD), HS256 JWT sessions, and SSRF guard.",
       "routes": [],
       "models": [],
@@ -1997,6 +2029,14 @@
           "doc": "Verify HS256 JWT signature and expiration cleanly.",
           "start_line": 199,
           "end_line": 227
+        },
+        {
+          "kind": "function",
+          "name": "verify_supabase_jwt",
+          "signature": "def verify_supabase_jwt(token: str, *, jwt_secret: str) -> tuple[str, str]",
+          "doc": "Verify a Supabase Auth HS256 JWT; returns (auth_subject, email). Never trusts user_metadata.",
+          "start_line": 230,
+          "end_line": 252
         }
       ]
     },
@@ -2077,7 +2117,7 @@
     {
       "path": "apps/api/src/sre/db/models.py",
       "language": "python",
-      "lines": 347,
+      "lines": 352,
       "doc": "Multi-tenant relational + pgvector ORM schema aligned with RFC-001.",
       "routes": [],
       "models": [
@@ -2102,11 +2142,14 @@
             "id",
             "name",
             "owner_user_id",
+            "plan_tier",
+            "encrypted_gemini_key",
+            "encrypted_groq_key",
             "created_at"
           ],
           "path": "apps/api/src/sre/db/models.py",
           "start_line": 81,
-          "end_line": 93
+          "end_line": 96
         },
         {
           "table": "social_accounts",
@@ -2126,8 +2169,8 @@
             "updated_at"
           ],
           "path": "apps/api/src/sre/db/models.py",
-          "start_line": 96,
-          "end_line": 132
+          "start_line": 99,
+          "end_line": 135
         },
         {
           "table": "media_assets",
@@ -2148,8 +2191,8 @@
             "created_at"
           ],
           "path": "apps/api/src/sre/db/models.py",
-          "start_line": 135,
-          "end_line": 157
+          "start_line": 138,
+          "end_line": 160
         },
         {
           "table": "post_media_assets",
@@ -2160,8 +2203,8 @@
             "sort_order"
           ],
           "path": "apps/api/src/sre/db/models.py",
-          "start_line": 160,
-          "end_line": 172
+          "start_line": 163,
+          "end_line": 175
         },
         {
           "table": "posts",
@@ -2178,8 +2221,8 @@
             "updated_at"
           ],
           "path": "apps/api/src/sre/db/models.py",
-          "start_line": 175,
-          "end_line": 200
+          "start_line": 178,
+          "end_line": 203
         },
         {
           "table": "post_variants",
@@ -2190,6 +2233,7 @@
             "post_id",
             "social_account_id",
             "platform",
+            "target_key",
             "is_enabled",
             "adapted_text",
             "title",
@@ -2211,8 +2255,8 @@
             "post"
           ],
           "path": "apps/api/src/sre/db/models.py",
-          "start_line": 203,
-          "end_line": 256
+          "start_line": 206,
+          "end_line": 261
         },
         {
           "table": "post_metrics",
@@ -2234,8 +2278,8 @@
             "normalized_score"
           ],
           "path": "apps/api/src/sre/db/models.py",
-          "start_line": 259,
-          "end_line": 294
+          "start_line": 264,
+          "end_line": 299
         },
         {
           "table": "style_memory",
@@ -2250,8 +2294,8 @@
             "created_at"
           ],
           "path": "apps/api/src/sre/db/models.py",
-          "start_line": 297,
-          "end_line": 327
+          "start_line": 302,
+          "end_line": 332
         },
         {
           "table": "trend_signals",
@@ -2267,8 +2311,8 @@
             "captured_at"
           ],
           "path": "apps/api/src/sre/db/models.py",
-          "start_line": 330,
-          "end_line": 347
+          "start_line": 335,
+          "end_line": 352
         }
       ],
       "symbols": [
@@ -2318,71 +2362,71 @@
           "signature": "class Workspace(Base)",
           "doc": "Multi-tenant isolation boundary (single solo workspace in Phase 1).",
           "start_line": 81,
-          "end_line": 93
+          "end_line": 96
         },
         {
           "kind": "class",
           "name": "SocialAccount",
           "signature": "class SocialAccount(Base)",
           "doc": "Connected social profile with AES-256-GCM encrypted OAuth tokens.",
-          "start_line": 96,
-          "end_line": 132
+          "start_line": 99,
+          "end_line": 135
         },
         {
           "kind": "class",
           "name": "MediaAsset",
           "signature": "class MediaAsset(Base)",
           "doc": "Media uploaded directly to Cloudflare R2 and optional extracted captions/alt text.",
-          "start_line": 135,
-          "end_line": 157
+          "start_line": 138,
+          "end_line": 160
         },
         {
           "kind": "class",
           "name": "PostMediaAsset",
           "signature": "class PostMediaAsset(Base)",
           "doc": "Ordered join table giving referential integrity for carousel/multi-media posts.",
-          "start_line": 160,
-          "end_line": 172
+          "start_line": 163,
+          "end_line": 175
         },
         {
           "kind": "class",
           "name": "Post",
           "signature": "class Post(Base)",
           "doc": "Master content submission prior to per-platform adaptation.",
-          "start_line": 175,
-          "end_line": 200
+          "start_line": 178,
+          "end_line": 203
         },
         {
           "kind": "class",
           "name": "PostVariant",
           "signature": "class PostVariant(Base)",
-          "doc": "Per-platform copy, compatibility checks, and idempotent publish state.",
-          "start_line": 203,
-          "end_line": 256
+          "doc": "Per-account copy, compatibility checks, and idempotent publish state.",
+          "start_line": 206,
+          "end_line": 261
         },
         {
           "kind": "class",
           "name": "PostMetric",
           "signature": "class PostMetric(Base)",
           "doc": "Time-series analytics snapshots and normalized reach scores.",
-          "start_line": 259,
-          "end_line": 294
+          "start_line": 264,
+          "end_line": 299
         },
         {
           "kind": "class",
           "name": "StyleMemory",
           "signature": "class StyleMemory(Base)",
           "doc": "Top-performing historical post embeddings for voice-grounded RAG.",
-          "start_line": 297,
-          "end_line": 327
+          "start_line": 302,
+          "end_line": 332
         },
         {
           "kind": "class",
           "name": "TrendSignal",
           "signature": "class TrendSignal(Base)",
           "doc": "Free, legal trend and hook-pattern signals (YouTube mostPopular, RSS, Reddit).",
-          "start_line": 330,
-          "end_line": 347
+          "start_line": 335,
+          "end_line": 352
         }
       ]
     },
@@ -2597,7 +2641,7 @@
     {
       "path": "apps/api/src/sre/services/maintenance.py",
       "language": "python",
-      "lines": 341,
+      "lines": 387,
       "doc": "Stage 4 PRR guardrails: daily free-tier quota enforcement & background token-refresh daemon.",
       "routes": [],
       "models": [],
@@ -2745,6 +2789,22 @@
           "doc": "Fetch latest metrics for published variants that passed a new horizon window.",
           "start_line": 278,
           "end_line": 341
+        },
+        {
+          "kind": "class",
+          "name": "MediaCleanupService",
+          "signature": "class MediaCleanupService",
+          "doc": "Purges old MediaAsset records no longer needed by in-flight posts (10 GB B2/R2 cap).",
+          "start_line": 344,
+          "end_line": 387
+        },
+        {
+          "kind": "method",
+          "name": "MediaCleanupService.cleanup_expired_media",
+          "signature": "async def cleanup_expired_media(session: AsyncSession, *, older_than_hours: int, limit: int) -> int",
+          "doc": "",
+          "start_line": 347,
+          "end_line": 387
         }
       ]
     },
@@ -3053,7 +3113,7 @@
     {
       "path": "apps/api/src/sre/services/posts.py",
       "language": "python",
-      "lines": 378,
+      "lines": 420,
       "doc": "Post preparation, Exact Mode guardrails, variant editing, and publish scheduling.",
       "routes": [],
       "models": [],
@@ -3104,7 +3164,7 @@
           "signature": "class PostService",
           "doc": "Coordinates post creation, progressive-disclosure edits, and publish readiness.",
           "start_line": 64,
-          "end_line": 378
+          "end_line": 420
         },
         {
           "kind": "method",
@@ -3133,50 +3193,50 @@
         {
           "kind": "method",
           "name": "PostService.prepare_post",
-          "signature": "async def prepare_post(session, *, workspace_id, mode, raw_text, source_url, media_asset_ids, target_platforms, made_with_ai, platform_titles) -> Post",
-          "doc": "Create a draft Post and per-platform variants with deterministic compatibility checks.",
+          "signature": "async def prepare_post(session, *, workspace_id, mode, raw_text, source_url, media_asset_ids, target_platforms, target_account_ids, made_with_ai, platform_titles) -> Post",
+          "doc": "Create a draft Post and per-account/platform variants with compatibility checks.",
           "start_line": 101,
-          "end_line": 202
+          "end_line": 237
         },
         {
           "kind": "method",
           "name": "PostService.get_post",
           "signature": "async def get_post(session: AsyncSession, *, workspace_id: uuid.UUID, post_id: uuid.UUID) -> Post",
           "doc": "Load a Post and its variants strictly scoped by workspace_id.",
-          "start_line": 204,
-          "end_line": 216
+          "start_line": 239,
+          "end_line": 251
         },
         {
           "kind": "method",
           "name": "PostService.update_variant",
-          "signature": "async def update_variant(session, *, workspace_id, post_id, platform, is_enabled, adapted_text, title, seo_keywords, alt_text) -> PostVariant",
-          "doc": "Apply single-platform edits from the Pre-Flight Review Card and re-validate rules.",
-          "start_line": 218,
-          "end_line": 278
+          "signature": "async def update_variant(session, *, workspace_id, post_id, platform, variant_id, is_enabled, adapted_text, title, seo_keywords, alt_text) -> PostVariant",
+          "doc": "Apply single-variant edits from the Pre-Flight Review Card and re-validate rules.",
+          "start_line": 253,
+          "end_line": 320
         },
         {
           "kind": "method",
           "name": "PostService.schedule_post",
           "signature": "async def schedule_post(session, *, workspace_id, post_id, scheduled_for) -> Post",
           "doc": "Verify zero compatibility errors on enabled variants and assign idempotency keys.",
-          "start_line": 280,
-          "end_line": 330
+          "start_line": 322,
+          "end_line": 372
         },
         {
           "kind": "method",
           "name": "PostService.list_posts",
           "signature": "async def list_posts(session: AsyncSession, *, workspace_id: uuid.UUID, limit: int) -> list[Post]",
           "doc": "Return workspace posts ordered newest-first with variant summaries.",
-          "start_line": 332,
-          "end_line": 343
+          "start_line": 374,
+          "end_line": 385
         },
         {
           "kind": "method",
           "name": "PostService.retry_variant",
           "signature": "async def retry_variant(session, *, workspace_id, variant_id, orchestrator, allow_unknown_override) -> PostVariant",
           "doc": "Safely retry a failed variant while guarding UNKNOWN_OUTCOME double-posts.",
-          "start_line": 345,
-          "end_line": 378
+          "start_line": 387,
+          "end_line": 420
         }
       ]
     },
@@ -3807,7 +3867,7 @@
     {
       "path": "apps/web/src/lib/api.ts",
       "language": "typescript",
-      "lines": 293,
+      "lines": 313,
       "next_route": null,
       "imports": [
         "./types"
@@ -3851,7 +3911,7 @@
           "signature": "const apiClient",
           "exported": true,
           "start_line": 80,
-          "end_line": 292
+          "end_line": 312
         },
         {
           "kind": "method",
@@ -3915,78 +3975,86 @@
           "signature": "apiClient.preparePost()",
           "exported": true,
           "start_line": 192,
-          "end_line": 209
+          "end_line": 210
         },
         {
           "kind": "method",
           "name": "apiClient.updateVariant",
           "signature": "apiClient.updateVariant()",
           "exported": true,
-          "start_line": 211,
-          "end_line": 228
+          "start_line": 212,
+          "end_line": 229
+        },
+        {
+          "kind": "method",
+          "name": "apiClient.updateVariantById",
+          "signature": "apiClient.updateVariantById()",
+          "exported": true,
+          "start_line": 231,
+          "end_line": 248
         },
         {
           "kind": "method",
           "name": "apiClient.publishPost",
           "signature": "apiClient.publishPost()",
           "exported": true,
-          "start_line": 230,
-          "end_line": 240
+          "start_line": 250,
+          "end_line": 260
         },
         {
           "kind": "method",
           "name": "apiClient.getAnalyticsOverview",
           "signature": "apiClient.getAnalyticsOverview()",
           "exported": true,
-          "start_line": 242,
-          "end_line": 250
+          "start_line": 262,
+          "end_line": 270
         },
         {
           "kind": "method",
           "name": "apiClient.listTrends",
           "signature": "apiClient.listTrends()",
           "exported": true,
-          "start_line": 252,
-          "end_line": 256
+          "start_line": 272,
+          "end_line": 276
         },
         {
           "kind": "method",
           "name": "apiClient.ingestTrends",
           "signature": "apiClient.ingestTrends()",
           "exported": true,
-          "start_line": 258,
-          "end_line": 264
+          "start_line": 278,
+          "end_line": 284
         },
         {
           "kind": "method",
           "name": "apiClient.syncMetrics",
           "signature": "apiClient.syncMetrics()",
           "exported": true,
-          "start_line": 266,
-          "end_line": 273
+          "start_line": 286,
+          "end_line": 293
         },
         {
           "kind": "method",
           "name": "apiClient.listPosts",
           "signature": "apiClient.listPosts()",
           "exported": true,
-          "start_line": 275,
-          "end_line": 279
+          "start_line": 295,
+          "end_line": 299
         },
         {
           "kind": "method",
           "name": "apiClient.retryVariant",
           "signature": "apiClient.retryVariant()",
           "exported": true,
-          "start_line": 281,
-          "end_line": 291
+          "start_line": 301,
+          "end_line": 311
         }
       ]
     },
     {
       "path": "apps/web/src/lib/types.ts",
       "language": "typescript",
-      "lines": 142,
+      "lines": 144,
       "next_route": null,
       "imports": [],
       "symbols": [
@@ -4036,183 +4104,183 @@
           "signature": "interface VariantResponse",
           "exported": true,
           "start_line": 28,
-          "end_line": 45
+          "end_line": 47
         },
         {
           "kind": "interface",
           "name": "PostReviewResponse",
           "signature": "interface PostReviewResponse",
           "exported": true,
-          "start_line": 47,
-          "end_line": 57
+          "start_line": 49,
+          "end_line": 59
         },
         {
           "kind": "interface",
           "name": "SocialAccountSummary",
           "signature": "interface SocialAccountSummary",
           "exported": true,
-          "start_line": 59,
-          "end_line": 67
+          "start_line": 61,
+          "end_line": 69
         },
         {
           "kind": "interface",
           "name": "WorkspaceSummaryResponse",
           "signature": "interface WorkspaceSummaryResponse",
           "exported": true,
-          "start_line": 69,
-          "end_line": 75
+          "start_line": 71,
+          "end_line": 77
         },
         {
           "kind": "interface",
           "name": "UploadedMediaSummary",
           "signature": "interface UploadedMediaSummary",
           "exported": true,
-          "start_line": 77,
-          "end_line": 87
+          "start_line": 79,
+          "end_line": 89
         },
         {
           "kind": "interface",
           "name": "PlatformOverviewStat",
           "signature": "interface PlatformOverviewStat",
           "exported": true,
-          "start_line": 89,
-          "end_line": 99
+          "start_line": 91,
+          "end_line": 101
         },
         {
           "kind": "interface",
           "name": "StructurePatternStat",
           "signature": "interface StructurePatternStat",
           "exported": true,
-          "start_line": 101,
-          "end_line": 107
+          "start_line": 103,
+          "end_line": 109
         },
         {
           "kind": "interface",
           "name": "AnalyticsOverviewResponse",
           "signature": "interface AnalyticsOverviewResponse",
           "exported": true,
-          "start_line": 109,
-          "end_line": 113
+          "start_line": 111,
+          "end_line": 115
         },
         {
           "kind": "interface",
           "name": "TrendSignalItem",
           "signature": "interface TrendSignalItem",
           "exported": true,
-          "start_line": 115,
-          "end_line": 123
+          "start_line": 117,
+          "end_line": 125
         },
         {
           "kind": "const_object",
           "name": "PLATFORM_LABELS",
           "signature": "const PLATFORM_LABELS",
           "exported": true,
-          "start_line": 125,
-          "end_line": 132
+          "start_line": 127,
+          "end_line": 134
         },
         {
           "kind": "method",
           "name": "PLATFORM_LABELS.linkedin",
           "signature": "PLATFORM_LABELS.linkedin()",
           "exported": true,
-          "start_line": 126,
-          "end_line": 126
+          "start_line": 128,
+          "end_line": 128
         },
         {
           "kind": "method",
           "name": "PLATFORM_LABELS.instagram",
           "signature": "PLATFORM_LABELS.instagram()",
           "exported": true,
-          "start_line": 127,
-          "end_line": 127
+          "start_line": 129,
+          "end_line": 129
         },
         {
           "kind": "method",
           "name": "PLATFORM_LABELS.facebook",
           "signature": "PLATFORM_LABELS.facebook()",
           "exported": true,
-          "start_line": 128,
-          "end_line": 128
+          "start_line": 130,
+          "end_line": 130
         },
         {
           "kind": "method",
           "name": "PLATFORM_LABELS.youtube",
           "signature": "PLATFORM_LABELS.youtube()",
           "exported": true,
-          "start_line": 129,
-          "end_line": 129
+          "start_line": 131,
+          "end_line": 131
         },
         {
           "kind": "method",
           "name": "PLATFORM_LABELS.tiktok",
           "signature": "PLATFORM_LABELS.tiktok()",
           "exported": true,
-          "start_line": 130,
-          "end_line": 130
+          "start_line": 132,
+          "end_line": 132
         },
         {
           "kind": "method",
           "name": "PLATFORM_LABELS.x",
           "signature": "PLATFORM_LABELS.x()",
           "exported": true,
-          "start_line": 131,
-          "end_line": 131
+          "start_line": 133,
+          "end_line": 133
         },
         {
           "kind": "const_object",
           "name": "PLATFORM_CHAR_LIMITS",
           "signature": "const PLATFORM_CHAR_LIMITS",
           "exported": true,
-          "start_line": 134,
-          "end_line": 141
+          "start_line": 136,
+          "end_line": 143
         },
         {
           "kind": "method",
           "name": "PLATFORM_CHAR_LIMITS.linkedin",
           "signature": "PLATFORM_CHAR_LIMITS.linkedin()",
           "exported": true,
-          "start_line": 135,
-          "end_line": 135
+          "start_line": 137,
+          "end_line": 137
         },
         {
           "kind": "method",
           "name": "PLATFORM_CHAR_LIMITS.instagram",
           "signature": "PLATFORM_CHAR_LIMITS.instagram()",
           "exported": true,
-          "start_line": 136,
-          "end_line": 136
+          "start_line": 138,
+          "end_line": 138
         },
         {
           "kind": "method",
           "name": "PLATFORM_CHAR_LIMITS.facebook",
           "signature": "PLATFORM_CHAR_LIMITS.facebook()",
           "exported": true,
-          "start_line": 137,
-          "end_line": 137
+          "start_line": 139,
+          "end_line": 139
         },
         {
           "kind": "method",
           "name": "PLATFORM_CHAR_LIMITS.youtube",
           "signature": "PLATFORM_CHAR_LIMITS.youtube()",
           "exported": true,
-          "start_line": 138,
-          "end_line": 138
+          "start_line": 140,
+          "end_line": 140
         },
         {
           "kind": "method",
           "name": "PLATFORM_CHAR_LIMITS.tiktok",
           "signature": "PLATFORM_CHAR_LIMITS.tiktok()",
           "exported": true,
-          "start_line": 139,
-          "end_line": 139
+          "start_line": 141,
+          "end_line": 141
         },
         {
           "kind": "method",
           "name": "PLATFORM_CHAR_LIMITS.x",
           "signature": "PLATFORM_CHAR_LIMITS.x()",
           "exported": true,
-          "start_line": 140,
-          "end_line": 140
+          "start_line": 142,
+          "end_line": 142
         }
       ]
     }
@@ -4279,24 +4347,32 @@
       "path": "/v1/internal/cron/refresh-tokens",
       "handler": "run_token_refresh_cron",
       "file": "apps/api/src/sre/api/routes/internal.py",
-      "start_line": 79,
-      "end_line": 100
+      "start_line": 80,
+      "end_line": 101
     },
     {
       "method": "POST",
       "path": "/v1/internal/cron/dispatch-scheduled",
       "handler": "run_scheduled_dispatch_cron",
       "file": "apps/api/src/sre/api/routes/internal.py",
-      "start_line": 104,
-      "end_line": 120
+      "start_line": 105,
+      "end_line": 121
     },
     {
       "method": "POST",
       "path": "/v1/internal/cron/sync-metrics",
       "handler": "run_metrics_sync_cron",
       "file": "apps/api/src/sre/api/routes/internal.py",
-      "start_line": 124,
-      "end_line": 137
+      "start_line": 125,
+      "end_line": 138
+    },
+    {
+      "method": "POST",
+      "path": "/v1/internal/cron/cleanup-media",
+      "handler": "run_media_cleanup_cron",
+      "file": "apps/api/src/sre/api/routes/internal.py",
+      "start_line": 142,
+      "end_line": 150
     },
     {
       "method": "POST",
@@ -4359,56 +4435,64 @@
       "path": "/v1/posts",
       "handler": "list_posts",
       "file": "apps/api/src/sre/api/routes/posts.py",
-      "start_line": 73,
-      "end_line": 81
+      "start_line": 74,
+      "end_line": 82
     },
     {
       "method": "POST",
       "path": "/v1/posts/prepare",
       "handler": "prepare_post",
       "file": "apps/api/src/sre/api/routes/posts.py",
-      "start_line": 85,
-      "end_line": 108
+      "start_line": 86,
+      "end_line": 110
     },
     {
       "method": "GET",
       "path": "/v1/posts/{post_id}",
       "handler": "get_post",
       "file": "apps/api/src/sre/api/routes/posts.py",
-      "start_line": 112,
-      "end_line": 123
+      "start_line": 114,
+      "end_line": 125
     },
     {
       "method": "PATCH",
       "path": "/v1/posts/{post_id}/variants/{platform}",
       "handler": "update_variant",
       "file": "apps/api/src/sre/api/routes/posts.py",
-      "start_line": 127,
-      "end_line": 154
+      "start_line": 129,
+      "end_line": 156
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/posts/{post_id}/variants/id/{variant_id}",
+      "handler": "update_variant_by_id",
+      "file": "apps/api/src/sre/api/routes/posts.py",
+      "start_line": 160,
+      "end_line": 187
     },
     {
       "method": "POST",
       "path": "/v1/posts/{post_id}/publish",
       "handler": "publish_post",
       "file": "apps/api/src/sre/api/routes/posts.py",
-      "start_line": 158,
-      "end_line": 191
+      "start_line": 191,
+      "end_line": 224
     },
     {
       "method": "POST",
       "path": "/v1/posts/variants/{variant_id}/step",
       "handler": "step_variant_execution",
       "file": "apps/api/src/sre/api/routes/posts.py",
-      "start_line": 195,
-      "end_line": 208
+      "start_line": 228,
+      "end_line": 241
     },
     {
       "method": "POST",
       "path": "/v1/posts/variants/{variant_id}/retry",
       "handler": "retry_variant_execution",
       "file": "apps/api/src/sre/api/routes/posts.py",
-      "start_line": 212,
-      "end_line": 233
+      "start_line": 245,
+      "end_line": 266
     },
     {
       "method": "POST",
@@ -4465,11 +4549,14 @@
         "id",
         "name",
         "owner_user_id",
+        "plan_tier",
+        "encrypted_gemini_key",
+        "encrypted_groq_key",
         "created_at"
       ],
       "path": "apps/api/src/sre/db/models.py",
       "start_line": 81,
-      "end_line": 93
+      "end_line": 96
     },
     {
       "table": "social_accounts",
@@ -4489,8 +4576,8 @@
         "updated_at"
       ],
       "path": "apps/api/src/sre/db/models.py",
-      "start_line": 96,
-      "end_line": 132
+      "start_line": 99,
+      "end_line": 135
     },
     {
       "table": "media_assets",
@@ -4511,8 +4598,8 @@
         "created_at"
       ],
       "path": "apps/api/src/sre/db/models.py",
-      "start_line": 135,
-      "end_line": 157
+      "start_line": 138,
+      "end_line": 160
     },
     {
       "table": "post_media_assets",
@@ -4523,8 +4610,8 @@
         "sort_order"
       ],
       "path": "apps/api/src/sre/db/models.py",
-      "start_line": 160,
-      "end_line": 172
+      "start_line": 163,
+      "end_line": 175
     },
     {
       "table": "posts",
@@ -4541,8 +4628,8 @@
         "updated_at"
       ],
       "path": "apps/api/src/sre/db/models.py",
-      "start_line": 175,
-      "end_line": 200
+      "start_line": 178,
+      "end_line": 203
     },
     {
       "table": "post_variants",
@@ -4553,6 +4640,7 @@
         "post_id",
         "social_account_id",
         "platform",
+        "target_key",
         "is_enabled",
         "adapted_text",
         "title",
@@ -4574,8 +4662,8 @@
         "post"
       ],
       "path": "apps/api/src/sre/db/models.py",
-      "start_line": 203,
-      "end_line": 256
+      "start_line": 206,
+      "end_line": 261
     },
     {
       "table": "post_metrics",
@@ -4597,8 +4685,8 @@
         "normalized_score"
       ],
       "path": "apps/api/src/sre/db/models.py",
-      "start_line": 259,
-      "end_line": 294
+      "start_line": 264,
+      "end_line": 299
     },
     {
       "table": "style_memory",
@@ -4613,8 +4701,8 @@
         "created_at"
       ],
       "path": "apps/api/src/sre/db/models.py",
-      "start_line": 297,
-      "end_line": 327
+      "start_line": 302,
+      "end_line": 332
     },
     {
       "table": "trend_signals",
@@ -4630,8 +4718,8 @@
         "captured_at"
       ],
       "path": "apps/api/src/sre/db/models.py",
-      "start_line": 330,
-      "end_line": 347
+      "start_line": 335,
+      "end_line": 352
     }
   ],
   "next_routes": [

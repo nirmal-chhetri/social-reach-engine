@@ -484,37 +484,37 @@ function StudioApp() {
         >
           <span className="text-[13px] font-medium text-[var(--ink)]">Connected Channels</span>
           <div className="flex flex-wrap items-center gap-2">
-            {CONNECTABLE_CHANNELS.map((plat) => {
-              const linked = accounts.find((a) => a.platform === plat && a.status === "active");
-              return linked ? (
+            {accounts
+              .filter((a) => a.status === "active")
+              .map((linked) => (
                 <span
-                  key={plat}
+                  key={linked.account_id}
                   className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-[var(--ok-bg)] px-2.5 py-1 text-xs font-medium text-[var(--ok)]"
                 >
-                  <PlatformIcon platform={plat} colored className="h-3 w-3" />
+                  <PlatformIcon platform={linked.platform} colored className="h-3 w-3" />
                   <span>{linked.display_name}</span>
                   <button
                     type="button"
-                    aria-label={`Disconnect ${PLATFORM_LABELS[plat]}`}
+                    aria-label={`Disconnect ${linked.display_name}`}
                     onClick={() => handleDisconnectAccount(linked.account_id, linked.display_name)}
                     className="ml-0.5 rounded p-0.5 text-[var(--ok)] hover:bg-emerald-200/60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
                   >
                     <X className="h-3 w-3" aria-hidden="true" />
                   </button>
                 </span>
-              ) : (
-                <button
-                  key={plat}
-                  type="button"
-                  onClick={() => handleConnectChannel(plat)}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] transition-[background-color,border-color] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-                >
-                  <PlatformIcon platform={plat} colored className="h-3 w-3" />
-                  Connect {PLATFORM_LABELS[plat]}
-                  <Link2 className="h-3 w-3 text-[var(--muted)]" aria-hidden="true" />
-                </button>
-              );
-            })}
+              ))}
+            {CONNECTABLE_CHANNELS.map((plat) => (
+              <button
+                key={plat}
+                type="button"
+                onClick={() => handleConnectChannel(plat)}
+                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] transition-[background-color,border-color] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              >
+                <PlatformIcon platform={plat} colored className="h-3 w-3" />
+                Connect {PLATFORM_LABELS[plat]}
+                <Link2 className="h-3 w-3 text-[var(--muted)]" aria-hidden="true" />
+              </button>
+            ))}
             <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-xs font-medium text-[var(--muted)]">
               <PlatformIcon platform="x" className="h-3 w-3 text-[var(--ink)]" />
               Assisted Web Intent ($0)

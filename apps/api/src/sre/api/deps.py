@@ -20,8 +20,9 @@ from sre.core.security import (
     TokenVault,
     resolve_auth_secret,
     verify_session_token,
+    verify_supabase_jwt,
 )
-from sre.db.models import Workspace
+from sre.db.models import User, Workspace
 from sre.services.analytics import AnalyticsService
 from sre.services.media import MediaService
 from sre.services.oauth import OAuthService
@@ -175,13 +176,46 @@ async def get_current_workspace_id(
                 require_explicit=strict_auth,
             )
             claims = verify_session_token(raw_token, secret=secret)
+            user_id = claims.user_id
+            default_ws_id = claims.workspace_id
         except SessionTokenError as exc:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail=str(exc),
-            ) from exc
+            sb_secret = settings.supabase_jwt_secret.get_secret_value().strip()
+            if not sb_secret:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail=str(exc),
+                ) from exc
+            try:
+                auth_sub, email = verify_supabase_jwt(raw_token, jwt_secret=sb_secret)
+            except SessionTokenError as sb_exc:
+                raise HTTPException(
+                    status_code=status.HTTP_401_UNAUTHORIZED,
+                    detail=str(sb_exc),
+                ) from sb_exc
+            user_row = (
+                await session.execute(select(User).where(User.auth_subject == auth_sub))
+            ).scalar_one_or_none()
+            if user_row is None:
+                user_row = User(
+                    email=email or f"{auth_sub}@supabase.local",
+                    display_name=(email.split("@")[0] if email else "Creator"),
+                    auth_subject=auth_sub,
+                )
+                session.add(user_row)
+                await session.flush()
+            ws_row = (
+                await session.execute(
+                    select(Workspace).where(Workspace.owner_user_id == user_row.id).limit(1)
+                )
+            ).scalar_one_or_none()
+            if ws_row is None:
+                ws_row = Workspace(name="Primary Studio", owner_user_id=user_row.id)
+                session.add(ws_row)
+                await session.flush()
+            user_id = user_row.id
+            default_ws_id = ws_row.id
 
-        requested_uuid = claims.workspace_id
+        requested_uuid = default_ws_id
         if x_workspace_id:
             try:
                 requested_uuid = uuid.UUID(x_workspace_id)
@@ -198,7 +232,7 @@ async def get_current_workspace_id(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Workspace not found",
             )
-        if owner_id != claims.user_id:
+        if owner_id != user_id:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Workspace does not belong to authenticated user",

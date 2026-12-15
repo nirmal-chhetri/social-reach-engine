@@ -20,6 +20,7 @@ from sre.core.config import Settings
 from sre.core.security import TokenVault
 from sre.services.analytics import AnalyticsService
 from sre.services.maintenance import (
+    MediaCleanupService,
     MetricsSyncJobService,
     ScheduledDispatchService,
     TokenMaintenanceService,
@@ -135,3 +136,15 @@ async def run_metrics_sync_cron(
         synced=summary.synced,
         skipped=summary.skipped,
     )
+
+
+@router.post("/cron/cleanup-media")
+async def run_media_cleanup_cron(
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    _auth: Annotated[None, Depends(_verify_cron_secret)],
+    older_than_hours: int = Query(default=24, ge=1, le=720),
+) -> dict[str, int]:
+    """Prune expired MediaAsset records no longer attached to active drafts/scheduled posts."""
+    svc = MediaCleanupService()
+    purged = await svc.cleanup_expired_media(session, older_than_hours=older_than_hours)
+    return {"purged": purged}

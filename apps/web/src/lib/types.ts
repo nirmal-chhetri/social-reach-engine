@@ -28,6 +28,8 @@ export interface VariantCompatibility {
 export interface VariantResponse {
   id: string;
   platform: PlatformKind;
+  social_account_id?: string | null;
+  account_label?: string | null;
   is_enabled: boolean;
   adapted_text: string;
   title: string | null;
