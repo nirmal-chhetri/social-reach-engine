@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { BarChart3, KeyRound, Layers, Link2, ListChecks, LogOut, X } from "lucide-react";
@@ -10,6 +11,13 @@ import { BrandMark, PlatformIcon } from "@/components/PlatformIcon";
 import { PreFlightReviewCard } from "@/components/PreFlightReviewCard";
 import { QueueView } from "@/components/QueueView";
 import { ApiError, apiClient, setStoredAuthToken } from "@/lib/api";
+import {
+  extractAccessTokenFromHash,
+  getSupabaseGoogleOAuthUrl,
+  isSupabaseAuthConfigured,
+  supabaseSignInWithPassword,
+  supabaseSignUpWithPassword,
+} from "@/lib/supabaseAuth";
 import {
   PLATFORM_LABELS,
   type AnalyticsOverviewResponse,
@@ -39,7 +47,9 @@ function StudioApp() {
   const [workspaceName, setWorkspaceName] = useState<string>("Primary Studio");
   const [accounts, setAccounts] = useState<SocialAccountSummary[]>([]);
   const [authRequired, setAuthRequired] = useState(false);
-  const [loginEmail, setLoginEmail] = useState("founder@local.dev");
+  const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
+  const supabaseAuthEnabled = isSupabaseAuthConfigured();
+  const [loginEmail, setLoginEmail] = useState(supabaseAuthEnabled ? "" : "founder@local.dev");
   const [loginPasscode, setLoginPasscode] = useState("");
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [uploadedMedia, setUploadedMedia] = useState<UploadedMediaSummary[]>([]);
@@ -74,6 +84,10 @@ function StudioApp() {
 
   useEffect(() => {
     let active = true;
+    const hashToken = extractAccessTokenFromHash();
+    if (hashToken) {
+      setStoredAuthToken(hashToken);
+    }
     apiClient
       .bootstrapWorkspace()
       .then((ws) => {
@@ -396,6 +410,32 @@ function StudioApp() {
     setIsSigningIn(true);
     setErrorBanner(null);
     try {
+      if (supabaseAuthEnabled) {
+        const result =
+          authMode === "signup"
+            ? await supabaseSignUpWithPassword(loginEmail, loginPasscode)
+            : await supabaseSignInWithPassword(loginEmail, loginPasscode);
+
+        if (result.needsEmailConfirmation) {
+          setStatusMessage("Account created. Check your email to confirm, then sign in.");
+          setAuthMode("signin");
+          setLoginPasscode("");
+          return;
+        }
+        if (!result.accessToken) {
+          throw new Error("Authentication succeeded without an access token.");
+        }
+        setStoredAuthToken(result.accessToken);
+        const ws = await apiClient.bootstrapWorkspace();
+        setWorkspaceId(ws.workspace_id);
+        setWorkspaceName(ws.name);
+        setAccounts(ws.accounts);
+        setAuthRequired(Boolean(ws.auth_required));
+        setLoginPasscode("");
+        setStatusMessage("Signed in to studio workspace.");
+        return;
+      }
+
       const ws = await apiClient.createSession({
         email: loginEmail.trim() || "founder@local.dev",
         passcode: loginPasscode,
@@ -410,6 +450,11 @@ function StudioApp() {
     } finally {
       setIsSigningIn(false);
     }
+  }
+
+  function handleGoogleSignIn() {
+    if (typeof window === "undefined") return;
+    window.location.assign(getSupabaseGoogleOAuthUrl(`${window.location.origin}/`));
   }
 
   function handleSignOut() {
@@ -581,45 +626,164 @@ function StudioApp() {
             onSubmit={handleSignIn}
             className="mx-auto max-w-md space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
           >
-            <div>
-              <h2 className="text-base font-semibold text-[var(--ink)]">Sign in to Studio</h2>
-              <p className="mt-1 text-xs text-[var(--muted)]">
-                Enter your workspace email and studio passcode to unlock encrypted publishing.
-              </p>
-            </div>
-            <div>
-              <label htmlFor="login-email" className="block text-xs font-medium text-[var(--ink)]">
-                Workspace Email
-              </label>
-              <input
-                id="login-email"
-                type="email"
-                required
-                value={loginEmail}
-                onChange={(e) => setLoginEmail(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-              />
-            </div>
-            <div>
-              <label htmlFor="login-passcode" className="block text-xs font-medium text-[var(--ink)]">
-                Studio Passcode
-              </label>
-              <input
-                id="login-passcode"
-                type="password"
-                required
-                value={loginPasscode}
-                onChange={(e) => setLoginPasscode(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={isSigningIn}
-              className="w-full rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--accent-hover)] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-            >
-              {isSigningIn ? "Signing in…" : "Unlock Studio"}
-            </button>
+            {supabaseAuthEnabled ? (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-semibold text-[var(--ink)]">
+                      {authMode === "signup" ? "Create Studio Account" : "Sign in to Studio"}
+                    </h2>
+                    <p className="mt-1 text-xs text-[var(--muted)]">
+                      {authMode === "signup"
+                        ? "Start a dedicated workspace with encrypted OAuth and BYOK storage."
+                        : "Sign in to access your workspace channels, queue, and analytics."}
+                    </p>
+                  </div>
+                </div>
+
+                <div
+                  role="tablist"
+                  aria-label="Authentication mode"
+                  className="grid grid-cols-2 gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-1"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={authMode === "signin"}
+                    onClick={() => {
+                      setAuthMode("signin");
+                      setErrorBanner(null);
+                    }}
+                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                      authMode === "signin"
+                        ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                        : "text-[var(--muted)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    Sign In
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={authMode === "signup"}
+                    onClick={() => {
+                      setAuthMode("signup");
+                      setErrorBanner(null);
+                    }}
+                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                      authMode === "signup"
+                        ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                        : "text-[var(--muted)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    Create Account
+                  </button>
+                </div>
+
+                <div>
+                  <label htmlFor="login-email" className="block text-xs font-medium text-[var(--ink)]">
+                    Email
+                  </label>
+                  <input
+                    id="login-email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    placeholder="you@studio.com"
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="login-passcode" className="block text-xs font-medium text-[var(--ink)]">
+                    Password
+                  </label>
+                  <input
+                    id="login-passcode"
+                    type="password"
+                    required
+                    minLength={6}
+                    autoComplete={authMode === "signup" ? "new-password" : "current-password"}
+                    value={loginPasscode}
+                    onChange={(e) => setLoginPasscode(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={isSigningIn}
+                  className="w-full rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--accent-hover)] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                >
+                  {isSigningIn
+                    ? authMode === "signup"
+                      ? "Creating account…"
+                      : "Signing in…"
+                    : authMode === "signup"
+                      ? "Create Account"
+                      : "Sign In"}
+                </button>
+
+                <div className="relative py-1">
+                  <div className="absolute inset-0 flex items-center" aria-hidden="true">
+                    <div className="w-full border-t border-[var(--border)]" />
+                  </div>
+                  <div className="relative flex justify-center text-xs">
+                    <span className="bg-[var(--surface)] px-2 text-[var(--muted)]">or</span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleGoogleSignIn}
+                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-4 py-2 text-sm font-medium text-[var(--ink)] transition-[background-color,border-color] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                >
+                  Continue with Google
+                </button>
+              </>
+            ) : (
+              <>
+                <div>
+                  <h2 className="text-base font-semibold text-[var(--ink)]">Sign in to Studio</h2>
+                  <p className="mt-1 text-xs text-[var(--muted)]">
+                    Enter your workspace email and studio passcode to unlock encrypted publishing.
+                  </p>
+                </div>
+                <div>
+                  <label htmlFor="login-email" className="block text-xs font-medium text-[var(--ink)]">
+                    Workspace Email
+                  </label>
+                  <input
+                    id="login-email"
+                    type="email"
+                    required
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="login-passcode" className="block text-xs font-medium text-[var(--ink)]">
+                    Studio Passcode
+                  </label>
+                  <input
+                    id="login-passcode"
+                    type="password"
+                    required
+                    value={loginPasscode}
+                    onChange={(e) => setLoginPasscode(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={isSigningIn}
+                  className="w-full rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--accent-hover)] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                >
+                  {isSigningIn ? "Signing in…" : "Unlock Studio"}
+                </button>
+              </>
+            )}
           </form>
         ) : activeTab === "compose" ? (
           <>
@@ -672,6 +836,32 @@ function StudioApp() {
           />
         )}
       </main>
+
+      <footer className="mx-auto max-w-5xl px-4 pb-8 pt-2 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-4 text-xs text-[var(--muted)]">
+          <span>Social Reach Engine</span>
+          <nav aria-label="Legal" className="flex items-center gap-4">
+            <Link
+              href="/privacy"
+              className="hover:text-[var(--ink)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            >
+              Privacy Policy
+            </Link>
+            <Link
+              href="/terms"
+              className="hover:text-[var(--ink)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            >
+              Terms of Service
+            </Link>
+            <Link
+              href="/data-deletion"
+              className="hover:text-[var(--ink)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            >
+              Data Deletion
+            </Link>
+          </nav>
+        </div>
+      </footer>
 
       <ByokSettingsModal
         isOpen={isByokOpen}

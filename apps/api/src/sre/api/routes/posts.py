@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sre.api.deps import (
     get_current_workspace_id,
     get_db_session,
+    get_plan_quota_service,
     get_post_service,
     get_publish_orchestrator,
 )
@@ -22,7 +23,9 @@ from sre.api.schemas import (
     UpdateVariantRequest,
     VariantResponse,
 )
-from sre.db.models import PlatformKind, Post, PostVariant
+from sre.db.models import PlatformKind, Post, PostVariant, UserMode
+from sre.services.byok import PlanQuotaService, WorkspaceNotFoundError
+from sre.services.maintenance import QuotaExceededError
 from sre.services.posts import (
     PostConflictError,
     PostNotFoundError,
@@ -88,8 +91,19 @@ async def prepare_post(
     workspace_id: Annotated[uuid.UUID, Depends(get_current_workspace_id)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
     post_service: Annotated[PostService, Depends(get_post_service)],
+    plan_quota: Annotated[PlanQuotaService, Depends(get_plan_quota_service)],
 ) -> PostReviewResponse:
     """Create a post and run compatibility/mode preparation across target platforms."""
+    if payload.mode != UserMode.EXACT:
+        try:
+            await plan_quota.consume_ai_prepare(session, workspace_id=workspace_id, amount=1)
+        except WorkspaceNotFoundError as exc:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+        except QuotaExceededError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc)
+            ) from exc
+
     try:
         post = await post_service.prepare_post(
             session,

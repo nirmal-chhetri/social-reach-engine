@@ -68,6 +68,21 @@ export interface SocialAccountSummary {
   token_expires_at: string | null;
 }
 
+export interface MetaCandidateInfo {
+  external_account_id: string;
+  display_name: string;
+  account_handle: string | null;
+  platform: PlatformKind;
+}
+
+export interface MetaDiscoveryResponse {
+  status: "selection_required";
+  platform: PlatformKind;
+  selection_token: string;
+  expires_in_seconds: number;
+  candidates: MetaCandidateInfo[];
+}
+
 export interface WorkspaceSummaryResponse {
   workspace_id: string;
   name: string;

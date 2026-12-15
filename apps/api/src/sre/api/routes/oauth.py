@@ -7,11 +7,19 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from sre.api.deps import get_current_workspace_id, get_db_session, get_oauth_service
+from sre.api.deps import (
+    get_current_workspace_id,
+    get_db_session,
+    get_oauth_service,
+    get_plan_quota_service,
+)
 from sre.api.schemas import OAuthStartResponse, SocialAccountResponse
 from sre.db.models import PlatformKind, SocialAccount
+from sre.services.byok import PlanQuotaService, WorkspaceNotFoundError
+from sre.services.maintenance import QuotaExceededError
 from sre.services.oauth import (
     MetaCandidateInfo,
     MetaDiscoveryResult,
@@ -122,14 +130,56 @@ async def get_meta_candidates(
     return [_to_candidate_response(cand) for cand in candidates]
 
 
+async def _load_active_account_keys(
+    session: AsyncSession, *, workspace_id: uuid.UUID
+) -> set[tuple[PlatformKind, str]]:
+    stmt = select(SocialAccount.platform, SocialAccount.external_account_id).where(
+        SocialAccount.workspace_id == workspace_id,
+        SocialAccount.status == "active",
+    )
+    rows = (await session.execute(stmt)).all()
+    return {(platform, ext_id) for platform, ext_id in rows}
+
+
 @router.post("/meta/select", response_model=list[SocialAccountResponse])
 async def select_meta_accounts(
     payload: MetaSelectAccountsRequest,
     workspace_id: Annotated[uuid.UUID, Depends(get_current_workspace_id)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
     oauth_service: Annotated[OAuthService, Depends(get_oauth_service)],
+    plan_quota: Annotated[PlanQuotaService, Depends(get_plan_quota_service)],
 ) -> list[SocialAccountResponse]:
     """Connect chosen Meta Pages or Instagram accounts and consume the one-time selection token."""
+    try:
+        pending_candidates = await oauth_service.get_pending_meta_candidates(
+            workspace_id=workspace_id,
+            selection_token=payload.selection_token,
+        )
+    except OAuthFlowError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    existing_active = await _load_active_account_keys(session, workspace_id=workspace_id)
+    requested_ids = set(payload.external_account_ids)
+    new_slots_needed = sum(
+        1
+        for cand in pending_candidates
+        if cand.external_account_id in requested_ids
+        and (cand.platform, cand.external_account_id) not in existing_active
+    )
+    if new_slots_needed > 0:
+        try:
+            await plan_quota.enforce_account_limit(
+                session,
+                workspace_id=workspace_id,
+                additional=new_slots_needed,
+            )
+        except WorkspaceNotFoundError as exc:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+        except QuotaExceededError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc)
+            ) from exc
+
     try:
         accounts = await oauth_service.connect_selected_meta_targets(
             session,
@@ -164,6 +214,7 @@ async def oauth_callback(
     workspace_id: Annotated[uuid.UUID, Depends(get_current_workspace_id)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
     oauth_service: Annotated[OAuthService, Depends(get_oauth_service)],
+    plan_quota: Annotated[PlanQuotaService, Depends(get_plan_quota_service)],
     code: Annotated[str, Query(min_length=1)],
     state: Annotated[str, Query(min_length=1)],
     multi_select: Annotated[bool, Query()] = False,
@@ -181,6 +232,7 @@ async def oauth_callback(
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
         return _to_discovery_response(discovery)
 
+    existing_active = await _load_active_account_keys(session, workspace_id=workspace_id)
     try:
         account = await oauth_service.handle_callback(
             session,
@@ -191,5 +243,21 @@ async def oauth_callback(
         )
     except OAuthFlowError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    if (account.platform, account.external_account_id) not in existing_active:
+        try:
+            await plan_quota.enforce_account_limit(
+                session,
+                workspace_id=workspace_id,
+                additional=0,
+            )
+        except WorkspaceNotFoundError as exc:
+            await session.rollback()
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+        except QuotaExceededError as exc:
+            await session.rollback()
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc)
+            ) from exc
 
     return _to_account_response(account)

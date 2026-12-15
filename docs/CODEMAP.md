@@ -28,19 +28,19 @@
 | `POST` | `/v1/media/{asset_id}/transcribe` | `transcribe_media_asset` | `apps/api/src/sre/api/routes/media.py#L105-L146` |
 | `PUT` | `/v1/media/local/{object_key:path}` | `put_local_media_object` | `apps/api/src/sre/api/routes/media.py#L159-L185` |
 | `GET` | `/v1/media/local/{object_key:path}` | `get_local_media_object` | `apps/api/src/sre/api/routes/media.py#L189-L206` |
-| `GET` | `/v1/oauth/meta/discover` | `discover_meta_oauth` | `apps/api/src/sre/api/routes/oauth.py#L86-L103` |
-| `GET` | `/v1/oauth/meta/candidates/{selection_token}` | `get_meta_candidates` | `apps/api/src/sre/api/routes/oauth.py#L107-L122` |
-| `POST` | `/v1/oauth/meta/select` | `select_meta_accounts` | `apps/api/src/sre/api/routes/oauth.py#L126-L142` |
-| `GET` | `/v1/oauth/{platform}/start` | `oauth_start` | `apps/api/src/sre/api/routes/oauth.py#L146-L158` |
-| `GET` | `/v1/oauth/{platform}/callback` | `oauth_callback` | `apps/api/src/sre/api/routes/oauth.py#L162-L195` |
-| `GET` | `/v1/posts` | `list_posts` | `apps/api/src/sre/api/routes/posts.py#L74-L82` |
-| `POST` | `/v1/posts/prepare` | `prepare_post` | `apps/api/src/sre/api/routes/posts.py#L86-L110` |
-| `GET` | `/v1/posts/{post_id}` | `get_post` | `apps/api/src/sre/api/routes/posts.py#L114-L125` |
-| `PATCH` | `/v1/posts/{post_id}/variants/{platform}` | `update_variant` | `apps/api/src/sre/api/routes/posts.py#L129-L156` |
-| `PATCH` | `/v1/posts/{post_id}/variants/id/{variant_id}` | `update_variant_by_id` | `apps/api/src/sre/api/routes/posts.py#L160-L187` |
-| `POST` | `/v1/posts/{post_id}/publish` | `publish_post` | `apps/api/src/sre/api/routes/posts.py#L191-L224` |
-| `POST` | `/v1/posts/variants/{variant_id}/step` | `step_variant_execution` | `apps/api/src/sre/api/routes/posts.py#L228-L241` |
-| `POST` | `/v1/posts/variants/{variant_id}/retry` | `retry_variant_execution` | `apps/api/src/sre/api/routes/posts.py#L245-L266` |
+| `GET` | `/v1/oauth/meta/discover` | `discover_meta_oauth` | `apps/api/src/sre/api/routes/oauth.py#L94-L111` |
+| `GET` | `/v1/oauth/meta/candidates/{selection_token}` | `get_meta_candidates` | `apps/api/src/sre/api/routes/oauth.py#L115-L130` |
+| `POST` | `/v1/oauth/meta/select` | `select_meta_accounts` | `apps/api/src/sre/api/routes/oauth.py#L145-L192` |
+| `GET` | `/v1/oauth/{platform}/start` | `oauth_start` | `apps/api/src/sre/api/routes/oauth.py#L196-L208` |
+| `GET` | `/v1/oauth/{platform}/callback` | `oauth_callback` | `apps/api/src/sre/api/routes/oauth.py#L212-L263` |
+| `GET` | `/v1/posts` | `list_posts` | `apps/api/src/sre/api/routes/posts.py#L77-L85` |
+| `POST` | `/v1/posts/prepare` | `prepare_post` | `apps/api/src/sre/api/routes/posts.py#L89-L124` |
+| `GET` | `/v1/posts/{post_id}` | `get_post` | `apps/api/src/sre/api/routes/posts.py#L128-L139` |
+| `PATCH` | `/v1/posts/{post_id}/variants/{platform}` | `update_variant` | `apps/api/src/sre/api/routes/posts.py#L143-L170` |
+| `PATCH` | `/v1/posts/{post_id}/variants/id/{variant_id}` | `update_variant_by_id` | `apps/api/src/sre/api/routes/posts.py#L174-L201` |
+| `POST` | `/v1/posts/{post_id}/publish` | `publish_post` | `apps/api/src/sre/api/routes/posts.py#L205-L238` |
+| `POST` | `/v1/posts/variants/{variant_id}/step` | `step_variant_execution` | `apps/api/src/sre/api/routes/posts.py#L242-L255` |
+| `POST` | `/v1/posts/variants/{variant_id}/retry` | `retry_variant_execution` | `apps/api/src/sre/api/routes/posts.py#L259-L280` |
 | `POST` | `/v1/workspaces/session` | `create_authenticated_session` | `apps/api/src/sre/api/routes/workspaces.py#L102-L128` |
 | `POST` | `/v1/workspaces/bootstrap` | `bootstrap_workspace` | `apps/api/src/sre/api/routes/workspaces.py#L132-L195` |
 | `GET` | `/v1/workspaces/accounts` | `list_workspace_accounts` | `apps/api/src/sre/api/routes/workspaces.py#L199-L211` |
@@ -95,19 +95,23 @@
 
 ## 4. Frontend App & Components (`apps/web/src/`)
 
+- `apps/web/src/app/data-deletion/page.tsx` (105L) **[Route `/data-deletion`]**: `metadata` (L4-L7), `DataDeletionPage` (L9-L104)
 - `apps/web/src/app/integrations/social/[platform]/page.tsx` (33L) **[Route `/integrations/social/[platform]`]**: `generateStaticParams` (L7-L9), `SocialOAuthCallbackPage` (L11-L32)
 - `apps/web/src/app/layout.tsx` (19L): `metadata` (L6-L10), `RootLayout` (L12-L18)
-- `apps/web/src/app/page.tsx` (700L) **[Route `/`]**: `HomePage` (L687-L699)
+- `apps/web/src/app/page.tsx` (890L) **[Route `/`]**: `HomePage` (L877-L889)
+- `apps/web/src/app/privacy/page.tsx` (115L) **[Route `/privacy`]**: `metadata` (L4-L7), `PrivacyPolicyPage` (L9-L114)
+- `apps/web/src/app/terms/page.tsx` (94L) **[Route `/terms`]**: `metadata` (L4-L7), `TermsOfServicePage` (L9-L93)
 - `apps/web/src/components/AnalyticsView.tsx` (296L): `AnalyticsView` (L30-L295)
-- `apps/web/src/components/ByokSettingsModal.tsx` (463L): `ByokSettingsModal` (L53-L462)
+- `apps/web/src/components/ByokSettingsModal.tsx` (500L): `ByokSettingsModal` (L69-L499)
 - `apps/web/src/components/ComposeWorkbench.tsx` (528L): `ComposeWorkbench` (L60-L527)
 - `apps/web/src/components/NativePreviewMockup.tsx` (192L): `NativePreviewMockup` (L88-L191)
-- `apps/web/src/components/OAuthCallbackHandler.tsx` (82L): `OAuthCallbackHandler` (L9-L81)
+- `apps/web/src/components/OAuthCallbackHandler.tsx` (251L): `OAuthCallbackHandler` (L19-L250)
 - `apps/web/src/components/PlatformIcon.tsx` (74L): `PLATFORM_BRAND_HEX` (L5-L12), `PlatformIcon` (L34-L49), `BrandMark` (L52-L73)
 - `apps/web/src/components/PreFlightReviewCard.tsx` (652L): `PreFlightReviewCard` (L92-L651)
 - `apps/web/src/components/QueueView.tsx` (281L): `QueueView` (L69-L280)
-- `apps/web/src/lib/api.ts` (339L): `getStoredAuthToken` (L18-L21), `setStoredAuthToken` (L23-L30), `ApiError` (L32-L39), `apiClient` (L82-L338)
-- `apps/web/src/lib/types.ts` (155L): `UserMode` (L1-L1), `PlatformKind` (L3-L3), `PublishStatus` (L5-L14), `CompatibilityIssue` (L16-L21), `VariantCompatibility` (L23-L26)
+- `apps/web/src/lib/api.ts` (368L): `getStoredAuthToken` (L20-L23), `setStoredAuthToken` (L25-L32), `ApiError` (L34-L41), `apiClient` (L84-L367)
+- `apps/web/src/lib/supabaseAuth.ts` (104L): `SupabaseAuthResult` (L5-L9), `isSupabaseAuthConfigured` (L11-L13), `supabaseSignInWithPassword` (L55-L68), `supabaseSignUpWithPassword` (L70-L84), `getSupabaseGoogleOAuthUrl` (L86-L92)
+- `apps/web/src/lib/types.ts` (170L): `UserMode` (L1-L1), `PlatformKind` (L3-L3), `PublishStatus` (L5-L14), `CompatibilityIssue` (L16-L21), `VariantCompatibility` (L23-L26)
 
 ## 5. Verification & Test Suites
 

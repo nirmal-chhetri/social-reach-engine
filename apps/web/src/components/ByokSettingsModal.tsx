@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { KeyRound, Lock, ShieldCheck, Trash2, X } from "lucide-react";
+import { ExternalLink, KeyRound, Lock, ShieldCheck, Trash2, X } from "lucide-react";
 import { ApiError, apiClient } from "@/lib/api";
 import type { ByokStatusResponse, ByokUpdatePayload } from "@/lib/types";
 
@@ -36,6 +36,22 @@ const PLAN_TIER_META: Record<
     note: "Optionally route workspace generation and transcription through dedicated keys.",
   },
 };
+
+const CHECKOUT_BASE_URL = process.env.NEXT_PUBLIC_CHECKOUT_URL?.trim() || "";
+
+function buildProCheckoutUrl(baseUrl: string, workspaceId: string): string {
+  const paramKey = baseUrl.toLowerCase().includes("lemonsqueezy")
+    ? "checkout[custom][workspace_id]"
+    : "workspace_id";
+  try {
+    const url = new URL(baseUrl);
+    url.searchParams.set(paramKey, workspaceId);
+    return url.toString();
+  } catch {
+    const sep = baseUrl.includes("?") ? "&" : "?";
+    return `${baseUrl}${sep}${encodeURIComponent(paramKey)}=${encodeURIComponent(workspaceId)}`;
+  }
+}
 
 function getPlanTierMeta(planTier: string | undefined) {
   const normalized = (planTier ?? "free").toLowerCase();
@@ -139,6 +155,11 @@ export function ByokSettingsModal({
   if (!isOpen) return null;
 
   const planMeta = getPlanTierMeta(status?.plan_tier);
+  const isFreePlan = (status?.plan_tier ?? "").toLowerCase() === "free";
+  const proCheckoutUrl =
+    isFreePlan && CHECKOUT_BASE_URL && workspaceId
+      ? buildProCheckoutUrl(CHECKOUT_BASE_URL, workspaceId)
+      : null;
   const hasAnyConfiguredKey = Boolean(status?.has_gemini_key || status?.has_groq_key);
   const hasPendingInput = geminiInput.trim().length > 0 || groqInput.trim().length > 0;
 
@@ -281,6 +302,22 @@ export function ByokSettingsModal({
               </span>
             </div>
             <p className="mt-1.5 text-xs text-[var(--muted)]">{planMeta.note}</p>
+            {proCheckoutUrl ? (
+              <div className="mt-2.5 flex items-center justify-between gap-3 border-t border-[var(--border)] pt-2.5">
+                <span className="text-xs text-[var(--muted)]">
+                  Need 25 connected channels and 500 AI runs/day?
+                </span>
+                <a
+                  href={proCheckoutUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[var(--accent)] px-2.5 py-1 text-xs font-medium text-white transition-[background-color] hover:bg-[var(--accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                >
+                  Upgrade to Pro
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
+              </div>
+            ) : null}
           </div>
 
           {errorMessage ? (

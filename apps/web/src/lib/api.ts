@@ -2,8 +2,10 @@ import type {
   AnalyticsOverviewResponse,
   ByokStatusResponse,
   ByokUpdatePayload,
+  MetaDiscoveryResponse,
   PlatformKind,
   PostReviewResponse,
+  SocialAccountSummary,
   TrendSignalItem,
   UserMode,
   VariantResponse,
@@ -156,6 +158,33 @@ export const apiClient = {
   ): Promise<{ account_id: string; platform: PlatformKind; display_name: string }> {
     const qs = new URLSearchParams({ code, state });
     return requestJson(`/v1/oauth/${platform}/callback?${qs.toString()}`, { workspaceId });
+  },
+
+  discoverMetaOAuth(
+    workspaceId: string,
+    platform: PlatformKind,
+    code: string,
+    state: string
+  ): Promise<MetaDiscoveryResponse> {
+    const qs = new URLSearchParams({ platform, code, state });
+    return requestJson<MetaDiscoveryResponse>(`/v1/oauth/meta/discover?${qs.toString()}`, {
+      workspaceId,
+    });
+  },
+
+  selectMetaAccounts(
+    workspaceId: string,
+    selectionToken: string,
+    externalAccountIds: string[]
+  ): Promise<SocialAccountSummary[]> {
+    return requestJson<SocialAccountSummary[]>("/v1/oauth/meta/select", {
+      method: "POST",
+      workspaceId,
+      body: JSON.stringify({
+        selection_token: selectionToken,
+        external_account_ids: externalAccountIds,
+      }),
+    });
   },
 
   async uploadMediaDirect(
