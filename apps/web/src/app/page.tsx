@@ -124,8 +124,12 @@ function StudioApp() {
     setIsAnalyticsLoading(true);
     setErrorBanner(null);
     try {
-      const data = await apiClient.getAnalyticsOverview(workspaceId);
+      const [data, recentTrends] = await Promise.all([
+        apiClient.getAnalyticsOverview(workspaceId),
+        apiClient.listTrends(workspaceId),
+      ]);
       setOverview(data);
+      setTrends(recentTrends);
     } catch (err: unknown) {
       setErrorBanner(err instanceof ApiError ? err.message : "Failed loading analytics.");
     } finally {

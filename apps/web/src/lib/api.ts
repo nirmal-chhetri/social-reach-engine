@@ -249,6 +249,12 @@ export const apiClient = {
     );
   },
 
+  listTrends(workspaceId: string, limit = 10): Promise<TrendSignalItem[]> {
+    return requestJson<TrendSignalItem[]>(`/v1/analytics/trends?limit=${limit}`, {
+      workspaceId,
+    });
+  },
+
   ingestTrends(workspaceId: string): Promise<TrendSignalItem[]> {
     return requestJson<TrendSignalItem[]>("/v1/analytics/trends/ingest", {
       method: "POST",

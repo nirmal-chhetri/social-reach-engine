@@ -493,3 +493,7 @@ async def test_oauth_start_rejects_unconfigured_client_id_cleanly(tmp_path: Path
                 res = await client.get(f"/v1/oauth/{plat}/start", headers=headers)
                 assert res.status_code == 422
                 assert "not configured" in res.json()["detail"].lower()
+
+            trends_res = await client.get("/v1/analytics/trends", headers=headers)
+            assert trends_res.status_code == 200
+            assert trends_res.json() == []

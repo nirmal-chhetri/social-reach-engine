@@ -7,10 +7,11 @@
 
 | Method | Endpoint | Handler | Location |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/v1/analytics/overview` | `analytics_overview` | `apps/api/src/sre/api/routes/analytics.py#L41-L77` |
-| `POST` | `/v1/analytics/sync` | `sync_workspace_metrics` | `apps/api/src/sre/api/routes/analytics.py#L81-L89` |
-| `POST` | `/v1/analytics/variants/{variant_id}/metrics` | `record_variant_metrics` | `apps/api/src/sre/api/routes/analytics.py#L93-L132` |
-| `POST` | `/v1/analytics/trends/ingest` | `ingest_trends` | `apps/api/src/sre/api/routes/analytics.py#L136-L185` |
+| `GET` | `/v1/analytics/overview` | `analytics_overview` | `apps/api/src/sre/api/routes/analytics.py#L42-L78` |
+| `POST` | `/v1/analytics/sync` | `sync_workspace_metrics` | `apps/api/src/sre/api/routes/analytics.py#L82-L90` |
+| `POST` | `/v1/analytics/variants/{variant_id}/metrics` | `record_variant_metrics` | `apps/api/src/sre/api/routes/analytics.py#L94-L133` |
+| `GET` | `/v1/analytics/trends` | `list_trends` | `apps/api/src/sre/api/routes/analytics.py#L149-L158` |
+| `POST` | `/v1/analytics/trends/ingest` | `ingest_trends` | `apps/api/src/sre/api/routes/analytics.py#L162-L200` |
 | `GET` | `/healthz` | `healthz` | `apps/api/src/sre/api/routes/health.py#L21-L23` |
 | `GET` | `/readyz` | `readyz` | `apps/api/src/sre/api/routes/health.py#L27-L80` |
 | `POST` | `/v1/internal/cron/refresh-tokens` | `run_token_refresh_cron` | `apps/api/src/sre/api/routes/internal.py#L79-L100` |
@@ -85,7 +86,7 @@
 
 - `apps/web/src/app/integrations/social/[platform]/page.tsx` (33L) **[Route `/integrations/social/[platform]`]**: `generateStaticParams` (L7-L9), `SocialOAuthCallbackPage` (L11-L32)
 - `apps/web/src/app/layout.tsx` (19L): `metadata` (L6-L10), `RootLayout` (L12-L18)
-- `apps/web/src/app/page.tsx` (651L) **[Route `/`]**: `HomePage` (L638-L650)
+- `apps/web/src/app/page.tsx` (655L) **[Route `/`]**: `HomePage` (L642-L654)
 - `apps/web/src/components/AnalyticsView.tsx` (296L): `AnalyticsView` (L30-L295)
 - `apps/web/src/components/ComposeWorkbench.tsx` (376L): `ComposeWorkbench` (L57-L375)
 - `apps/web/src/components/NativePreviewMockup.tsx` (192L): `NativePreviewMockup` (L88-L191)
@@ -93,7 +94,7 @@
 - `apps/web/src/components/PlatformIcon.tsx` (74L): `PLATFORM_BRAND_HEX` (L5-L12), `PlatformIcon` (L34-L49), `BrandMark` (L52-L73)
 - `apps/web/src/components/PreFlightReviewCard.tsx` (572L): `PreFlightReviewCard` (L90-L571)
 - `apps/web/src/components/QueueView.tsx` (281L): `QueueView` (L69-L280)
-- `apps/web/src/lib/api.ts` (287L): `getStoredAuthToken` (L16-L19), `setStoredAuthToken` (L21-L28), `ApiError` (L30-L37), `apiClient` (L80-L286)
+- `apps/web/src/lib/api.ts` (293L): `getStoredAuthToken` (L16-L19), `setStoredAuthToken` (L21-L28), `ApiError` (L30-L37), `apiClient` (L80-L292)
 - `apps/web/src/lib/types.ts` (142L): `UserMode` (L1-L1), `PlatformKind` (L3-L3), `PublishStatus` (L5-L14), `CompatibilityIssue` (L16-L21), `VariantCompatibility` (L23-L26)
 
 ## 5. Verification & Test Suites

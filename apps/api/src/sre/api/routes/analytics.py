@@ -24,6 +24,7 @@ from sre.api.schemas import (
     StructurePatternResponse,
     TrendSignalResponse,
 )
+from sre.db.models import TrendSignal
 from sre.services.analytics import AnalyticsService
 from sre.services.maintenance import (
     YOUTUBE_DAILY_UNIT_LIMIT,
@@ -132,6 +133,31 @@ async def record_variant_metrics(
     )
 
 
+def _to_trend_response(s: TrendSignal) -> TrendSignalResponse:
+    return TrendSignalResponse(
+        id=s.id,
+        topic_cluster=s.topic_cluster,
+        platform=s.platform,
+        source=s.source,
+        title_or_hook=s.title_or_hook,
+        hook_pattern=s.hook_pattern,
+        outlier_score=s.outlier_score,
+    )
+
+
+@router.get("/trends", response_model=list[TrendSignalResponse])
+async def list_trends(
+    workspace_id: Annotated[uuid.UUID, Depends(get_current_workspace_id)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    trend_service: Annotated[TrendService, Depends(get_trend_service)],
+    limit: int = Query(default=10, ge=1, le=25),
+) -> list[TrendSignalResponse]:
+    """Return recent persisted trend signals so Analytics persists across reloads."""
+    _ = workspace_id
+    signals = await trend_service.get_recent_signals(session, limit=limit)
+    return [_to_trend_response(s) for s in signals]
+
+
 @router.post("/trends/ingest", response_model=list[TrendSignalResponse])
 async def ingest_trends(
     request: Request,
@@ -171,15 +197,4 @@ async def ingest_trends(
             )
         )
 
-    return [
-        TrendSignalResponse(
-            id=s.id,
-            topic_cluster=s.topic_cluster,
-            platform=s.platform,
-            source=s.source,
-            title_or_hook=s.title_or_hook,
-            hook_pattern=s.hook_pattern,
-            outlier_score=s.outlier_score,
-        )
-        for s in signals
-    ]
+    return [_to_trend_response(s) for s in signals]

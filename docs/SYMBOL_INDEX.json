@@ -982,7 +982,7 @@
     {
       "path": "apps/api/src/sre/api/routes/analytics.py",
       "language": "python",
-      "lines": 185,
+      "lines": 200,
       "doc": "Closed-loop analytics overview, metrics ingestion, and legal trend ingestion routes.",
       "routes": [
         {
@@ -990,32 +990,40 @@
           "path": "/v1/analytics/overview",
           "handler": "analytics_overview",
           "file": "apps/api/src/sre/api/routes/analytics.py",
-          "start_line": 41,
-          "end_line": 77
+          "start_line": 42,
+          "end_line": 78
         },
         {
           "method": "POST",
           "path": "/v1/analytics/sync",
           "handler": "sync_workspace_metrics",
           "file": "apps/api/src/sre/api/routes/analytics.py",
-          "start_line": 81,
-          "end_line": 89
+          "start_line": 82,
+          "end_line": 90
         },
         {
           "method": "POST",
           "path": "/v1/analytics/variants/{variant_id}/metrics",
           "handler": "record_variant_metrics",
           "file": "apps/api/src/sre/api/routes/analytics.py",
-          "start_line": 93,
-          "end_line": 132
+          "start_line": 94,
+          "end_line": 133
+        },
+        {
+          "method": "GET",
+          "path": "/v1/analytics/trends",
+          "handler": "list_trends",
+          "file": "apps/api/src/sre/api/routes/analytics.py",
+          "start_line": 149,
+          "end_line": 158
         },
         {
           "method": "POST",
           "path": "/v1/analytics/trends/ingest",
           "handler": "ingest_trends",
           "file": "apps/api/src/sre/api/routes/analytics.py",
-          "start_line": 136,
-          "end_line": 185
+          "start_line": 162,
+          "end_line": 200
         }
       ],
       "models": [],
@@ -1025,32 +1033,48 @@
           "name": "analytics_overview",
           "signature": "async def analytics_overview(workspace_id, session, analytics_service, window_days) -> AnalyticsOverviewResponse",
           "doc": "Return per-platform normalized scores and empirical structure pattern leaderboards.",
-          "start_line": 41,
-          "end_line": 77
+          "start_line": 42,
+          "end_line": 78
         },
         {
           "kind": "function",
           "name": "sync_workspace_metrics",
           "signature": "async def sync_workspace_metrics(workspace_id, session, analytics_service) -> dict[str, int]",
           "doc": "Pull live metrics for recently published posts belonging to the current workspace.",
-          "start_line": 81,
-          "end_line": 89
+          "start_line": 82,
+          "end_line": 90
         },
         {
           "kind": "function",
           "name": "record_variant_metrics",
           "signature": "async def record_variant_metrics(variant_id, payload, workspace_id, session, analytics_service) -> MetricSnapshotResponse",
           "doc": "Record a horizon metric snapshot and compute platform-normalized reach score.",
-          "start_line": 93,
-          "end_line": 132
+          "start_line": 94,
+          "end_line": 133
+        },
+        {
+          "kind": "function",
+          "name": "_to_trend_response",
+          "signature": "def _to_trend_response(s: TrendSignal) -> TrendSignalResponse",
+          "doc": "",
+          "start_line": 136,
+          "end_line": 145
+        },
+        {
+          "kind": "function",
+          "name": "list_trends",
+          "signature": "async def list_trends(workspace_id, session, trend_service, limit) -> list[TrendSignalResponse]",
+          "doc": "Return recent persisted trend signals so Analytics persists across reloads.",
+          "start_line": 149,
+          "end_line": 158
         },
         {
           "kind": "function",
           "name": "ingest_trends",
           "signature": "async def ingest_trends(request, payload, workspace_id, session, trend_service) -> list[TrendSignalResponse]",
           "doc": "Ingest free legal trend signals from YouTube mostPopular or public RSS feeds.",
-          "start_line": 136,
-          "end_line": 185
+          "start_line": 162,
+          "end_line": 200
         }
       ]
     },
@@ -3436,7 +3460,7 @@
     {
       "path": "apps/web/src/app/page.tsx",
       "language": "typescript",
-      "lines": 651,
+      "lines": 655,
       "next_route": "/",
       "imports": [
         "react",
@@ -3457,15 +3481,15 @@
           "signature": "StudioApp()",
           "exported": false,
           "start_line": 25,
-          "end_line": 636
+          "end_line": 640
         },
         {
           "kind": "component_or_fn",
           "name": "HomePage",
           "signature": "HomePage()",
           "exported": true,
-          "start_line": 638,
-          "end_line": 650
+          "start_line": 642,
+          "end_line": 654
         }
       ]
     },
@@ -3767,7 +3791,7 @@
     {
       "path": "apps/web/src/lib/api.ts",
       "language": "typescript",
-      "lines": 287,
+      "lines": 293,
       "next_route": null,
       "imports": [
         "./types"
@@ -3811,7 +3835,7 @@
           "signature": "const apiClient",
           "exported": true,
           "start_line": 80,
-          "end_line": 286
+          "end_line": 292
         },
         {
           "kind": "method",
@@ -3903,35 +3927,43 @@
         },
         {
           "kind": "method",
+          "name": "apiClient.listTrends",
+          "signature": "apiClient.listTrends()",
+          "exported": true,
+          "start_line": 252,
+          "end_line": 256
+        },
+        {
+          "kind": "method",
           "name": "apiClient.ingestTrends",
           "signature": "apiClient.ingestTrends()",
           "exported": true,
-          "start_line": 252,
-          "end_line": 258
+          "start_line": 258,
+          "end_line": 264
         },
         {
           "kind": "method",
           "name": "apiClient.syncMetrics",
           "signature": "apiClient.syncMetrics()",
           "exported": true,
-          "start_line": 260,
-          "end_line": 267
+          "start_line": 266,
+          "end_line": 273
         },
         {
           "kind": "method",
           "name": "apiClient.listPosts",
           "signature": "apiClient.listPosts()",
           "exported": true,
-          "start_line": 269,
-          "end_line": 273
+          "start_line": 275,
+          "end_line": 279
         },
         {
           "kind": "method",
           "name": "apiClient.retryVariant",
           "signature": "apiClient.retryVariant()",
           "exported": true,
-          "start_line": 275,
-          "end_line": 285
+          "start_line": 281,
+          "end_line": 291
         }
       ]
     },
@@ -4175,32 +4207,40 @@
       "path": "/v1/analytics/overview",
       "handler": "analytics_overview",
       "file": "apps/api/src/sre/api/routes/analytics.py",
-      "start_line": 41,
-      "end_line": 77
+      "start_line": 42,
+      "end_line": 78
     },
     {
       "method": "POST",
       "path": "/v1/analytics/sync",
       "handler": "sync_workspace_metrics",
       "file": "apps/api/src/sre/api/routes/analytics.py",
-      "start_line": 81,
-      "end_line": 89
+      "start_line": 82,
+      "end_line": 90
     },
     {
       "method": "POST",
       "path": "/v1/analytics/variants/{variant_id}/metrics",
       "handler": "record_variant_metrics",
       "file": "apps/api/src/sre/api/routes/analytics.py",
-      "start_line": 93,
-      "end_line": 132
+      "start_line": 94,
+      "end_line": 133
+    },
+    {
+      "method": "GET",
+      "path": "/v1/analytics/trends",
+      "handler": "list_trends",
+      "file": "apps/api/src/sre/api/routes/analytics.py",
+      "start_line": 149,
+      "end_line": 158
     },
     {
       "method": "POST",
       "path": "/v1/analytics/trends/ingest",
       "handler": "ingest_trends",
       "file": "apps/api/src/sre/api/routes/analytics.py",
-      "start_line": 136,
-      "end_line": 185
+      "start_line": 162,
+      "end_line": 200
     },
     {
       "method": "GET",
@@ -4587,7 +4627,7 @@
     {
       "route": "/",
       "file": "apps/web/src/app/page.tsx",
-      "lines": 651
+      "lines": 655
     }
   ],
   "tests": [
