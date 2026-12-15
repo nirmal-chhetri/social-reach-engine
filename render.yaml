@@ -1,0 +1,107 @@
+# Render Blueprint Specification — Social Reach Engine Zero-Cost Backend
+# Card-free deployment on Render Free (web service, 0.1 CPU / 512 MB RAM).
+# Render auto-provisions `uv` when `uv.lock` is present at the repository root.
+# Docs: https://render.com/docs/blueprint-spec
+
+services:
+  - type: web
+    name: social-reach-engine-api
+    runtime: python
+    region: oregon
+    plan: free
+    autoDeploy: true
+    healthCheckPath: /healthz
+    buildCommand: uv sync --frozen --no-dev
+    startCommand: >-
+      (cd apps/api && uv run --no-sync alembic upgrade head)
+      && uv run --no-sync uvicorn sre.main:app --app-dir apps/api/src --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: APP_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+      - key: AUTH_REQUIRE_LOGIN
+        value: "true"
+      - key: STORAGE_BACKEND
+        value: s3
+      - key: TOKEN_ENCRYPTION_KEY_ID
+        value: k1
+      - key: YOUTUBE_FORCE_PRIVATE_DRAFT
+        value: "true"
+
+      # Auto-generated high-entropy secrets (copy CRON_SECRET to GitHub Actions SRE_CRON_SECRET)
+      - key: AUTH_SECRET_KEY
+        generateValue: true
+      - key: CRON_SECRET
+        generateValue: true
+
+      # Database (Supabase Session Pooler IPv4 URI: postgresql+asyncpg://...?ssl=require)
+      - key: DATABASE_URL
+        sync: false
+
+      # AES-256-GCM Token & BYOK Vault (32-byte urlsafe base64 key)
+      # Generate: python -c "import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())"
+      - key: TOKEN_ENCRYPTION_KEY
+        sync: false
+
+      # Supabase Auth (50k MAU Free Tier)
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_JWT_SECRET
+        sync: false
+
+      # Public Origins (Cloudflare Pages frontend + Render API base URL)
+      - key: FRONTEND_URL
+        sync: false
+      - key: API_PUBLIC_BASE_URL
+        sync: false
+
+      # Object Storage — Backblaze B2 (10 GB Card-Free S3) or Cloudflare R2
+      - key: S3_ENDPOINT_URL
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET_NAME
+        sync: false
+      - key: R2_PUBLIC_BASE_URL
+        sync: false
+      - key: ALLOWED_MEDIA_HOSTS
+        sync: false
+
+      # Optional Ephemeral Cache / Rate Limit Store (Upstash Redis Free)
+      - key: REDIS_URL
+        sync: false
+
+      # Free-Tier Platform AI Fallback Keys (Workspaces may also supply BYOK keys)
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: YOUTUBE_API_KEY
+        sync: false
+
+      # Social OAuth Client Credentials
+      - key: LINKEDIN_CLIENT_ID
+        sync: false
+      - key: LINKEDIN_CLIENT_SECRET
+        sync: false
+      - key: META_APP_ID
+        sync: false
+      - key: META_APP_SECRET
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+
+      # Subscription Billing Webhooks (LemonSqueezy & Razorpay HMAC-SHA256)
+      - key: LEMONSQUEEZY_WEBHOOK_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false

@@ -1,5 +1,7 @@
 import type {
   AnalyticsOverviewResponse,
+  ByokStatusResponse,
+  ByokUpdatePayload,
   PlatformKind,
   PostReviewResponse,
   TrendSignalItem,
@@ -110,6 +112,30 @@ export const apiClient = {
 
   disconnectAccount(workspaceId: string, accountId: string): Promise<void> {
     return requestJson<void>(`/v1/workspaces/accounts/${accountId}`, {
+      method: "DELETE",
+      workspaceId,
+    });
+  },
+
+  getByokSettings(workspaceId: string): Promise<ByokStatusResponse> {
+    return requestJson<ByokStatusResponse>("/v1/workspaces/byok", {
+      workspaceId,
+    });
+  },
+
+  updateByokSettings(
+    workspaceId: string,
+    payload: ByokUpdatePayload
+  ): Promise<ByokStatusResponse> {
+    return requestJson<ByokStatusResponse>("/v1/workspaces/byok", {
+      method: "PUT",
+      workspaceId,
+      body: JSON.stringify(payload),
+    });
+  },
+
+  clearByokSettings(workspaceId: string): Promise<ByokStatusResponse | void> {
+    return requestJson<ByokStatusResponse | void>("/v1/workspaces/byok", {
       method: "DELETE",
       workspaceId,
     });

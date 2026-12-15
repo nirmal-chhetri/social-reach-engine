@@ -18,12 +18,15 @@ from sre.core.logging import workspace_id_ctx
 from sre.core.security import (
     SessionTokenError,
     TokenVault,
+    VaultError,
     resolve_auth_secret,
     verify_session_token,
     verify_supabase_jwt,
 )
 from sre.db.models import User, Workspace
 from sre.services.analytics import AnalyticsService
+from sre.services.byok import PlanQuotaService, WorkspaceByokService, WorkspaceNotFoundError
+from sre.services.maintenance import QuotaGuard
 from sre.services.media import MediaService
 from sre.services.oauth import OAuthService
 from sre.services.optimizer import ReachOptimizer
@@ -83,28 +86,34 @@ def get_trend_service(
     )
 
 
-def get_post_service(
-    llm_client: Annotated[DualLLMClient, Depends(get_llm_client)],
-    trend_service: Annotated[TrendService, Depends(get_trend_service)],
-) -> PostService:
-    """Construct PostService wired with ReachOptimizer, StyleMemory, and TrendService."""
-    optimizer = ReachOptimizer(
-        llm_client=llm_client,
-        style_memory=StyleMemoryService(),
-        trend_service=trend_service,
-    )
-    return PostService(optimizer=optimizer)
-
-
-def get_vault_service(
+def get_token_vault(
     settings: Annotated[Settings, Depends(get_app_settings)],
-) -> SocialAccountVaultService:
-    """Construct AES-256-GCM SocialAccountVaultService."""
-    vault = TokenVault(
+) -> TokenVault:
+    """Construct AES-256-GCM TokenVault from configured active and legacy keys."""
+    return TokenVault(
         active_key_id=settings.token_encryption_key_id,
         active_key_b64=settings.token_encryption_key.get_secret_value(),
         legacy_keys_b64=settings.token_encryption_legacy_keys or None,
     )
+
+
+def get_byok_service(
+    vault: Annotated[TokenVault, Depends(get_token_vault)],
+) -> WorkspaceByokService:
+    """Construct WorkspaceByokService backed by the AES-256-GCM TokenVault."""
+    return WorkspaceByokService(vault)
+
+
+def get_plan_quota_service(request: Request) -> PlanQuotaService:
+    """Construct PlanQuotaService backed by the application QuotaGuard."""
+    quota_guard: QuotaGuard = request.app.state.quota_guard
+    return PlanQuotaService(quota_guard)
+
+
+def get_vault_service(
+    vault: Annotated[TokenVault, Depends(get_token_vault)],
+) -> SocialAccountVaultService:
+    """Construct AES-256-GCM SocialAccountVaultService."""
     return SocialAccountVaultService(vault)
 
 
@@ -269,3 +278,51 @@ async def get_current_workspace_id(
 
     workspace_id_ctx.set(str(workspace_uuid))
     return workspace_uuid
+
+
+async def get_workspace_llm_client(
+    request: Request,
+    settings: Annotated[Settings, Depends(get_app_settings)],
+    workspace_id: Annotated[uuid.UUID, Depends(get_current_workspace_id)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    byok_service: Annotated[WorkspaceByokService, Depends(get_byok_service)],
+    default_llm_client: Annotated[DualLLMClient, Depends(get_llm_client)],
+) -> DualLLMClient:
+    """Resolve a workspace-scoped DualLLMClient, preferring decrypted BYOK keys when set."""
+    try:
+        keys = await byok_service.get_decrypted_keys(session, workspace_id=workspace_id)
+    except WorkspaceNotFoundError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Workspace not found"
+        ) from exc
+    except VaultError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Failed to decrypt workspace AI credentials",
+        ) from exc
+
+    if keys.gemini_api_key is None and keys.groq_api_key is None:
+        return default_llm_client
+
+    return DualLLMClient(
+        request.app.state.external_http,
+        gemini_api_key=keys.gemini_api_key or settings.gemini_api_key.get_secret_value(),
+        groq_api_key=keys.groq_api_key or settings.groq_api_key.get_secret_value(),
+        gemini_chat_model=settings.gemini_chat_model,
+        gemini_embed_model=settings.gemini_embed_model,
+        groq_chat_model=settings.groq_chat_model,
+        groq_whisper_model=settings.groq_whisper_model,
+    )
+
+
+def get_post_service(
+    llm_client: Annotated[DualLLMClient, Depends(get_workspace_llm_client)],
+    trend_service: Annotated[TrendService, Depends(get_trend_service)],
+) -> PostService:
+    """Construct PostService wired with ReachOptimizer, StyleMemory, and TrendService."""
+    optimizer = ReachOptimizer(
+        llm_client=llm_client,
+        style_memory=StyleMemoryService(),
+        trend_service=trend_service,
+    )
+    return PostService(optimizer=optimizer)

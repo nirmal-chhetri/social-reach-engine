@@ -15,7 +15,17 @@ from sre.adapters.llm.client import DualLLMClient
 from sre.adapters.social.registry import SocialAdapterRegistry
 from sre.adapters.storage.local import LocalDiskStorageClient
 from sre.adapters.storage.r2 import R2StorageClient, StorageClientProtocol
-from sre.api.routes import analytics, health, internal, media, oauth, posts, workspaces
+from sre.api.routes import (
+    analytics,
+    billing,
+    byok,
+    health,
+    internal,
+    media,
+    oauth,
+    posts,
+    workspaces,
+)
 from sre.core.config import Settings, get_settings
 from sre.core.logging import configure_logging, request_id_ctx, workspace_id_ctx
 from sre.core.security import resolve_auth_secret
@@ -172,6 +182,8 @@ def create_app(
 
     app.include_router(health.router)
     app.include_router(workspaces.router)
+    app.include_router(byok.router)
+    app.include_router(billing.router)
     app.include_router(media.router)
     app.include_router(posts.router)
     app.include_router(oauth.router)

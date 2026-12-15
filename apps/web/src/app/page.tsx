@@ -2,8 +2,9 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { BarChart3, Layers, Link2, ListChecks, LogOut, X } from "lucide-react";
+import { BarChart3, KeyRound, Layers, Link2, ListChecks, LogOut, X } from "lucide-react";
 import { AnalyticsView } from "@/components/AnalyticsView";
+import { ByokSettingsModal } from "@/components/ByokSettingsModal";
 import { ComposeWorkbench } from "@/components/ComposeWorkbench";
 import { BrandMark, PlatformIcon } from "@/components/PlatformIcon";
 import { PreFlightReviewCard } from "@/components/PreFlightReviewCard";
@@ -54,6 +55,7 @@ function StudioApp() {
   const [isPreparing, setIsPreparing] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const [isAnalyticsLoading, setIsAnalyticsLoading] = useState(false);
+  const [isByokOpen, setIsByokOpen] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(
     connectedChannel ? `Connected ${connectedChannel} channel cleanly.` : null
   );
@@ -208,6 +210,7 @@ function StudioApp() {
     rawText: string;
     sourceUrl: string | null;
     targetPlatforms: PlatformKind[];
+    targetAccountIds: string[];
     madeWithAi: boolean;
     youtubeTitle: string;
   }) {
@@ -222,6 +225,7 @@ function StudioApp() {
         source_url: payload.sourceUrl,
         media_asset_ids: uploadedMedia.map((m) => m.asset_id),
         target_platforms: payload.targetPlatforms,
+        target_account_ids: payload.targetAccountIds,
         made_with_ai: payload.madeWithAi,
         platform_titles: payload.youtubeTitle ? { youtube: payload.youtubeTitle } : {},
       });
@@ -235,7 +239,7 @@ function StudioApp() {
   }
 
   async function handleUpdateVariant(
-    platform: PlatformKind,
+    variantId: string,
     patch: {
       is_enabled?: boolean;
       adapted_text?: string;
@@ -243,8 +247,8 @@ function StudioApp() {
       seo_keywords?: string[];
       alt_text?: string;
     }
-  ) {
-    if (!workspaceId || !activePost) return;
+  ): Promise<boolean> {
+    if (!workspaceId || !activePost) return false;
     const previousPost = activePost;
     if (patch.is_enabled !== undefined) {
       const enabledFlag = patch.is_enabled;
@@ -253,7 +257,7 @@ function StudioApp() {
           ? {
               ...prev,
               variants: prev.variants.map((v) =>
-                v.platform === platform ? { ...v, is_enabled: enabledFlag } : v
+                v.id === variantId ? { ...v, is_enabled: enabledFlag } : v
               ),
             }
           : prev
@@ -262,19 +266,37 @@ function StudioApp() {
     setIsPublishing(true);
     setErrorBanner(null);
     try {
-      const updated = await apiClient.updateVariant(workspaceId, activePost.id, platform, patch);
+      const updated = await apiClient.updateVariantById(
+        workspaceId,
+        activePost.id,
+        variantId,
+        patch
+      );
       setActivePost((prev) =>
         prev
           ? {
               ...prev,
-              variants: prev.variants.map((v) => (v.platform === platform ? updated : v)),
+              variants: prev.variants.map((v) => (v.id === variantId ? updated : v)),
             }
           : prev
       );
-      setStatusMessage(`Updated ${PLATFORM_LABELS[platform]} override.`);
+      const samePlatformCount = previousPost.variants.filter(
+        (v) => v.platform === updated.platform
+      ).length;
+      const matchedAccount = updated.social_account_id
+        ? accounts.find((a) => a.account_id === updated.social_account_id)
+        : undefined;
+      const accountName = updated.account_label ?? matchedAccount?.display_name ?? null;
+      const overrideLabel =
+        samePlatformCount > 1 && accountName
+          ? `${PLATFORM_LABELS[updated.platform]} (${accountName})`
+          : PLATFORM_LABELS[updated.platform];
+      setStatusMessage(`Updated ${overrideLabel} override.`);
+      return true;
     } catch (err: unknown) {
       setActivePost(previousPost);
       setErrorBanner(err instanceof Error ? err.message : "Update rejected.");
+      return false;
     } finally {
       setIsPublishing(false);
     }
@@ -395,6 +417,7 @@ function StudioApp() {
     setWorkspaceId(null);
     setActivePost(null);
     setQueuePosts([]);
+    setIsByokOpen(false);
     setStatusMessage("Signed out of studio.");
   }
 
@@ -459,6 +482,18 @@ function StudioApp() {
                 Analytics
               </button>
             </nav>
+
+            {!(authRequired && !workspaceId) ? (
+              <button
+                type="button"
+                disabled={!workspaceId}
+                onClick={() => setIsByokOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--ink)] transition-[color,background-color,border-color] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              >
+                <KeyRound className="h-3.5 w-3.5 text-[var(--muted)]" aria-hidden="true" />
+                AI Keys (BYOK)
+              </button>
+            ) : null}
 
             {authRequired && workspaceId ? (
               <button
@@ -589,6 +624,7 @@ function StudioApp() {
         ) : activeTab === "compose" ? (
           <>
             <ComposeWorkbench
+              accounts={accounts}
               uploadedMedia={uploadedMedia}
               isUploading={isUploading}
               isTranscribingId={isTranscribingId}
@@ -603,6 +639,7 @@ function StudioApp() {
                 key={activePost.id}
                 post={activePost}
                 workspaceName={workspaceName}
+                accounts={accounts}
                 uploadedMedia={uploadedMedia}
                 isBusy={isPublishing || isPreparing}
                 onUpdateVariant={handleUpdateVariant}
@@ -635,6 +672,14 @@ function StudioApp() {
           />
         )}
       </main>
+
+      <ByokSettingsModal
+        isOpen={isByokOpen}
+        workspaceId={workspaceId}
+        workspaceName={workspaceName}
+        onClose={() => setIsByokOpen(false)}
+        onUpdated={(message) => setStatusMessage(message)}
+      />
     </div>
   );
 }

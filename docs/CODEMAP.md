@@ -12,6 +12,11 @@
 | `POST` | `/v1/analytics/variants/{variant_id}/metrics` | `record_variant_metrics` | `apps/api/src/sre/api/routes/analytics.py#L94-L133` |
 | `GET` | `/v1/analytics/trends` | `list_trends` | `apps/api/src/sre/api/routes/analytics.py#L149-L158` |
 | `POST` | `/v1/analytics/trends/ingest` | `ingest_trends` | `apps/api/src/sre/api/routes/analytics.py#L162-L200` |
+| `POST` | `/v1/billing/webhooks/lemonsqueezy` | `lemonsqueezy_webhook` | `apps/api/src/sre/api/routes/billing.py#L271-L328` |
+| `POST` | `/v1/billing/webhooks/razorpay` | `razorpay_webhook` | `apps/api/src/sre/api/routes/billing.py#L332-L394` |
+| `GET` | `/v1/workspaces/byok` | `get_workspace_byok_status` | `apps/api/src/sre/api/routes/byok.py#L48-L62` |
+| `PUT` | `/v1/workspaces/byok` | `update_workspace_byok_keys` | `apps/api/src/sre/api/routes/byok.py#L66-L103` |
+| `DELETE` | `/v1/workspaces/byok` | `delete_workspace_byok_keys` | `apps/api/src/sre/api/routes/byok.py#L107-L121` |
 | `GET` | `/healthz` | `healthz` | `apps/api/src/sre/api/routes/health.py#L21-L23` |
 | `GET` | `/readyz` | `readyz` | `apps/api/src/sre/api/routes/health.py#L27-L80` |
 | `POST` | `/v1/internal/cron/refresh-tokens` | `run_token_refresh_cron` | `apps/api/src/sre/api/routes/internal.py#L80-L101` |
@@ -23,8 +28,11 @@
 | `POST` | `/v1/media/{asset_id}/transcribe` | `transcribe_media_asset` | `apps/api/src/sre/api/routes/media.py#L105-L146` |
 | `PUT` | `/v1/media/local/{object_key:path}` | `put_local_media_object` | `apps/api/src/sre/api/routes/media.py#L159-L185` |
 | `GET` | `/v1/media/local/{object_key:path}` | `get_local_media_object` | `apps/api/src/sre/api/routes/media.py#L189-L206` |
-| `GET` | `/v1/oauth/{platform}/start` | `oauth_start` | `apps/api/src/sre/api/routes/oauth.py#L20-L32` |
-| `GET` | `/v1/oauth/{platform}/callback` | `oauth_callback` | `apps/api/src/sre/api/routes/oauth.py#L36-L64` |
+| `GET` | `/v1/oauth/meta/discover` | `discover_meta_oauth` | `apps/api/src/sre/api/routes/oauth.py#L86-L103` |
+| `GET` | `/v1/oauth/meta/candidates/{selection_token}` | `get_meta_candidates` | `apps/api/src/sre/api/routes/oauth.py#L107-L122` |
+| `POST` | `/v1/oauth/meta/select` | `select_meta_accounts` | `apps/api/src/sre/api/routes/oauth.py#L126-L142` |
+| `GET` | `/v1/oauth/{platform}/start` | `oauth_start` | `apps/api/src/sre/api/routes/oauth.py#L146-L158` |
+| `GET` | `/v1/oauth/{platform}/callback` | `oauth_callback` | `apps/api/src/sre/api/routes/oauth.py#L162-L195` |
 | `GET` | `/v1/posts` | `list_posts` | `apps/api/src/sre/api/routes/posts.py#L74-L82` |
 | `POST` | `/v1/posts/prepare` | `prepare_post` | `apps/api/src/sre/api/routes/posts.py#L86-L110` |
 | `GET` | `/v1/posts/{post_id}` | `get_post` | `apps/api/src/sre/api/routes/posts.py#L114-L125` |
@@ -63,7 +71,7 @@
 - `apps/api/src/sre/adapters/social/youtube_and_x.py` (259L): `YouTubeAdapter` (L30-L212), `XAssistedIntentAdapter` (L215-L259)
 - `apps/api/src/sre/adapters/storage/local.py` (137L): `LocalStorageError` (L17-L18), `LocalDiskStorageClient` (L21-L137)
 - `apps/api/src/sre/adapters/storage/r2.py` (226L): `PresignedUpload` (L38-L43), `StoredObjectInfo` (L47-L53), `StorageClientProtocol` (L56-L77), `sanitize_filename` (L80-L84), `StorageNotConfiguredError` (L87-L88), `R2StorageClient` (L91-L226)
-- `apps/api/src/sre/api/deps.py` (271L): `get_app_settings` (L37-L40), `get_db_session` (L43-L52), `get_storage_client` (L55-L58), `get_media_service` (L61-L66), `get_llm_client` (L69-L72), `get_trend_service` (L75-L83)
+- `apps/api/src/sre/api/deps.py` (328L): `get_app_settings` (L40-L43), `get_db_session` (L46-L55), `get_storage_client` (L58-L61), `get_media_service` (L64-L69), `get_llm_client` (L72-L75), `get_trend_service` (L78-L86)
 - `apps/api/src/sre/api/schemas.py` (263L): `HealthResponse` (L14-L17), `ReadinessResponse` (L20-L24), `PresignMediaRequest` (L27-L32), `PresignMediaResponse` (L35-L41), `CompleteMediaResponse` (L44-L52), `PreparePostRequest` (L55-L65)
 - `apps/api/src/sre/core/config.py` (105L): `Settings` (L14-L99), `get_settings` (L103-L105)
 - `apps/api/src/sre/core/logging.py` (82L): `redact_value` (L31-L46), `JsonFormatter` (L49-L72), `configure_logging` (L75-L82)
@@ -71,12 +79,13 @@
 - `apps/api/src/sre/db/base.py` (54L): `Base` (L14-L15), `StringArray` (L18-L35), `EmbeddingVector` (L38-L51)
 - `apps/api/src/sre/db/models.py` (352L): `UserMode` (L34-L39), `PlatformKind` (L42-L50), `PublishStatus` (L53-L64), `User` (L67-L78), `Workspace` (L81-L96), `SocialAccount` (L99-L135)
 - `apps/api/src/sre/db/session.py` (29L): `create_engine_and_sessionmaker` (L14-L23), `check_db_ready` (L26-L29)
-- `apps/api/src/sre/main.py` (183L): `create_app` (L28-L180)
+- `apps/api/src/sre/main.py` (195L): `create_app` (L38-L192)
 - `apps/api/src/sre/services/analytics.py` (342L): `PlatformOverviewStat` (L37-L48), `StructurePatternStat` (L52-L59), `WorkspaceAnalyticsOverview` (L63-L68), `compute_weighted_engagement` (L71-L82), `compute_engagement_density` (L85-L88), `compute_normalized_reach_score` (L91-L105)
+- `apps/api/src/sre/services/byok.py` (361L): `WorkspaceNotFoundError` (L23-L24), `ByokValidationError` (L27-L28), `WorkspaceByokStatus` (L32-L42), `DecryptedByokKeys` (L46-L65), `PlanLimits` (L69-L74), `get_plan_limits` (L84-L87)
 - `apps/api/src/sre/services/compatibility.py` (201L): `MediaSpec` (L24-L37), `CompatibilityIssue` (L41-L47), `check_platform_compatibility` (L50-L195), `assert_exact_mode_invariant` (L198-L201)
 - `apps/api/src/sre/services/maintenance.py` (387L): `QuotaExceededError` (L30-L31), `TokenRefreshSummary` (L35-L41), `retry_async_with_jitter` (L44-L63), `QuotaGuard` (L66-L98), `TokenMaintenanceService` (L101-L170), `ScheduledDispatchSummary` (L174-L182)
 - `apps/api/src/sre/services/media.py` (172L): `MediaValidationError` (L15-L16), `MediaNotFoundError` (L19-L20), `PresignMediaResult` (L24-L30), `VerifiedMediaResult` (L34-L42), `MediaService` (L45-L172)
-- `apps/api/src/sre/services/oauth.py` (397L): `OAuthFlowError` (L27-L28), `OAuthStateRecord` (L32-L38), `OAuthStateStore` (L41-L84), `OAuthService` (L92-L397)
+- `apps/api/src/sre/services/oauth.py` (893L): `OAuthFlowError` (L30-L31), `OAuthSelectionNotFoundError` (L34-L35), `OAuthStateRecord` (L39-L45), `MetaCandidateInfo` (L49-L55), `MetaCandidateCredential` (L59-L68), `MetaDiscoveryResult` (L72-L78)
 - `apps/api/src/sre/services/optimizer.py` (303L): `OptimizedVariantSchema` (L24-L30), `PreparedVariantDraft` (L34-L41), `extract_structure_tags` (L44-L83), `ReachOptimizer` (L105-L303)
 - `apps/api/src/sre/services/posts.py` (420L): `PostConflictError` (L37-L38), `PostValidationError` (L41-L42), `PostNotFoundError` (L45-L46), `compute_idempotency_key` (L49-L53), `PostService` (L64-L420)
 - `apps/api/src/sre/services/publisher.py` (272L): `PublishOrchestrator` (L41-L272)
@@ -88,16 +97,17 @@
 
 - `apps/web/src/app/integrations/social/[platform]/page.tsx` (33L) **[Route `/integrations/social/[platform]`]**: `generateStaticParams` (L7-L9), `SocialOAuthCallbackPage` (L11-L32)
 - `apps/web/src/app/layout.tsx` (19L): `metadata` (L6-L10), `RootLayout` (L12-L18)
-- `apps/web/src/app/page.tsx` (655L) **[Route `/`]**: `HomePage` (L642-L654)
+- `apps/web/src/app/page.tsx` (700L) **[Route `/`]**: `HomePage` (L687-L699)
 - `apps/web/src/components/AnalyticsView.tsx` (296L): `AnalyticsView` (L30-L295)
-- `apps/web/src/components/ComposeWorkbench.tsx` (376L): `ComposeWorkbench` (L57-L375)
+- `apps/web/src/components/ByokSettingsModal.tsx` (463L): `ByokSettingsModal` (L53-L462)
+- `apps/web/src/components/ComposeWorkbench.tsx` (528L): `ComposeWorkbench` (L60-L527)
 - `apps/web/src/components/NativePreviewMockup.tsx` (192L): `NativePreviewMockup` (L88-L191)
 - `apps/web/src/components/OAuthCallbackHandler.tsx` (82L): `OAuthCallbackHandler` (L9-L81)
 - `apps/web/src/components/PlatformIcon.tsx` (74L): `PLATFORM_BRAND_HEX` (L5-L12), `PlatformIcon` (L34-L49), `BrandMark` (L52-L73)
-- `apps/web/src/components/PreFlightReviewCard.tsx` (572L): `PreFlightReviewCard` (L90-L571)
+- `apps/web/src/components/PreFlightReviewCard.tsx` (652L): `PreFlightReviewCard` (L92-L651)
 - `apps/web/src/components/QueueView.tsx` (281L): `QueueView` (L69-L280)
-- `apps/web/src/lib/api.ts` (313L): `getStoredAuthToken` (L16-L19), `setStoredAuthToken` (L21-L28), `ApiError` (L30-L37), `apiClient` (L80-L312)
-- `apps/web/src/lib/types.ts` (144L): `UserMode` (L1-L1), `PlatformKind` (L3-L3), `PublishStatus` (L5-L14), `CompatibilityIssue` (L16-L21), `VariantCompatibility` (L23-L26)
+- `apps/web/src/lib/api.ts` (339L): `getStoredAuthToken` (L18-L21), `setStoredAuthToken` (L23-L30), `ApiError` (L32-L39), `apiClient` (L82-L338)
+- `apps/web/src/lib/types.ts` (155L): `UserMode` (L1-L1), `PlatformKind` (L3-L3), `PublishStatus` (L5-L14), `CompatibilityIssue` (L16-L21), `VariantCompatibility` (L23-L26)
 
 ## 5. Verification & Test Suites
 

@@ -876,7 +876,7 @@
     {
       "path": "apps/api/src/sre/api/deps.py",
       "language": "python",
-      "lines": 271,
+      "lines": 328,
       "doc": "FastAPI dependencies and request-scoped workspace resolution.",
       "routes": [],
       "models": [],
@@ -886,96 +886,128 @@
           "name": "get_app_settings",
           "signature": "def get_app_settings(request: Request) -> Settings",
           "doc": "Retrieve application settings stored on app.state.",
-          "start_line": 37,
-          "end_line": 40
+          "start_line": 40,
+          "end_line": 43
         },
         {
           "kind": "function",
           "name": "get_db_session",
           "signature": "async def get_db_session(request: Request) -> AsyncIterator[AsyncSession]",
           "doc": "Yield an async database session with commit/rollback lifecycle.",
-          "start_line": 43,
-          "end_line": 52
+          "start_line": 46,
+          "end_line": 55
         },
         {
           "kind": "function",
           "name": "get_storage_client",
           "signature": "def get_storage_client(request: Request) -> StorageClientProtocol",
           "doc": "Retrieve the configured R2 storage client (or test double).",
-          "start_line": 55,
-          "end_line": 58
+          "start_line": 58,
+          "end_line": 61
         },
         {
           "kind": "function",
           "name": "get_media_service",
           "signature": "def get_media_service(settings, storage) -> MediaService",
           "doc": "Construct MediaService bound to active storage adapter and size limits.",
-          "start_line": 61,
-          "end_line": 66
+          "start_line": 64,
+          "end_line": 69
         },
         {
           "kind": "function",
           "name": "get_llm_client",
           "signature": "def get_llm_client(request: Request) -> DualLLMClient",
           "doc": "Retrieve the configured DualLLMClient (Gemini primary + Groq fallback).",
-          "start_line": 69,
-          "end_line": 72
+          "start_line": 72,
+          "end_line": 75
         },
         {
           "kind": "function",
           "name": "get_trend_service",
           "signature": "def get_trend_service(request: Request, settings: Annotated[Settings, Depends(get_app_settings)]) -> TrendService",
           "doc": "Construct TrendService using the shared async HTTP client.",
-          "start_line": 75,
-          "end_line": 83
+          "start_line": 78,
+          "end_line": 86
         },
         {
           "kind": "function",
-          "name": "get_post_service",
-          "signature": "def get_post_service(llm_client, trend_service) -> PostService",
-          "doc": "Construct PostService wired with ReachOptimizer, StyleMemory, and TrendService.",
-          "start_line": 86,
-          "end_line": 96
+          "name": "get_token_vault",
+          "signature": "def get_token_vault(settings: Annotated[Settings, Depends(get_app_settings)]) -> TokenVault",
+          "doc": "Construct AES-256-GCM TokenVault from configured active and legacy keys.",
+          "start_line": 89,
+          "end_line": 97
+        },
+        {
+          "kind": "function",
+          "name": "get_byok_service",
+          "signature": "def get_byok_service(vault: Annotated[TokenVault, Depends(get_token_vault)]) -> WorkspaceByokService",
+          "doc": "Construct WorkspaceByokService backed by the AES-256-GCM TokenVault.",
+          "start_line": 100,
+          "end_line": 104
+        },
+        {
+          "kind": "function",
+          "name": "get_plan_quota_service",
+          "signature": "def get_plan_quota_service(request: Request) -> PlanQuotaService",
+          "doc": "Construct PlanQuotaService backed by the application QuotaGuard.",
+          "start_line": 107,
+          "end_line": 110
         },
         {
           "kind": "function",
           "name": "get_vault_service",
-          "signature": "def get_vault_service(settings: Annotated[Settings, Depends(get_app_settings)]) -> SocialAccountVaultService",
+          "signature": "def get_vault_service(vault: Annotated[TokenVault, Depends(get_token_vault)]) -> SocialAccountVaultService",
           "doc": "Construct AES-256-GCM SocialAccountVaultService.",
-          "start_line": 99,
-          "end_line": 108
+          "start_line": 113,
+          "end_line": 117
         },
         {
           "kind": "function",
           "name": "get_publish_orchestrator",
           "signature": "def get_publish_orchestrator(request, settings, vault_service, storage) -> PublishOrchestrator",
           "doc": "Construct PublishOrchestrator backed by active social adapter registry and Vault.",
-          "start_line": 111,
-          "end_line": 125
+          "start_line": 120,
+          "end_line": 134
         },
         {
           "kind": "function",
           "name": "get_oauth_service",
           "signature": "def get_oauth_service(request, settings, vault_service) -> OAuthService",
           "doc": "Construct PKCE-hardened OAuthService.",
-          "start_line": 128,
-          "end_line": 139
+          "start_line": 137,
+          "end_line": 148
         },
         {
           "kind": "function",
           "name": "get_analytics_service",
           "signature": "def get_analytics_service(request, vault_service, llm_client) -> AnalyticsService",
           "doc": "Construct AnalyticsService for normalized scoring and style promotion.",
-          "start_line": 142,
-          "end_line": 153
+          "start_line": 151,
+          "end_line": 162
         },
         {
           "kind": "function",
           "name": "get_current_workspace_id",
           "signature": "async def get_current_workspace_id(session, settings, authorization, x_workspace_id) -> uuid.UUID",
           "doc": "Resolve and verify tenant workspace_id via signed JWT or dev X-Workspace-Id header.",
-          "start_line": 156,
-          "end_line": 271
+          "start_line": 165,
+          "end_line": 280
+        },
+        {
+          "kind": "function",
+          "name": "get_workspace_llm_client",
+          "signature": "async def get_workspace_llm_client(request, settings, workspace_id, session, byok_service, default_llm_client) -> DualLLMClient",
+          "doc": "Resolve a workspace-scoped DualLLMClient, preferring decrypted BYOK keys when set.",
+          "start_line": 283,
+          "end_line": 315
+        },
+        {
+          "kind": "function",
+          "name": "get_post_service",
+          "signature": "def get_post_service(llm_client, trend_service) -> PostService",
+          "doc": "Construct PostService wired with ReachOptimizer, StyleMemory, and TrendService.",
+          "start_line": 318,
+          "end_line": 328
         }
       ]
     },
@@ -1075,6 +1107,204 @@
           "doc": "Ingest free legal trend signals from YouTube mostPopular or public RSS feeds.",
           "start_line": 162,
           "end_line": 200
+        }
+      ]
+    },
+    {
+      "path": "apps/api/src/sre/api/routes/billing.py",
+      "language": "python",
+      "lines": 394,
+      "doc": "HMAC-SHA256 verified subscription billing webhooks (LemonSqueezy & Razorpay).",
+      "routes": [
+        {
+          "method": "POST",
+          "path": "/v1/billing/webhooks/lemonsqueezy",
+          "handler": "lemonsqueezy_webhook",
+          "file": "apps/api/src/sre/api/routes/billing.py",
+          "start_line": 271,
+          "end_line": 328
+        },
+        {
+          "method": "POST",
+          "path": "/v1/billing/webhooks/razorpay",
+          "handler": "razorpay_webhook",
+          "file": "apps/api/src/sre/api/routes/billing.py",
+          "start_line": 332,
+          "end_line": 394
+        }
+      ],
+      "models": [],
+      "symbols": [
+        {
+          "kind": "class",
+          "name": "BillingWebhookResponse",
+          "signature": "class BillingWebhookResponse(BaseModel)",
+          "doc": "Deterministic acknowledgement payload returned to billing providers.",
+          "start_line": 73,
+          "end_line": 82
+        },
+        {
+          "kind": "function",
+          "name": "compute_hmac_sha256_hex",
+          "signature": "def compute_hmac_sha256_hex(secret: str, raw_body: bytes) -> str",
+          "doc": "Compute lowercase hexadecimal HMAC-SHA256 signature over raw payload bytes.",
+          "start_line": 85,
+          "end_line": 87
+        },
+        {
+          "kind": "function",
+          "name": "_extract_secret_str",
+          "signature": "def _extract_secret_str(value: object) -> str",
+          "doc": "",
+          "start_line": 90,
+          "end_line": 95
+        },
+        {
+          "kind": "function",
+          "name": "_resolve_webhook_secret",
+          "signature": "def _resolve_webhook_secret(request: Request, *, state_attr: str, env_var: str) -> str",
+          "doc": "Resolve webhook signing secret from app.state, optional Settings field, or env.",
+          "start_line": 98,
+          "end_line": 110
+        },
+        {
+          "kind": "function",
+          "name": "_verify_signed_json_payload",
+          "signature": "def _verify_signed_json_payload(*, provider: str, secret: str, signature_header: str | None, raw_body: bytes) -> dict[str, Any]",
+          "doc": "Fail-closed HMAC-SHA256 verification on raw request bytes before JSON decoding.",
+          "start_line": 113,
+          "end_line": 153
+        },
+        {
+          "kind": "function",
+          "name": "_normalize_plan_tier",
+          "signature": "def _normalize_plan_tier(*, explicit_tier: object, fallback_hints: tuple[object, ...]) -> str",
+          "doc": "Normalize explicit or inferred tier name into 'free' | 'pro' | 'agency'.",
+          "start_line": 156,
+          "end_line": 185
+        },
+        {
+          "kind": "function",
+          "name": "_parse_workspace_uuid",
+          "signature": "def _parse_workspace_uuid(raw_workspace_id: object) -> uuid.UUID",
+          "doc": "",
+          "start_line": 188,
+          "end_line": 200
+        },
+        {
+          "kind": "function",
+          "name": "_apply_workspace_plan_tier",
+          "signature": "async def _apply_workspace_plan_tier(session, *, provider, event_name, raw_workspace_id, target_tier) -> BillingWebhookResponse",
+          "doc": "Idempotently update Workspace.plan_tier and return structured acknowledgement.",
+          "start_line": 203,
+          "end_line": 263
+        },
+        {
+          "kind": "function",
+          "name": "_as_dict",
+          "signature": "def _as_dict(value: object) -> dict[str, Any]",
+          "doc": "",
+          "start_line": 266,
+          "end_line": 267
+        },
+        {
+          "kind": "function",
+          "name": "lemonsqueezy_webhook",
+          "signature": "async def lemonsqueezy_webhook(request, session, x_signature) -> BillingWebhookResponse",
+          "doc": "Verify LemonSqueezy HMAC-SHA256 webhook and update Workspace.plan_tier idempotently.",
+          "start_line": 271,
+          "end_line": 328
+        },
+        {
+          "kind": "function",
+          "name": "razorpay_webhook",
+          "signature": "async def razorpay_webhook(request, session, x_razorpay_signature) -> BillingWebhookResponse",
+          "doc": "Verify Razorpay HMAC-SHA256 webhook and update Workspace.plan_tier idempotently.",
+          "start_line": 332,
+          "end_line": 394
+        }
+      ]
+    },
+    {
+      "path": "apps/api/src/sre/api/routes/byok.py",
+      "language": "python",
+      "lines": 121,
+      "doc": "Workspace BYOK AI key management routes (AES-256-GCM + tenant AAD).",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/v1/workspaces/byok",
+          "handler": "get_workspace_byok_status",
+          "file": "apps/api/src/sre/api/routes/byok.py",
+          "start_line": 48,
+          "end_line": 62
+        },
+        {
+          "method": "PUT",
+          "path": "/v1/workspaces/byok",
+          "handler": "update_workspace_byok_keys",
+          "file": "apps/api/src/sre/api/routes/byok.py",
+          "start_line": 66,
+          "end_line": 103
+        },
+        {
+          "method": "DELETE",
+          "path": "/v1/workspaces/byok",
+          "handler": "delete_workspace_byok_keys",
+          "file": "apps/api/src/sre/api/routes/byok.py",
+          "start_line": 107,
+          "end_line": 121
+        }
+      ],
+      "models": [],
+      "symbols": [
+        {
+          "kind": "class",
+          "name": "WorkspaceByokStatusResponse",
+          "signature": "class WorkspaceByokStatusResponse(BaseModel)",
+          "doc": "Non-secret workspace plan tier and BYOK key configuration flags.",
+          "start_line": 24,
+          "end_line": 29
+        },
+        {
+          "kind": "class",
+          "name": "UpdateWorkspaceByokRequest",
+          "signature": "class UpdateWorkspaceByokRequest(BaseModel)",
+          "doc": "Optional BYOK key update request (blank clears key; omitted/None leaves unchanged).",
+          "start_line": 32,
+          "end_line": 36
+        },
+        {
+          "kind": "function",
+          "name": "_to_status_response",
+          "signature": "def _to_status_response(status_obj: WorkspaceByokStatus) -> WorkspaceByokStatusResponse",
+          "doc": "",
+          "start_line": 39,
+          "end_line": 44
+        },
+        {
+          "kind": "function",
+          "name": "get_workspace_byok_status",
+          "signature": "async def get_workspace_byok_status(response, workspace_id, session, byok_service) -> WorkspaceByokStatusResponse",
+          "doc": "Return plan tier and boolean indicators of whether BYOK keys are configured.",
+          "start_line": 48,
+          "end_line": 62
+        },
+        {
+          "kind": "function",
+          "name": "update_workspace_byok_keys",
+          "signature": "async def update_workspace_byok_keys(payload, response, workspace_id, session, byok_service) -> WorkspaceByokStatusResponse",
+          "doc": "Save, update, or selectively clear encrypted workspace BYOK API keys.",
+          "start_line": 66,
+          "end_line": 103
+        },
+        {
+          "kind": "function",
+          "name": "delete_workspace_byok_keys",
+          "signature": "async def delete_workspace_byok_keys(response, workspace_id, session, byok_service) -> WorkspaceByokStatusResponse",
+          "doc": "Purge both encrypted BYOK keys for the active workspace.",
+          "start_line": 107,
+          "end_line": 121
         }
       ]
     },
@@ -1330,43 +1560,139 @@
     {
       "path": "apps/api/src/sre/api/routes/oauth.py",
       "language": "python",
-      "lines": 64,
-      "doc": "OAuth 2.0 PKCE start and callback routes for connecting social accounts.",
+      "lines": 195,
+      "doc": "OAuth 2.0 PKCE start, callback, and Meta multi-page discovery/selection routes.",
       "routes": [
+        {
+          "method": "GET",
+          "path": "/v1/oauth/meta/discover",
+          "handler": "discover_meta_oauth",
+          "file": "apps/api/src/sre/api/routes/oauth.py",
+          "start_line": 86,
+          "end_line": 103
+        },
+        {
+          "method": "GET",
+          "path": "/v1/oauth/meta/candidates/{selection_token}",
+          "handler": "get_meta_candidates",
+          "file": "apps/api/src/sre/api/routes/oauth.py",
+          "start_line": 107,
+          "end_line": 122
+        },
+        {
+          "method": "POST",
+          "path": "/v1/oauth/meta/select",
+          "handler": "select_meta_accounts",
+          "file": "apps/api/src/sre/api/routes/oauth.py",
+          "start_line": 126,
+          "end_line": 142
+        },
         {
           "method": "GET",
           "path": "/v1/oauth/{platform}/start",
           "handler": "oauth_start",
           "file": "apps/api/src/sre/api/routes/oauth.py",
-          "start_line": 20,
-          "end_line": 32
+          "start_line": 146,
+          "end_line": 158
         },
         {
           "method": "GET",
           "path": "/v1/oauth/{platform}/callback",
           "handler": "oauth_callback",
           "file": "apps/api/src/sre/api/routes/oauth.py",
-          "start_line": 36,
-          "end_line": 64
+          "start_line": 162,
+          "end_line": 195
         }
       ],
       "models": [],
       "symbols": [
         {
+          "kind": "class",
+          "name": "MetaCandidateResponse",
+          "signature": "class MetaCandidateResponse(BaseModel)",
+          "doc": "Safe public metadata for a discovered Meta Page or Instagram Business account.",
+          "start_line": 26,
+          "end_line": 32
+        },
+        {
+          "kind": "class",
+          "name": "MetaDiscoveryResponse",
+          "signature": "class MetaDiscoveryResponse(BaseModel)",
+          "doc": "Multi-account Meta discovery payload containing an opaque 10-minute selection token.",
+          "start_line": 35,
+          "end_line": 42
+        },
+        {
+          "kind": "class",
+          "name": "MetaSelectAccountsRequest",
+          "signature": "class MetaSelectAccountsRequest(BaseModel)",
+          "doc": "Request body to connect chosen Meta Pages or Instagram Business accounts.",
+          "start_line": 45,
+          "end_line": 52
+        },
+        {
+          "kind": "function",
+          "name": "_to_account_response",
+          "signature": "def _to_account_response(account: SocialAccount) -> SocialAccountResponse",
+          "doc": "",
+          "start_line": 55,
+          "end_line": 64
+        },
+        {
+          "kind": "function",
+          "name": "_to_candidate_response",
+          "signature": "def _to_candidate_response(candidate: MetaCandidateInfo) -> MetaCandidateResponse",
+          "doc": "",
+          "start_line": 67,
+          "end_line": 73
+        },
+        {
+          "kind": "function",
+          "name": "_to_discovery_response",
+          "signature": "def _to_discovery_response(discovery: MetaDiscoveryResult) -> MetaDiscoveryResponse",
+          "doc": "",
+          "start_line": 76,
+          "end_line": 82
+        },
+        {
+          "kind": "function",
+          "name": "discover_meta_oauth",
+          "signature": "async def discover_meta_oauth(workspace_id, oauth_service, platform, code, state) -> MetaDiscoveryResponse",
+          "doc": "Exchange Meta OAuth code and store encrypted pending Pages/IG accounts server-side.",
+          "start_line": 86,
+          "end_line": 103
+        },
+        {
+          "kind": "function",
+          "name": "get_meta_candidates",
+          "signature": "async def get_meta_candidates(selection_token, workspace_id, oauth_service) -> list[MetaCandidateResponse]",
+          "doc": "Return safe public metadata for pending Meta accounts strictly scoped to workspace_id.",
+          "start_line": 107,
+          "end_line": 122
+        },
+        {
+          "kind": "function",
+          "name": "select_meta_accounts",
+          "signature": "async def select_meta_accounts(payload, workspace_id, session, oauth_service) -> list[SocialAccountResponse]",
+          "doc": "Connect chosen Meta Pages or Instagram accounts and consume the one-time selection token.",
+          "start_line": 126,
+          "end_line": 142
+        },
+        {
           "kind": "function",
           "name": "oauth_start",
           "signature": "async def oauth_start(platform, workspace_id, oauth_service) -> OAuthStartResponse",
           "doc": "Initiate an OAuth 2.0 PKCE flow and return the authorization URL.",
-          "start_line": 20,
-          "end_line": 32
+          "start_line": 146,
+          "end_line": 158
         },
         {
           "kind": "function",
           "name": "oauth_callback",
-          "signature": "async def oauth_callback(platform, workspace_id, session, oauth_service, code, state) -> SocialAccountResponse",
-          "doc": "Validate CSRF state, exchange code, and store encrypted OAuth credentials.",
-          "start_line": 36,
-          "end_line": 64
+          "signature": "async def oauth_callback(platform, workspace_id, session, oauth_service, code, state, multi_select) -> SocialAccountResponse | MetaDiscoveryResponse",
+          "doc": "Validate CSRF state, exchange code, and store encrypted OAuth credentials or pending candidates.",
+          "start_line": 162,
+          "end_line": 195
         }
       ]
     },
@@ -2459,7 +2785,7 @@
     {
       "path": "apps/api/src/sre/main.py",
       "language": "python",
-      "lines": 183,
+      "lines": 195,
       "doc": "FastAPI application factory with structured logging, lifespan, and routers.",
       "routes": [],
       "models": [],
@@ -2469,8 +2795,8 @@
           "name": "create_app",
           "signature": "def create_app(*, settings, storage_override, redis_override, social_http_client_override, external_http_client_override, enforce_r2_readiness) -> FastAPI",
           "doc": "Build and configure the FastAPI application instance.",
-          "start_line": 28,
-          "end_line": 180
+          "start_line": 38,
+          "end_line": 192
         }
       ]
     },
@@ -2577,6 +2903,216 @@
           "doc": "Aggregate latest horizon per variant and rank structural patterns empirically.",
           "start_line": 276,
           "end_line": 342
+        }
+      ]
+    },
+    {
+      "path": "apps/api/src/sre/services/byok.py",
+      "language": "python",
+      "lines": 361,
+      "doc": "BYOK encrypted LLM key vault and multi-tenant plan-tier quota enforcement.",
+      "routes": [],
+      "models": [],
+      "symbols": [
+        {
+          "kind": "class",
+          "name": "WorkspaceNotFoundError",
+          "signature": "class WorkspaceNotFoundError(LookupError)",
+          "doc": "Raised when a target workspace does not exist.",
+          "start_line": 23,
+          "end_line": 24
+        },
+        {
+          "kind": "class",
+          "name": "ByokValidationError",
+          "signature": "class ByokValidationError(ValueError)",
+          "doc": "Raised when a submitted BYOK API key fails basic structural validation.",
+          "start_line": 27,
+          "end_line": 28
+        },
+        {
+          "kind": "class",
+          "name": "WorkspaceByokStatus",
+          "signature": "class WorkspaceByokStatus",
+          "doc": "Safe, non-secret status summary for a workspace's BYOK configuration.",
+          "start_line": 32,
+          "end_line": 42
+        },
+        {
+          "kind": "method",
+          "name": "WorkspaceByokStatus.has_any_key",
+          "signature": "def has_any_key() -> bool",
+          "doc": "",
+          "start_line": 41,
+          "end_line": 42
+        },
+        {
+          "kind": "class",
+          "name": "DecryptedByokKeys",
+          "signature": "class DecryptedByokKeys",
+          "doc": "In-memory plaintext BYOK keys scoped strictly to a single workspace.",
+          "start_line": 46,
+          "end_line": 65
+        },
+        {
+          "kind": "method",
+          "name": "DecryptedByokKeys.has_any_key",
+          "signature": "def has_any_key() -> bool",
+          "doc": "",
+          "start_line": 54,
+          "end_line": 55
+        },
+        {
+          "kind": "class",
+          "name": "PlanLimits",
+          "signature": "class PlanLimits",
+          "doc": "Operational ceilings associated with a workspace subscription plan tier.",
+          "start_line": 69,
+          "end_line": 74
+        },
+        {
+          "kind": "function",
+          "name": "get_plan_limits",
+          "signature": "def get_plan_limits(plan_tier: str | None) -> PlanLimits",
+          "doc": "Resolve plan-tier limits, failing closed to 'free' for unrecognized tiers.",
+          "start_line": 84,
+          "end_line": 87
+        },
+        {
+          "kind": "class",
+          "name": "AccountQuotaStatus",
+          "signature": "class AccountQuotaStatus",
+          "doc": "Snapshot of connected social account capacity for a workspace.",
+          "start_line": 91,
+          "end_line": 97
+        },
+        {
+          "kind": "class",
+          "name": "QuotaDecision",
+          "signature": "class QuotaDecision",
+          "doc": "Result of a daily AI prepare quota check/consumption.",
+          "start_line": 101,
+          "end_line": 108
+        },
+        {
+          "kind": "function",
+          "name": "_validate_and_normalize_key",
+          "signature": "def _validate_and_normalize_key(raw_key: str, *, provider: str) -> str",
+          "doc": "Strip surrounding whitespace and reject malformed control characters or oversized keys.",
+          "start_line": 111,
+          "end_line": 122
+        },
+        {
+          "kind": "class",
+          "name": "WorkspaceByokService",
+          "signature": "class WorkspaceByokService",
+          "doc": "Encrypts, stores, decrypts, and purges per-workspace BYOK keys using AES-256-GCM + AAD.",
+          "start_line": 125,
+          "end_line": 266
+        },
+        {
+          "kind": "method",
+          "name": "WorkspaceByokService.__init__",
+          "signature": "def __init__(vault: TokenVault) -> None",
+          "doc": "",
+          "start_line": 128,
+          "end_line": 129
+        },
+        {
+          "kind": "method",
+          "name": "WorkspaceByokService._load_workspace",
+          "signature": "async def _load_workspace(session: AsyncSession, *, workspace_id: uuid.UUID) -> Workspace",
+          "doc": "",
+          "start_line": 131,
+          "end_line": 141
+        },
+        {
+          "kind": "method",
+          "name": "WorkspaceByokService._to_status",
+          "signature": "def _to_status(workspace: Workspace) -> WorkspaceByokStatus",
+          "doc": "",
+          "start_line": 144,
+          "end_line": 150
+        },
+        {
+          "kind": "method",
+          "name": "WorkspaceByokService.get_status",
+          "signature": "async def get_status(session: AsyncSession, *, workspace_id: uuid.UUID) -> WorkspaceByokStatus",
+          "doc": "Return workspace plan tier and boolean key-presence indicators.",
+          "start_line": 152,
+          "end_line": 160
+        },
+        {
+          "kind": "method",
+          "name": "WorkspaceByokService.update_keys",
+          "signature": "async def update_keys(session, *, workspace_id, gemini_api_key, groq_api_key) -> WorkspaceByokStatus",
+          "doc": "Encrypt and persist optional BYOK keys (blank clears key; None leaves unchanged).",
+          "start_line": 162,
+          "end_line": 209
+        },
+        {
+          "kind": "method",
+          "name": "WorkspaceByokService.delete_keys",
+          "signature": "async def delete_keys(session: AsyncSession, *, workspace_id: uuid.UUID) -> WorkspaceByokStatus",
+          "doc": "Purge both encrypted BYOK keys for a workspace.",
+          "start_line": 211,
+          "end_line": 232
+        },
+        {
+          "kind": "method",
+          "name": "WorkspaceByokService.get_decrypted_keys",
+          "signature": "async def get_decrypted_keys(session: AsyncSession, *, workspace_id: uuid.UUID) -> DecryptedByokKeys",
+          "doc": "Decrypt stored BYOK keys strictly bound to workspace_id via AAD.",
+          "start_line": 234,
+          "end_line": 266
+        },
+        {
+          "kind": "class",
+          "name": "PlanQuotaService",
+          "signature": "class PlanQuotaService",
+          "doc": "Enforces per-workspace subscription tier ceilings backed by QuotaGuard.",
+          "start_line": 269,
+          "end_line": 361
+        },
+        {
+          "kind": "method",
+          "name": "PlanQuotaService.__init__",
+          "signature": "def __init__(quota_guard: QuotaGuard) -> None",
+          "doc": "",
+          "start_line": 272,
+          "end_line": 273
+        },
+        {
+          "kind": "method",
+          "name": "PlanQuotaService._load_workspace",
+          "signature": "async def _load_workspace(session: AsyncSession, *, workspace_id: uuid.UUID) -> Workspace",
+          "doc": "",
+          "start_line": 275,
+          "end_line": 285
+        },
+        {
+          "kind": "method",
+          "name": "PlanQuotaService.get_limits_for_workspace",
+          "signature": "async def get_limits_for_workspace(session: AsyncSession, *, workspace_id: uuid.UUID) -> PlanLimits",
+          "doc": "Return effective plan limits for a workspace.",
+          "start_line": 287,
+          "end_line": 295
+        },
+        {
+          "kind": "method",
+          "name": "PlanQuotaService.enforce_account_limit",
+          "signature": "async def enforce_account_limit(session: AsyncSession, *, workspace_id: uuid.UUID, additional: int) -> AccountQuotaStatus",
+          "doc": "Verify connecting `additional` active accounts does not exceed the plan ceiling.",
+          "start_line": 297,
+          "end_line": 326
+        },
+        {
+          "kind": "method",
+          "name": "PlanQuotaService.consume_ai_prepare",
+          "signature": "async def consume_ai_prepare(session: AsyncSession, *, workspace_id: uuid.UUID, amount: int) -> QuotaDecision",
+          "doc": "Consume daily AI prepare quota unless workspace BYOK keys are configured.",
+          "start_line": 328,
+          "end_line": 361
         }
       ]
     },
@@ -2893,7 +3429,7 @@
     {
       "path": "apps/api/src/sre/services/oauth.py",
       "language": "python",
-      "lines": 397,
+      "lines": 893,
       "doc": "OAuth 2.0 PKCE state store, authorization URL builders, and encrypted account linking.",
       "routes": [],
       "models": [],
@@ -2903,120 +3439,288 @@
           "name": "OAuthFlowError",
           "signature": "class OAuthFlowError(ValueError)",
           "doc": "Raised when OAuth state validation, code exchange, or profile lookup fails.",
-          "start_line": 27,
-          "end_line": 28
+          "start_line": 30,
+          "end_line": 31
+        },
+        {
+          "kind": "class",
+          "name": "OAuthSelectionNotFoundError",
+          "signature": "class OAuthSelectionNotFoundError(OAuthFlowError)",
+          "doc": "Raised when a Meta pending selection token is missing, expired, consumed, or cross-tenant.",
+          "start_line": 34,
+          "end_line": 35
         },
         {
           "kind": "class",
           "name": "OAuthStateRecord",
           "signature": "class OAuthStateRecord",
           "doc": "Short-lived state payload binding an OAuth callback to its workspace and PKCE verifier.",
-          "start_line": 32,
-          "end_line": 38
+          "start_line": 39,
+          "end_line": 45
+        },
+        {
+          "kind": "class",
+          "name": "MetaCandidateInfo",
+          "signature": "class MetaCandidateInfo",
+          "doc": "Public, token-free metadata describing a discoverable Meta Page or IG Business account.",
+          "start_line": 49,
+          "end_line": 55
+        },
+        {
+          "kind": "class",
+          "name": "MetaCandidateCredential",
+          "signature": "class MetaCandidateCredential",
+          "doc": "Server-side discovered Meta candidate holding OAuth tokens (never exposed to clients).",
+          "start_line": 59,
+          "end_line": 68
+        },
+        {
+          "kind": "class",
+          "name": "MetaDiscoveryResult",
+          "signature": "class MetaDiscoveryResult",
+          "doc": "Public discovery payload containing an opaque 10-minute selection token and safe candidates.",
+          "start_line": 72,
+          "end_line": 78
+        },
+        {
+          "kind": "class",
+          "name": "PendingSelectionRecord",
+          "signature": "class PendingSelectionRecord",
+          "doc": "Encrypted server-side pending Meta selection bound to a workspace and platform.",
+          "start_line": 82,
+          "end_line": 87
         },
         {
           "kind": "class",
           "name": "OAuthStateStore",
           "signature": "class OAuthStateStore",
-          "doc": "Stores one-time PKCE state entries in Redis (with in-memory TTL fallback).",
-          "start_line": 41,
-          "end_line": 84
+          "doc": "Stores one-time PKCE state and encrypted pending selection entries in Redis or memory.",
+          "start_line": 90,
+          "end_line": 238
         },
         {
           "kind": "method",
           "name": "OAuthStateStore.__init__",
           "signature": "def __init__(redis_client: Any | None) -> None",
           "doc": "",
-          "start_line": 44,
-          "end_line": 46
+          "start_line": 93,
+          "end_line": 96
+        },
+        {
+          "kind": "method",
+          "name": "OAuthStateStore._prune_expired_local",
+          "signature": "def _prune_expired_local() -> None",
+          "doc": "",
+          "start_line": 98,
+          "end_line": 103
         },
         {
           "kind": "method",
           "name": "OAuthStateStore.save",
           "signature": "async def save(state: str, record: OAuthStateRecord) -> None",
           "doc": "",
-          "start_line": 48,
-          "end_line": 60
+          "start_line": 105,
+          "end_line": 118
         },
         {
           "kind": "method",
           "name": "OAuthStateStore.consume",
           "signature": "async def consume(state: str) -> OAuthStateRecord | None",
           "doc": "",
-          "start_line": 62,
-          "end_line": 84
+          "start_line": 120,
+          "end_line": 142
+        },
+        {
+          "kind": "method",
+          "name": "OAuthStateStore.save_pending_selection",
+          "signature": "async def save_pending_selection(selection_token: str, record: PendingSelectionRecord, *, ttl_seconds: int) -> None",
+          "doc": "Persist an encrypted pending Meta selection for up to 10 minutes.",
+          "start_line": 144,
+          "end_line": 171
+        },
+        {
+          "kind": "method",
+          "name": "OAuthStateStore._decode_pending_redis_payload",
+          "signature": "def _decode_pending_redis_payload(raw: Any) -> PendingSelectionRecord | None",
+          "doc": "",
+          "start_line": 174,
+          "end_line": 189
+        },
+        {
+          "kind": "method",
+          "name": "OAuthStateStore.get_pending_selection",
+          "signature": "async def get_pending_selection(selection_token: str, *, workspace_id: uuid.UUID) -> PendingSelectionRecord | None",
+          "doc": "Read a pending Meta selection without consuming it, strictly scoped to workspace_id.",
+          "start_line": 191,
+          "end_line": 211
+        },
+        {
+          "kind": "method",
+          "name": "OAuthStateStore.consume_pending_selection",
+          "signature": "async def consume_pending_selection(selection_token: str, *, workspace_id: uuid.UUID) -> PendingSelectionRecord | None",
+          "doc": "Atomically consume a one-time pending Meta selection only when workspace_id matches.",
+          "start_line": 213,
+          "end_line": 238
         },
         {
           "kind": "function",
           "name": "_pkce_challenge",
           "signature": "def _pkce_challenge(verifier: str) -> str",
           "doc": "",
-          "start_line": 87,
-          "end_line": 89
+          "start_line": 241,
+          "end_line": 243
+        },
+        {
+          "kind": "function",
+          "name": "_parse_json_object",
+          "signature": "def _parse_json_object(response: httpx.Response, context: str) -> dict[str, Any]",
+          "doc": "",
+          "start_line": 246,
+          "end_line": 253
+        },
+        {
+          "kind": "function",
+          "name": "_pending_aad_scope",
+          "signature": "def _pending_aad_scope(platform: PlatformKind, selection_token: str) -> str",
+          "doc": "",
+          "start_line": 256,
+          "end_line": 257
+        },
+        {
+          "kind": "function",
+          "name": "_serialize_candidates",
+          "signature": "def _serialize_candidates(candidates: list[MetaCandidateCredential]) -> str",
+          "doc": "",
+          "start_line": 260,
+          "end_line": 276
+        },
+        {
+          "kind": "function",
+          "name": "_deserialize_candidates",
+          "signature": "def _deserialize_candidates(raw_json: str) -> list[MetaCandidateCredential]",
+          "doc": "",
+          "start_line": 279,
+          "end_line": 317
+        },
+        {
+          "kind": "function",
+          "name": "_extract_meta_candidates",
+          "signature": "def _extract_meta_candidates(*, platform, pages, long_tok, expires_at) -> list[MetaCandidateCredential]",
+          "doc": "",
+          "start_line": 320,
+          "end_line": 370
         },
         {
           "kind": "class",
           "name": "OAuthService",
           "signature": "class OAuthService",
           "doc": "PKCE-hardened OAuth 2.0 handshake and encrypted Vault persistence.",
-          "start_line": 92,
-          "end_line": 397
+          "start_line": 373,
+          "end_line": 893
         },
         {
           "kind": "method",
           "name": "OAuthService.__init__",
-          "signature": "def __init__(*, settings, http_client, vault_service, state_store) -> None",
+          "signature": "def __init__(*, settings, http_client, vault_service, state_store, token_vault) -> None",
           "doc": "",
-          "start_line": 95,
-          "end_line": 106
+          "start_line": 376,
+          "end_line": 393
         },
         {
           "kind": "method",
           "name": "OAuthService._redirect_uri",
           "signature": "def _redirect_uri(platform: PlatformKind) -> str",
           "doc": "",
-          "start_line": 108,
-          "end_line": 110
+          "start_line": 395,
+          "end_line": 397
         },
         {
           "kind": "method",
           "name": "OAuthService.start_oauth",
           "signature": "async def start_oauth(*, workspace_id: uuid.UUID, platform: PlatformKind) -> tuple[str, str]",
           "doc": "Generate authorization URL, PKCE challenge, and ephemeral state token.",
-          "start_line": 112,
-          "end_line": 191
+          "start_line": 399,
+          "end_line": 478
         },
         {
           "kind": "method",
           "name": "OAuthService.handle_callback",
           "signature": "async def handle_callback(session, *, workspace_id, platform, code, state) -> SocialAccount",
           "doc": "Consume CSRF state, exchange code for tokens, fetch profile, and store encrypted.",
-          "start_line": 193,
-          "end_line": 213
+          "start_line": 480,
+          "end_line": 500
         },
         {
           "kind": "method",
           "name": "OAuthService._finish_linkedin",
           "signature": "async def _finish_linkedin(session: AsyncSession, *, record: OAuthStateRecord, code: str) -> SocialAccount",
           "doc": "",
-          "start_line": 215,
-          "end_line": 260
+          "start_line": 502,
+          "end_line": 547
+        },
+        {
+          "kind": "method",
+          "name": "OAuthService.discover_meta_targets",
+          "signature": "async def discover_meta_targets(*, workspace_id: uuid.UUID, platform: PlatformKind, code: str, state: str) -> MetaDiscoveryResult",
+          "doc": "Consume CSRF state, discover all managed Meta targets, and encrypt pending credentials.",
+          "start_line": 549,
+          "end_line": 594
+        },
+        {
+          "kind": "method",
+          "name": "OAuthService._decrypt_pending_record",
+          "signature": "def _decrypt_pending_record(*, record: PendingSelectionRecord, workspace_id: uuid.UUID, selection_token: str) -> list[MetaCandidateCredential]",
+          "doc": "",
+          "start_line": 596,
+          "end_line": 617
+        },
+        {
+          "kind": "method",
+          "name": "OAuthService.get_pending_meta_candidates",
+          "signature": "async def get_pending_meta_candidates(*, workspace_id: uuid.UUID, selection_token: str) -> list[MetaCandidateInfo]",
+          "doc": "Return safe public metadata for pending Meta targets scoped strictly to workspace_id.",
+          "start_line": 619,
+          "end_line": 644
+        },
+        {
+          "kind": "method",
+          "name": "OAuthService.connect_selected_meta_targets",
+          "signature": "async def connect_selected_meta_targets(session, *, workspace_id, selection_token, external_account_ids) -> list[SocialAccount]",
+          "doc": "Validate selected Meta account IDs, consume one-time token, and upsert into vault.",
+          "start_line": 646,
+          "end_line": 705
+        },
+        {
+          "kind": "method",
+          "name": "OAuthService._fetch_all_meta_pages",
+          "signature": "async def _fetch_all_meta_pages(*, long_tok: str) -> list[dict[str, Any]]",
+          "doc": "Fetch all managed Meta Pages via cursor-paginated /me/accounts (SSRF-pinned).",
+          "start_line": 707,
+          "end_line": 772
+        },
+        {
+          "kind": "method",
+          "name": "OAuthService._exchange_meta_candidates",
+          "signature": "async def _exchange_meta_candidates(*, record: OAuthStateRecord, code: str) -> list[MetaCandidateCredential]",
+          "doc": "",
+          "start_line": 774,
+          "end_line": 827
         },
         {
           "kind": "method",
           "name": "OAuthService._finish_meta",
           "signature": "async def _finish_meta(session: AsyncSession, *, record: OAuthStateRecord, code: str) -> SocialAccount",
           "doc": "",
-          "start_line": 262,
-          "end_line": 348
+          "start_line": 829,
+          "end_line": 844
         },
         {
           "kind": "method",
           "name": "OAuthService._finish_youtube",
           "signature": "async def _finish_youtube(session: AsyncSession, *, record: OAuthStateRecord, code: str) -> SocialAccount",
           "doc": "",
-          "start_line": 350,
-          "end_line": 397
+          "start_line": 846,
+          "end_line": 893
         }
       ]
     },
@@ -3536,13 +4240,14 @@
     {
       "path": "apps/web/src/app/page.tsx",
       "language": "typescript",
-      "lines": 655,
+      "lines": 700,
       "next_route": "/",
       "imports": [
         "react",
         "next/navigation",
         "lucide-react",
         "@/components/AnalyticsView",
+        "@/components/ByokSettingsModal",
         "@/components/ComposeWorkbench",
         "@/components/PlatformIcon",
         "@/components/PreFlightReviewCard",
@@ -3556,16 +4261,16 @@
           "name": "StudioApp",
           "signature": "StudioApp()",
           "exported": false,
-          "start_line": 25,
-          "end_line": 640
+          "start_line": 26,
+          "end_line": 685
         },
         {
           "kind": "component_or_fn",
           "name": "HomePage",
           "signature": "HomePage()",
           "exported": true,
-          "start_line": 642,
-          "end_line": 654
+          "start_line": 687,
+          "end_line": 699
         }
       ]
     },
@@ -3599,9 +4304,47 @@
       ]
     },
     {
+      "path": "apps/web/src/components/ByokSettingsModal.tsx",
+      "language": "typescript",
+      "lines": 463,
+      "next_route": null,
+      "imports": [
+        "react",
+        "lucide-react",
+        "@/lib/api",
+        "@/lib/types"
+      ],
+      "symbols": [
+        {
+          "kind": "interface",
+          "name": "ByokSettingsModalProps",
+          "signature": "interface ByokSettingsModalProps",
+          "exported": false,
+          "start_line": 8,
+          "end_line": 14
+        },
+        {
+          "kind": "function",
+          "name": "getPlanTierMeta",
+          "signature": "getPlanTierMeta(planTier)",
+          "exported": false,
+          "start_line": 40,
+          "end_line": 51
+        },
+        {
+          "kind": "component_or_fn",
+          "name": "ByokSettingsModal",
+          "signature": "ByokSettingsModal({\n  isOpen,\n  workspaceId,\n  workspaceName,\n  onClose,\n  onUpdated,\n})",
+          "exported": true,
+          "start_line": 53,
+          "end_line": 462
+        }
+      ]
+    },
+    {
       "path": "apps/web/src/components/ComposeWorkbench.tsx",
       "language": "typescript",
-      "lines": 376,
+      "lines": 528,
       "next_route": null,
       "imports": [
         "react",
@@ -3615,16 +4358,16 @@
           "name": "ComposeWorkbenchProps",
           "signature": "interface ComposeWorkbenchProps",
           "exported": false,
-          "start_line": 40,
-          "end_line": 55
+          "start_line": 41,
+          "end_line": 58
         },
         {
           "kind": "component_or_fn",
           "name": "ComposeWorkbench",
-          "signature": "ComposeWorkbench({\n  uploadedMedia,\n  isUploading,\n  isTranscribingId,\n  isPreparing,\n  onUploadFile,\n  onTranscribeAsset,\n  onPreparePost,\n})",
+          "signature": "ComposeWorkbench({\n  accounts,\n  uploadedMedia,\n  isUploading,\n  isTranscribingId,\n  isPreparing,\n  onUploadFile,\n  onTranscribeAsset,\n  onPreparePost,\n})",
           "exported": true,
-          "start_line": 57,
-          "end_line": 375
+          "start_line": 60,
+          "end_line": 527
         }
       ]
     },
@@ -3790,7 +4533,7 @@
     {
       "path": "apps/web/src/components/PreFlightReviewCard.tsx",
       "language": "typescript",
-      "lines": 572,
+      "lines": 652,
       "next_route": null,
       "imports": [
         "react",
@@ -3805,16 +4548,16 @@
           "name": "PreFlightReviewCardProps",
           "signature": "interface PreFlightReviewCardProps",
           "exported": false,
-          "start_line": 24,
-          "end_line": 40
+          "start_line": 25,
+          "end_line": 42
         },
         {
           "kind": "component_or_fn",
           "name": "PreFlightReviewCard",
-          "signature": "PreFlightReviewCard({\n  post,\n  workspaceName,\n  uploadedMedia,\n  isBusy,\n  onUpdateVariant,\n  onPublish,\n})",
+          "signature": "PreFlightReviewCard({\n  post,\n  workspaceName,\n  accounts = [],\n  uploadedMedia,\n  isBusy,\n  onUpdateVariant,\n  onPublish,\n})",
           "exported": true,
-          "start_line": 90,
-          "end_line": 571
+          "start_line": 92,
+          "end_line": 651
         }
       ]
     },
@@ -3867,7 +4610,7 @@
     {
       "path": "apps/web/src/lib/api.ts",
       "language": "typescript",
-      "lines": 313,
+      "lines": 339,
       "next_route": null,
       "imports": [
         "./types"
@@ -3878,183 +4621,207 @@
           "name": "getStoredAuthToken",
           "signature": "getStoredAuthToken()",
           "exported": true,
-          "start_line": 16,
-          "end_line": 19
+          "start_line": 18,
+          "end_line": 21
         },
         {
           "kind": "function",
           "name": "setStoredAuthToken",
           "signature": "setStoredAuthToken(token)",
           "exported": true,
-          "start_line": 21,
-          "end_line": 28
+          "start_line": 23,
+          "end_line": 30
         },
         {
           "kind": "class",
           "name": "ApiError",
           "signature": "class ApiError",
           "exported": true,
-          "start_line": 30,
-          "end_line": 37
+          "start_line": 32,
+          "end_line": 39
         },
         {
           "kind": "function",
           "name": "requestJson",
           "signature": "requestJson(path, options)",
           "exported": false,
-          "start_line": 39,
-          "end_line": 78
+          "start_line": 41,
+          "end_line": 80
         },
         {
           "kind": "const_object",
           "name": "apiClient",
           "signature": "const apiClient",
           "exported": true,
-          "start_line": 80,
-          "end_line": 312
+          "start_line": 82,
+          "end_line": 338
         },
         {
           "kind": "method",
           "name": "apiClient.bootstrapWorkspace",
           "signature": "apiClient.bootstrapWorkspace()",
           "exported": true,
-          "start_line": 81,
-          "end_line": 90
+          "start_line": 83,
+          "end_line": 92
         },
         {
           "kind": "method",
           "name": "apiClient.createSession",
           "signature": "apiClient.createSession()",
           "exported": true,
-          "start_line": 92,
-          "end_line": 109
+          "start_line": 94,
+          "end_line": 111
         },
         {
           "kind": "method",
           "name": "apiClient.disconnectAccount",
           "signature": "apiClient.disconnectAccount()",
           "exported": true,
-          "start_line": 111,
-          "end_line": 116
+          "start_line": 113,
+          "end_line": 118
+        },
+        {
+          "kind": "method",
+          "name": "apiClient.getByokSettings",
+          "signature": "apiClient.getByokSettings()",
+          "exported": true,
+          "start_line": 120,
+          "end_line": 124
+        },
+        {
+          "kind": "method",
+          "name": "apiClient.updateByokSettings",
+          "signature": "apiClient.updateByokSettings()",
+          "exported": true,
+          "start_line": 126,
+          "end_line": 135
+        },
+        {
+          "kind": "method",
+          "name": "apiClient.clearByokSettings",
+          "signature": "apiClient.clearByokSettings()",
+          "exported": true,
+          "start_line": 137,
+          "end_line": 142
         },
         {
           "kind": "method",
           "name": "apiClient.startOAuth",
           "signature": "apiClient.startOAuth()",
           "exported": true,
-          "start_line": 118,
-          "end_line": 123
+          "start_line": 144,
+          "end_line": 149
         },
         {
           "kind": "method",
           "name": "apiClient.completeOAuthCallback",
           "signature": "apiClient.completeOAuthCallback()",
           "exported": true,
-          "start_line": 125,
-          "end_line": 133
+          "start_line": 151,
+          "end_line": 159
         },
         {
           "kind": "method",
           "name": "apiClient.uploadMediaDirect",
           "signature": "apiClient.uploadMediaDirect()",
           "exported": true,
-          "start_line": 135,
-          "end_line": 173
+          "start_line": 161,
+          "end_line": 199
         },
         {
           "kind": "method",
           "name": "apiClient.transcribeMedia",
           "signature": "apiClient.transcribeMedia()",
           "exported": true,
-          "start_line": 175,
-          "end_line": 190
+          "start_line": 201,
+          "end_line": 216
         },
         {
           "kind": "method",
           "name": "apiClient.preparePost",
           "signature": "apiClient.preparePost()",
           "exported": true,
-          "start_line": 192,
-          "end_line": 210
+          "start_line": 218,
+          "end_line": 236
         },
         {
           "kind": "method",
           "name": "apiClient.updateVariant",
           "signature": "apiClient.updateVariant()",
           "exported": true,
-          "start_line": 212,
-          "end_line": 229
+          "start_line": 238,
+          "end_line": 255
         },
         {
           "kind": "method",
           "name": "apiClient.updateVariantById",
           "signature": "apiClient.updateVariantById()",
           "exported": true,
-          "start_line": 231,
-          "end_line": 248
+          "start_line": 257,
+          "end_line": 274
         },
         {
           "kind": "method",
           "name": "apiClient.publishPost",
           "signature": "apiClient.publishPost()",
           "exported": true,
-          "start_line": 250,
-          "end_line": 260
+          "start_line": 276,
+          "end_line": 286
         },
         {
           "kind": "method",
           "name": "apiClient.getAnalyticsOverview",
           "signature": "apiClient.getAnalyticsOverview()",
           "exported": true,
-          "start_line": 262,
-          "end_line": 270
+          "start_line": 288,
+          "end_line": 296
         },
         {
           "kind": "method",
           "name": "apiClient.listTrends",
           "signature": "apiClient.listTrends()",
           "exported": true,
-          "start_line": 272,
-          "end_line": 276
+          "start_line": 298,
+          "end_line": 302
         },
         {
           "kind": "method",
           "name": "apiClient.ingestTrends",
           "signature": "apiClient.ingestTrends()",
           "exported": true,
-          "start_line": 278,
-          "end_line": 284
+          "start_line": 304,
+          "end_line": 310
         },
         {
           "kind": "method",
           "name": "apiClient.syncMetrics",
           "signature": "apiClient.syncMetrics()",
           "exported": true,
-          "start_line": 286,
-          "end_line": 293
+          "start_line": 312,
+          "end_line": 319
         },
         {
           "kind": "method",
           "name": "apiClient.listPosts",
           "signature": "apiClient.listPosts()",
           "exported": true,
-          "start_line": 295,
-          "end_line": 299
+          "start_line": 321,
+          "end_line": 325
         },
         {
           "kind": "method",
           "name": "apiClient.retryVariant",
           "signature": "apiClient.retryVariant()",
           "exported": true,
-          "start_line": 301,
-          "end_line": 311
+          "start_line": 327,
+          "end_line": 337
         }
       ]
     },
     {
       "path": "apps/web/src/lib/types.ts",
       "language": "typescript",
-      "lines": 144,
+      "lines": 155,
       "next_route": null,
       "imports": [],
       "symbols": [
@@ -4132,155 +4899,171 @@
         },
         {
           "kind": "interface",
+          "name": "ByokStatusResponse",
+          "signature": "interface ByokStatusResponse",
+          "exported": true,
+          "start_line": 79,
+          "end_line": 83
+        },
+        {
+          "kind": "interface",
+          "name": "ByokUpdatePayload",
+          "signature": "interface ByokUpdatePayload",
+          "exported": true,
+          "start_line": 85,
+          "end_line": 88
+        },
+        {
+          "kind": "interface",
           "name": "UploadedMediaSummary",
           "signature": "interface UploadedMediaSummary",
           "exported": true,
-          "start_line": 79,
-          "end_line": 89
+          "start_line": 90,
+          "end_line": 100
         },
         {
           "kind": "interface",
           "name": "PlatformOverviewStat",
           "signature": "interface PlatformOverviewStat",
           "exported": true,
-          "start_line": 91,
-          "end_line": 101
+          "start_line": 102,
+          "end_line": 112
         },
         {
           "kind": "interface",
           "name": "StructurePatternStat",
           "signature": "interface StructurePatternStat",
           "exported": true,
-          "start_line": 103,
-          "end_line": 109
+          "start_line": 114,
+          "end_line": 120
         },
         {
           "kind": "interface",
           "name": "AnalyticsOverviewResponse",
           "signature": "interface AnalyticsOverviewResponse",
           "exported": true,
-          "start_line": 111,
-          "end_line": 115
+          "start_line": 122,
+          "end_line": 126
         },
         {
           "kind": "interface",
           "name": "TrendSignalItem",
           "signature": "interface TrendSignalItem",
           "exported": true,
-          "start_line": 117,
-          "end_line": 125
+          "start_line": 128,
+          "end_line": 136
         },
         {
           "kind": "const_object",
           "name": "PLATFORM_LABELS",
           "signature": "const PLATFORM_LABELS",
           "exported": true,
-          "start_line": 127,
-          "end_line": 134
+          "start_line": 138,
+          "end_line": 145
         },
         {
           "kind": "method",
           "name": "PLATFORM_LABELS.linkedin",
           "signature": "PLATFORM_LABELS.linkedin()",
           "exported": true,
-          "start_line": 128,
-          "end_line": 128
+          "start_line": 139,
+          "end_line": 139
         },
         {
           "kind": "method",
           "name": "PLATFORM_LABELS.instagram",
           "signature": "PLATFORM_LABELS.instagram()",
           "exported": true,
-          "start_line": 129,
-          "end_line": 129
+          "start_line": 140,
+          "end_line": 140
         },
         {
           "kind": "method",
           "name": "PLATFORM_LABELS.facebook",
           "signature": "PLATFORM_LABELS.facebook()",
           "exported": true,
-          "start_line": 130,
-          "end_line": 130
+          "start_line": 141,
+          "end_line": 141
         },
         {
           "kind": "method",
           "name": "PLATFORM_LABELS.youtube",
           "signature": "PLATFORM_LABELS.youtube()",
           "exported": true,
-          "start_line": 131,
-          "end_line": 131
+          "start_line": 142,
+          "end_line": 142
         },
         {
           "kind": "method",
           "name": "PLATFORM_LABELS.tiktok",
           "signature": "PLATFORM_LABELS.tiktok()",
           "exported": true,
-          "start_line": 132,
-          "end_line": 132
+          "start_line": 143,
+          "end_line": 143
         },
         {
           "kind": "method",
           "name": "PLATFORM_LABELS.x",
           "signature": "PLATFORM_LABELS.x()",
           "exported": true,
-          "start_line": 133,
-          "end_line": 133
+          "start_line": 144,
+          "end_line": 144
         },
         {
           "kind": "const_object",
           "name": "PLATFORM_CHAR_LIMITS",
           "signature": "const PLATFORM_CHAR_LIMITS",
           "exported": true,
-          "start_line": 136,
-          "end_line": 143
+          "start_line": 147,
+          "end_line": 154
         },
         {
           "kind": "method",
           "name": "PLATFORM_CHAR_LIMITS.linkedin",
           "signature": "PLATFORM_CHAR_LIMITS.linkedin()",
           "exported": true,
-          "start_line": 137,
-          "end_line": 137
+          "start_line": 148,
+          "end_line": 148
         },
         {
           "kind": "method",
           "name": "PLATFORM_CHAR_LIMITS.instagram",
           "signature": "PLATFORM_CHAR_LIMITS.instagram()",
           "exported": true,
-          "start_line": 138,
-          "end_line": 138
+          "start_line": 149,
+          "end_line": 149
         },
         {
           "kind": "method",
           "name": "PLATFORM_CHAR_LIMITS.facebook",
           "signature": "PLATFORM_CHAR_LIMITS.facebook()",
           "exported": true,
-          "start_line": 139,
-          "end_line": 139
+          "start_line": 150,
+          "end_line": 150
         },
         {
           "kind": "method",
           "name": "PLATFORM_CHAR_LIMITS.youtube",
           "signature": "PLATFORM_CHAR_LIMITS.youtube()",
           "exported": true,
-          "start_line": 140,
-          "end_line": 140
+          "start_line": 151,
+          "end_line": 151
         },
         {
           "kind": "method",
           "name": "PLATFORM_CHAR_LIMITS.tiktok",
           "signature": "PLATFORM_CHAR_LIMITS.tiktok()",
           "exported": true,
-          "start_line": 141,
-          "end_line": 141
+          "start_line": 152,
+          "end_line": 152
         },
         {
           "kind": "method",
           "name": "PLATFORM_CHAR_LIMITS.x",
           "signature": "PLATFORM_CHAR_LIMITS.x()",
           "exported": true,
-          "start_line": 142,
-          "end_line": 142
+          "start_line": 153,
+          "end_line": 153
         }
       ]
     }
@@ -4325,6 +5108,46 @@
       "file": "apps/api/src/sre/api/routes/analytics.py",
       "start_line": 162,
       "end_line": 200
+    },
+    {
+      "method": "POST",
+      "path": "/v1/billing/webhooks/lemonsqueezy",
+      "handler": "lemonsqueezy_webhook",
+      "file": "apps/api/src/sre/api/routes/billing.py",
+      "start_line": 271,
+      "end_line": 328
+    },
+    {
+      "method": "POST",
+      "path": "/v1/billing/webhooks/razorpay",
+      "handler": "razorpay_webhook",
+      "file": "apps/api/src/sre/api/routes/billing.py",
+      "start_line": 332,
+      "end_line": 394
+    },
+    {
+      "method": "GET",
+      "path": "/v1/workspaces/byok",
+      "handler": "get_workspace_byok_status",
+      "file": "apps/api/src/sre/api/routes/byok.py",
+      "start_line": 48,
+      "end_line": 62
+    },
+    {
+      "method": "PUT",
+      "path": "/v1/workspaces/byok",
+      "handler": "update_workspace_byok_keys",
+      "file": "apps/api/src/sre/api/routes/byok.py",
+      "start_line": 66,
+      "end_line": 103
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/workspaces/byok",
+      "handler": "delete_workspace_byok_keys",
+      "file": "apps/api/src/sre/api/routes/byok.py",
+      "start_line": 107,
+      "end_line": 121
     },
     {
       "method": "GET",
@@ -4416,19 +5239,43 @@
     },
     {
       "method": "GET",
+      "path": "/v1/oauth/meta/discover",
+      "handler": "discover_meta_oauth",
+      "file": "apps/api/src/sre/api/routes/oauth.py",
+      "start_line": 86,
+      "end_line": 103
+    },
+    {
+      "method": "GET",
+      "path": "/v1/oauth/meta/candidates/{selection_token}",
+      "handler": "get_meta_candidates",
+      "file": "apps/api/src/sre/api/routes/oauth.py",
+      "start_line": 107,
+      "end_line": 122
+    },
+    {
+      "method": "POST",
+      "path": "/v1/oauth/meta/select",
+      "handler": "select_meta_accounts",
+      "file": "apps/api/src/sre/api/routes/oauth.py",
+      "start_line": 126,
+      "end_line": 142
+    },
+    {
+      "method": "GET",
       "path": "/v1/oauth/{platform}/start",
       "handler": "oauth_start",
       "file": "apps/api/src/sre/api/routes/oauth.py",
-      "start_line": 20,
-      "end_line": 32
+      "start_line": 146,
+      "end_line": 158
     },
     {
       "method": "GET",
       "path": "/v1/oauth/{platform}/callback",
       "handler": "oauth_callback",
       "file": "apps/api/src/sre/api/routes/oauth.py",
-      "start_line": 36,
-      "end_line": 64
+      "start_line": 162,
+      "end_line": 195
     },
     {
       "method": "GET",
@@ -4731,14 +5578,17 @@
     {
       "route": "/",
       "file": "apps/web/src/app/page.tsx",
-      "lines": 655
+      "lines": 700
     }
   ],
   "tests": [
     "apps/api/tests/integration/test_adversarial_flows.py",
     "apps/api/tests/integration/test_api_and_vault.py",
+    "apps/api/tests/integration/test_billing_webhooks.py",
+    "apps/api/tests/integration/test_byok_and_quotas.py",
     "apps/api/tests/integration/test_milestone3_e2e.py",
     "apps/api/tests/integration/test_milestone5_readiness.py",
+    "apps/api/tests/integration/test_oauth_multipage.py",
     "apps/api/tests/integration/test_posts_and_publish.py",
     "apps/api/tests/integration/test_prr_guardrails.py",
     "apps/api/tests/integration/test_workspace_bootstrap.py",

@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FileAudio, Sparkles, Upload } from "lucide-react";
 import { PlatformIcon } from "@/components/PlatformIcon";
 import {
   PLATFORM_CHAR_LIMITS,
   PLATFORM_LABELS,
   type PlatformKind,
+  type SocialAccountSummary,
   type UploadedMediaSummary,
   type UserMode,
 } from "@/lib/types";
@@ -38,6 +39,7 @@ const MODE_OPTIONS: { id: UserMode; label: string; hint: string }[] = [
 ];
 
 interface ComposeWorkbenchProps {
+  accounts: SocialAccountSummary[];
   uploadedMedia: UploadedMediaSummary[];
   isUploading: boolean;
   isTranscribingId: string | null;
@@ -49,12 +51,14 @@ interface ComposeWorkbenchProps {
     rawText: string;
     sourceUrl: string | null;
     targetPlatforms: PlatformKind[];
+    targetAccountIds: string[];
     madeWithAi: boolean;
     youtubeTitle: string;
   }) => Promise<void>;
 }
 
 export function ComposeWorkbench({
+  accounts,
   uploadedMedia,
   isUploading,
   isTranscribingId,
@@ -74,20 +78,118 @@ export function ComposeWorkbench({
     "instagram",
     "x",
   ]);
+  const [selectedAccountIds, setSelectedAccountIds] = useState<string[]>([]);
+  const seenAccountIdsRef = useRef<Set<string>>(new Set());
+  const hasManuallyToggledPlatformsRef = useRef(false);
+
+  const activeAccounts = useMemo(() => {
+    const order = new Map<PlatformKind, number>(
+      AVAILABLE_PLATFORMS.map((platform, idx) => [platform, idx])
+    );
+    return accounts
+      .filter((a) => a.status === "active")
+      .slice()
+      .sort((a, b) => {
+        const rankA = order.get(a.platform) ?? 99;
+        const rankB = order.get(b.platform) ?? 99;
+        if (rankA !== rankB) return rankA - rankB;
+        return a.display_name.localeCompare(b.display_name);
+      });
+  }, [accounts]);
+
+  useEffect(() => {
+    const currentIds = new Set(activeAccounts.map((a) => a.account_id));
+    const newlyAddedIds = activeAccounts
+      .map((a) => a.account_id)
+      .filter((id) => !seenAccountIdsRef.current.has(id));
+
+    if (newlyAddedIds.length > 0) {
+      const hadNoSeenAccounts = seenAccountIdsRef.current.size === 0;
+      for (const id of newlyAddedIds) {
+        seenAccountIdsRef.current.add(id);
+      }
+      setSelectedAccountIds((prev) => {
+        const pruned = prev.filter((id) => currentIds.has(id));
+        return Array.from(new Set([...pruned, ...newlyAddedIds]));
+      });
+      if (hadNoSeenAccounts && !hasManuallyToggledPlatformsRef.current) {
+        setSelectedPlatforms(["x"]);
+      }
+    } else {
+      setSelectedAccountIds((prev) => {
+        const pruned = prev.filter((id) => currentIds.has(id));
+        return pruned.length === prev.length ? prev : pruned;
+      });
+    }
+  }, [activeAccounts]);
+
+  const connectedPlatforms = useMemo(
+    () => new Set(activeAccounts.map((a) => a.platform)),
+    [activeAccounts]
+  );
+
+  const unconnectedPlatforms = useMemo(
+    () => AVAILABLE_PLATFORMS.filter((p) => !connectedPlatforms.has(p)),
+    [connectedPlatforms]
+  );
+
+  const selectedActiveAccounts = useMemo(
+    () => activeAccounts.filter((a) => selectedAccountIds.includes(a.account_id)),
+    [activeAccounts, selectedAccountIds]
+  );
+
+  const effectiveTargetPlatforms = useMemo(
+    () => selectedPlatforms.filter((p) => !connectedPlatforms.has(p)),
+    [selectedPlatforms, connectedPlatforms]
+  );
+
+  const activeTargetPlatforms = useMemo(
+    () =>
+      Array.from(
+        new Set([
+          ...effectiveTargetPlatforms,
+          ...selectedActiveAccounts.map((a) => a.platform),
+        ])
+      ),
+    [effectiveTargetPlatforms, selectedActiveAccounts]
+  );
+
+  const duplicateNameKeys = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const acct of activeAccounts) {
+      const key = `${acct.platform}:${acct.display_name.toLowerCase()}`;
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return new Set(
+      Array.from(counts.entries())
+        .filter(([, count]) => count > 1)
+        .map(([key]) => key)
+    );
+  }, [activeAccounts]);
+
+  const totalSelectedTargets = selectedActiveAccounts.length + effectiveTargetPlatforms.length;
 
   function togglePlatform(platform: PlatformKind) {
+    hasManuallyToggledPlatformsRef.current = true;
     setSelectedPlatforms((prev) =>
       prev.includes(platform) ? prev.filter((p) => p !== platform) : [...prev, platform]
     );
   }
 
+  function toggleAccount(accountId: string) {
+    setSelectedAccountIds((prev) =>
+      prev.includes(accountId) ? prev.filter((id) => id !== accountId) : [...prev, accountId]
+    );
+  }
+
   async function triggerPrepare() {
-    if (isPreparing || selectedPlatforms.length === 0) return;
+    if (isPreparing || totalSelectedTargets === 0) return;
     await onPreparePost({
       mode,
       rawText,
       sourceUrl: sourceUrl.trim() || null,
-      targetPlatforms: selectedPlatforms,
+      targetPlatforms: effectiveTargetPlatforms,
+      targetAccountIds: selectedActiveAccounts.map((a) => a.account_id),
       madeWithAi,
       youtubeTitle: youtubeTitle.trim(),
     });
@@ -99,7 +201,7 @@ export function ComposeWorkbench({
   }
 
   const activeModeMeta = MODE_OPTIONS.find((m) => m.id === mode) ?? MODE_OPTIONS[0];
-  const tightestPlatform = selectedPlatforms.reduce<PlatformKind | null>((tightest, p) => {
+  const tightestPlatform = activeTargetPlatforms.reduce<PlatformKind | null>((tightest, p) => {
     if (!tightest) return p;
     return PLATFORM_CHAR_LIMITS[p] < PLATFORM_CHAR_LIMITS[tightest] ? p : tightest;
   }, null);
@@ -299,7 +401,7 @@ export function ComposeWorkbench({
             />
           </div>
 
-          {selectedPlatforms.includes("youtube") ? (
+          {activeTargetPlatforms.includes("youtube") ? (
             <div>
               <label
                 htmlFor="post-yt-title"
@@ -322,11 +424,53 @@ export function ComposeWorkbench({
         </div>
       </div>
 
-      {/* Branded Platform Selector & Keyboard-Hinted Primary Action */}
+      {/* Branded Platform & Multi-Account Target Selector */}
       <div className="mt-5 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--border)] pt-4">
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Target channels">
-          {AVAILABLE_PLATFORMS.map((platform) => {
+          {activeAccounts.map((account) => {
+            const active = selectedAccountIds.includes(account.account_id);
+            const isDuplicateName = duplicateNameKeys.has(
+              `${account.platform}:${account.display_name.toLowerCase()}`
+            );
+            const handleSuffix =
+              isDuplicateName && account.account_handle
+                ? `@${account.account_handle.replace(/^@/, "")}`
+                : null;
+            return (
+              <button
+                key={account.account_id}
+                type="button"
+                aria-pressed={active}
+                title={`${PLATFORM_LABELS[account.platform]} · ${account.display_name}${
+                  account.account_handle
+                    ? ` (@${account.account_handle.replace(/^@/, "")})`
+                    : ""
+                }`}
+                onClick={() => toggleAccount(account.account_id)}
+                className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-[13px] font-medium transition-[color,background-color,border-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                  active
+                    ? "border-[var(--accent)] bg-blue-50/70 text-[var(--ink)]"
+                    : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
+                }`}
+              >
+                <PlatformIcon platform={account.platform} colored={active} className="h-3.5 w-3.5 shrink-0" />
+                <span className="max-w-[160px] truncate">{account.display_name}</span>
+                {handleSuffix ? (
+                  <span className="max-w-[100px] truncate text-[11px] font-normal text-[var(--muted)]">
+                    {handleSuffix}
+                  </span>
+                ) : null}
+              </button>
+            );
+          })}
+
+          {activeAccounts.length > 0 && unconnectedPlatforms.length > 0 ? (
+            <span aria-hidden="true" className="mx-0.5 h-4 w-px bg-[var(--border)]" />
+          ) : null}
+
+          {unconnectedPlatforms.map((platform) => {
             const active = selectedPlatforms.includes(platform);
+            const isUnconnectedDraftStyle = activeAccounts.length > 0 && platform !== "x" && !active;
             return (
               <button
                 key={platform}
@@ -336,7 +480,9 @@ export function ComposeWorkbench({
                 className={`inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-[13px] font-medium transition-[color,background-color,border-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                   active
                     ? "border-[var(--accent)] bg-blue-50/70 text-[var(--ink)]"
-                    : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
+                    : isUnconnectedDraftStyle
+                      ? "border-dashed border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
+                      : "border-[var(--border)] bg-[var(--surface)] text-[var(--muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
                 }`}
               >
                 <PlatformIcon platform={platform} colored={active} className="h-3.5 w-3.5" />
@@ -344,6 +490,12 @@ export function ComposeWorkbench({
               </button>
             );
           })}
+
+          {activeAccounts.length > 0 ? (
+            <span className="ml-1 font-mono-metrics text-[11px] text-[var(--muted)]">
+              {totalSelectedTargets} selected
+            </span>
+          ) : null}
         </div>
 
         <div className="flex flex-wrap items-center gap-4">
@@ -359,7 +511,7 @@ export function ComposeWorkbench({
 
           <button
             type="submit"
-            disabled={isPreparing || selectedPlatforms.length === 0}
+            disabled={isPreparing || totalSelectedTargets === 0}
             className="inline-flex items-center gap-2 rounded-lg bg-[var(--ink)] px-4 py-2 text-sm font-medium text-white transition-[opacity,background-color] hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
           >
             <Sparkles className="h-4 w-4" aria-hidden="true" />

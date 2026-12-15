@@ -17,6 +17,7 @@ import {
   PLATFORM_LABELS,
   type PlatformKind,
   type PostReviewResponse,
+  type SocialAccountSummary,
   type UploadedMediaSummary,
   type VariantResponse,
 } from "@/lib/types";
@@ -24,10 +25,11 @@ import {
 interface PreFlightReviewCardProps {
   post: PostReviewResponse;
   workspaceName: string;
+  accounts?: SocialAccountSummary[];
   uploadedMedia: UploadedMediaSummary[];
   isBusy: boolean;
   onUpdateVariant: (
-    platform: PlatformKind,
+    variantId: string,
     patch: {
       is_enabled?: boolean;
       adapted_text?: string;
@@ -35,7 +37,7 @@ interface PreFlightReviewCardProps {
       seo_keywords?: string[];
       alt_text?: string;
     }
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   onPublish: (options: { scheduledFor?: string; executeNow: boolean }) => Promise<void>;
 }
 
@@ -90,24 +92,64 @@ const STATUS_META: Record<string, { label: string; dot: string; pill: string }> 
 export function PreFlightReviewCard({
   post,
   workspaceName,
+  accounts = [],
   uploadedMedia,
   isBusy,
   onUpdateVariant,
   onPublish,
 }: PreFlightReviewCardProps) {
-  const [activeTab, setActiveTab] = useState<"overview" | PlatformKind>("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | string>("overview");
   const [scheduleInput, setScheduleInput] = useState<string>("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [draftEdits, setDraftEdits] = useState<
     Record<string, { text?: string; title?: string; alt?: string; keywords?: string }>
   >({});
 
+  const accountsById = new Map(accounts.map((a) => [a.account_id, a]));
+  const platformCounts = new Map<PlatformKind, number>();
+  const platformIndexById = new Map<string, number>();
+  for (const v of post.variants) {
+    const nextIdx = (platformCounts.get(v.platform) ?? 0) + 1;
+    platformCounts.set(v.platform, nextIdx);
+    platformIndexById.set(v.id, nextIdx);
+  }
+
+  function getAccountDisplayName(variant: VariantResponse): string | null {
+    if (variant.account_label) return variant.account_label;
+    if (variant.social_account_id) {
+      return accountsById.get(variant.social_account_id)?.display_name ?? null;
+    }
+    return null;
+  }
+
+  function getVariantDisplayLabel(variant: VariantResponse): string {
+    const base = PLATFORM_LABELS[variant.platform];
+    const accountName = getAccountDisplayName(variant);
+    const hasMultiple = (platformCounts.get(variant.platform) ?? 0) > 1;
+    if (hasMultiple) {
+      return accountName
+        ? `${base} · ${accountName}`
+        : `${base} #${platformIndexById.get(variant.id) ?? 1}`;
+    }
+    return accountName ? `${base} · ${accountName}` : base;
+  }
+
   const enabledVariants = post.variants.filter((v) => v.is_enabled);
   const blockingIssues = enabledVariants.flatMap((v) =>
-    v.compatibility.errors.map((err) => ({ platform: v.platform, ...err }))
+    v.compatibility.errors.map((err) => ({
+      variantId: v.id,
+      platform: v.platform,
+      label: getVariantDisplayLabel(v),
+      ...err,
+    }))
   );
   const warnings = enabledVariants.flatMap((v) =>
-    v.compatibility.warnings.map((w) => ({ platform: v.platform, ...w }))
+    v.compatibility.warnings.map((w) => ({
+      variantId: v.id,
+      platform: v.platform,
+      label: getVariantDisplayLabel(v),
+      ...w,
+    }))
   );
 
   // Pick the first error-free enabled channel for the summary preview (fallback to first enabled/any)
@@ -119,7 +161,11 @@ export function PreFlightReviewCard({
   const selectedVariant: VariantResponse | undefined =
     activeTab === "overview"
       ? undefined
-      : post.variants.find((v) => v.platform === activeTab);
+      : post.variants.find((v) => v.id === activeTab);
+
+  const selectedAccountName = selectedVariant ? getAccountDisplayName(selectedVariant) : null;
+  const selectedVariantLabel = selectedVariant ? getVariantDisplayLabel(selectedVariant) : "";
+  const currentDraft = selectedVariant ? draftEdits[selectedVariant.id] : undefined;
 
   const isExactLocked = post.mode === "EXACT";
   const isPostAlreadySent =
@@ -203,35 +249,35 @@ export function PreFlightReviewCard({
         <div className="mt-4 space-y-2" aria-live="polite">
           {blockingIssues.map((issue) => (
             <div
-              key={`${issue.platform}-${issue.code}`}
+              key={`${issue.variantId}-${issue.code}`}
               className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-[var(--danger-bg)] px-4 py-3 text-sm"
             >
               <div className="flex items-start gap-2.5 text-[var(--danger)]">
                 <XCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <div>
-                  <span className="font-semibold">{PLATFORM_LABELS[issue.platform]}:</span>{" "}
+                  <span className="font-semibold">{issue.label}:</span>{" "}
                   <span>{issue.message}</span>
                 </div>
               </div>
               <button
                 type="button"
                 disabled={isBusy}
-                onClick={() => onUpdateVariant(issue.platform, { is_enabled: false })}
+                onClick={() => onUpdateVariant(issue.variantId, { is_enabled: false })}
                 className="rounded-md border border-red-300 bg-white px-2.5 py-1 text-xs font-medium text-[var(--danger)] transition-[background-color] hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
               >
-                Skip {PLATFORM_LABELS[issue.platform]}
+                Skip {issue.label}
               </button>
             </div>
           ))}
 
           {warnings.map((warn) => (
             <div
-              key={`${warn.platform}-${warn.code}`}
+              key={`${warn.variantId}-${warn.code}`}
               className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-[var(--warn-bg)] px-4 py-2.5 text-sm text-[var(--warn)]"
             >
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               <div>
-                <span className="font-semibold">{PLATFORM_LABELS[warn.platform]}:</span>{" "}
+                <span className="font-semibold">{warn.label}:</span>{" "}
                 <span>{warn.message}</span>
                 {warn.suggested_action ? (
                   <span className="ml-1 text-xs opacity-90">({warn.suggested_action})</span>
@@ -264,14 +310,21 @@ export function PreFlightReviewCard({
 
         {post.variants.map((variant) => {
           const meta = STATUS_META[variant.publish_status] ?? STATUS_META.DRAFT;
-          const isSelected = activeTab === variant.platform;
+          const isSelected = activeTab === variant.id;
+          const accountName = getAccountDisplayName(variant);
+          const hasMultiple = (platformCounts.get(variant.platform) ?? 0) > 1;
+          const disambiguator = accountName
+            ? accountName
+            : hasMultiple
+              ? `#${platformIndexById.get(variant.id) ?? 1}`
+              : null;
           return (
             <button
               key={variant.id}
               type="button"
               role="tab"
               aria-selected={isSelected}
-              onClick={() => setActiveTab(variant.platform)}
+              onClick={() => setActiveTab(variant.id)}
               className={`inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-[13px] font-medium transition-[color,background-color,border-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                 isSelected
                   ? "border-[var(--accent)] bg-blue-50/70 text-[var(--accent)]"
@@ -280,6 +333,11 @@ export function PreFlightReviewCard({
             >
               <PlatformIcon platform={variant.platform} colored={variant.is_enabled} />
               <span>{PLATFORM_LABELS[variant.platform]}</span>
+              {disambiguator ? (
+                <span className="max-w-[140px] truncate text-xs font-normal text-[var(--muted)]">
+                  · {disambiguator}
+                </span>
+              ) : null}
               {!variant.is_enabled ? (
                 <span className="text-[11px] text-[var(--muted)]">Skipped</span>
               ) : (
@@ -297,26 +355,37 @@ export function PreFlightReviewCard({
         <div className="mt-5 space-y-5">
           <NativePreviewMockup
             variant={primaryVariant}
-            workspaceName={workspaceName}
+            workspaceName={getAccountDisplayName(primaryVariant) ?? workspaceName}
             media={uploadedMedia}
           />
 
           <div className={`grid gap-3 ${gridColsClass}`}>
             {post.variants.map((v) => {
               const meta = STATUS_META[v.publish_status] ?? STATUS_META.DRAFT;
+              const accountName = getAccountDisplayName(v);
+              const hasMultiple = (platformCounts.get(v.platform) ?? 0) > 1;
               return (
                 <div
                   key={v.id}
                   className="flex flex-col justify-between gap-2.5 rounded-lg border border-[var(--border)] bg-[var(--bg)]/60 p-3.5 text-sm"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
                       <PlatformIcon
                         platform={v.platform}
                         colored={v.is_enabled}
                         className="h-4 w-4 shrink-0"
                       />
-                      <p className="font-medium text-[var(--ink)]">{PLATFORM_LABELS[v.platform]}</p>
+                      <div className="min-w-0 leading-tight">
+                        <p className="truncate font-medium text-[var(--ink)]">
+                          {PLATFORM_LABELS[v.platform]}
+                        </p>
+                        {accountName || hasMultiple ? (
+                          <p className="truncate text-xs text-[var(--muted)]">
+                            {accountName ?? `Account #${platformIndexById.get(v.id) ?? 1}`}
+                          </p>
+                        ) : null}
+                      </div>
                     </div>
                     {isPostAlreadySent && v.publish_status === "PUBLISHED" ? (
                       <CheckCircle2 className="h-4 w-4 text-[var(--ok)]" aria-hidden="true" />
@@ -384,7 +453,7 @@ export function PreFlightReviewCard({
         </div>
       ) : null}
 
-      {/* Single-Platform Split Editor + Live Native Mockup */}
+      {/* Single-Variant Split Editor + Live Native Mockup */}
       {selectedVariant ? (
         <div className="mt-5 grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
           <div className="space-y-4">
@@ -394,15 +463,15 @@ export function PreFlightReviewCard({
                   type="checkbox"
                   checked={selectedVariant.is_enabled}
                   onChange={(e) =>
-                    onUpdateVariant(selectedVariant.platform, { is_enabled: e.target.checked })
+                    onUpdateVariant(selectedVariant.id, { is_enabled: e.target.checked })
                   }
                   className="h-4 w-4 rounded border-[var(--border)] accent-[var(--accent)]"
                 />
-                Publish to {PLATFORM_LABELS[selectedVariant.platform]}
+                Publish to {selectedVariantLabel}
               </label>
 
               <span className="font-mono-metrics text-xs text-[var(--muted)]">
-                {(draftEdits[selectedVariant.platform]?.text ?? selectedVariant.adapted_text).length}{" "}
+                {(currentDraft?.text ?? selectedVariant.adapted_text).length}{" "}
                 / {PLATFORM_CHAR_LIMITS[selectedVariant.platform]} chars
               </span>
             </div>
@@ -419,12 +488,12 @@ export function PreFlightReviewCard({
                   id="variant-yt-title"
                   type="text"
                   maxLength={100}
-                  value={draftEdits[selectedVariant.platform]?.title ?? selectedVariant.title ?? ""}
+                  value={currentDraft?.title ?? selectedVariant.title ?? ""}
                   onChange={(e) =>
                     setDraftEdits((prev) => ({
                       ...prev,
-                      [selectedVariant.platform]: {
-                        ...prev[selectedVariant.platform],
+                      [selectedVariant.id]: {
+                        ...prev[selectedVariant.id],
                         title: e.target.value,
                       },
                     }))
@@ -436,13 +505,20 @@ export function PreFlightReviewCard({
             ) : null}
 
             <div>
-              <div className="mb-1 flex items-center justify-between">
-                <label
-                  htmlFor="variant-text-editor"
-                  className="text-[13px] font-medium text-[var(--ink)]"
-                >
-                  {PLATFORM_LABELS[selectedVariant.platform]} Copy
-                </label>
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <label
+                    htmlFor="variant-text-editor"
+                    className="text-[13px] font-medium text-[var(--ink)]"
+                  >
+                    {PLATFORM_LABELS[selectedVariant.platform]} Copy
+                  </label>
+                  {selectedAccountName ? (
+                    <span className="rounded bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--muted)]">
+                      {selectedAccountName}
+                    </span>
+                  ) : null}
+                </div>
                 {isExactLocked ? (
                   <span className="inline-flex items-center gap-1 text-xs text-[var(--muted)]">
                     <Lock className="h-3 w-3" aria-hidden="true" />
@@ -454,12 +530,12 @@ export function PreFlightReviewCard({
                 id="variant-text-editor"
                 rows={5}
                 readOnly={isExactLocked}
-                value={draftEdits[selectedVariant.platform]?.text ?? selectedVariant.adapted_text}
+                value={currentDraft?.text ?? selectedVariant.adapted_text}
                 onChange={(e) =>
                   setDraftEdits((prev) => ({
                     ...prev,
-                    [selectedVariant.platform]: {
-                      ...prev[selectedVariant.platform],
+                    [selectedVariant.id]: {
+                      ...prev[selectedVariant.id],
                       text: e.target.value,
                     },
                   }))
@@ -481,15 +557,12 @@ export function PreFlightReviewCard({
                 <input
                   id="variant-keywords"
                   type="text"
-                  value={
-                    draftEdits[selectedVariant.platform]?.keywords ??
-                    selectedVariant.seo_keywords.join(", ")
-                  }
+                  value={currentDraft?.keywords ?? selectedVariant.seo_keywords.join(", ")}
                   onChange={(e) =>
                     setDraftEdits((prev) => ({
                       ...prev,
-                      [selectedVariant.platform]: {
-                        ...prev[selectedVariant.platform],
+                      [selectedVariant.id]: {
+                        ...prev[selectedVariant.id],
                         keywords: e.target.value,
                       },
                     }))
@@ -510,12 +583,12 @@ export function PreFlightReviewCard({
                   id="variant-alt-text"
                   type="text"
                   maxLength={1000}
-                  value={draftEdits[selectedVariant.platform]?.alt ?? selectedVariant.alt_text ?? ""}
+                  value={currentDraft?.alt ?? selectedVariant.alt_text ?? ""}
                   onChange={(e) =>
                     setDraftEdits((prev) => ({
                       ...prev,
-                      [selectedVariant.platform]: {
-                        ...prev[selectedVariant.platform],
+                      [selectedVariant.id]: {
+                        ...prev[selectedVariant.id],
                         alt: e.target.value,
                       },
                     }))
@@ -529,11 +602,11 @@ export function PreFlightReviewCard({
             <div className="flex justify-end">
               <button
                 type="button"
-                disabled={isBusy || !draftEdits[selectedVariant.platform]}
+                disabled={isBusy || !currentDraft}
                 onClick={async () => {
-                  const edit = draftEdits[selectedVariant.platform];
+                  const edit = draftEdits[selectedVariant.id];
                   if (!edit) return;
-                  await onUpdateVariant(selectedVariant.platform, {
+                  const saved = await onUpdateVariant(selectedVariant.id, {
                     ...(edit.text !== undefined && !isExactLocked ? { adapted_text: edit.text } : {}),
                     ...(edit.title !== undefined ? { title: edit.title } : {}),
                     ...(edit.alt !== undefined ? { alt_text: edit.alt } : {}),
@@ -546,6 +619,13 @@ export function PreFlightReviewCard({
                         }
                       : {}),
                   });
+                  if (saved) {
+                    setDraftEdits((prev) => {
+                      const next = { ...prev };
+                      delete next[selectedVariant.id];
+                      return next;
+                    });
+                  }
                 }}
                 className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm font-medium text-[var(--ink)] transition-[background-color,opacity] hover:bg-[var(--surface-subtle)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
               >
@@ -558,10 +638,10 @@ export function PreFlightReviewCard({
             <p className="text-xs font-medium text-[var(--muted)]">Live Feed Preview</p>
             <NativePreviewMockup
               variant={selectedVariant}
-              workspaceName={workspaceName}
+              workspaceName={selectedAccountName ?? workspaceName}
               media={uploadedMedia}
-              overrideText={draftEdits[selectedVariant.platform]?.text}
-              overrideTitle={draftEdits[selectedVariant.platform]?.title}
+              overrideText={currentDraft?.text}
+              overrideTitle={currentDraft?.title}
             />
           </div>
         </div>

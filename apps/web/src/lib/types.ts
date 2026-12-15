@@ -76,6 +76,17 @@ export interface WorkspaceSummaryResponse {
   auth_required?: boolean;
 }
 
+export interface ByokStatusResponse {
+  plan_tier: string;
+  has_gemini_key: boolean;
+  has_groq_key: boolean;
+}
+
+export interface ByokUpdatePayload {
+  gemini_api_key?: string | null;
+  groq_api_key?: string | null;
+}
+
 export interface UploadedMediaSummary {
   asset_id: string;
   filename: string;
