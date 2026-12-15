@@ -4,18 +4,23 @@ from __future__ import annotations
 
 import asyncio
 import random
+import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sre.adapters.social.registry import SocialAdapterRegistry
 from sre.core.security import TokenVault
-from sre.db.models import SocialAccount
+from sre.db.models import PostMetric, PostVariant, PublishStatus, SocialAccount
 from sre.services.vault import SocialAccountVaultService
+
+if TYPE_CHECKING:
+    from sre.services.analytics import AnalyticsService
+    from sre.services.publisher import PublishOrchestrator
 
 GROQ_DAILY_REQUEST_LIMIT = 100
 GROQ_DAILY_AUDIO_SECONDS_LIMIT = 7200  # 2 hours/day free limit
@@ -161,5 +166,176 @@ class TokenMaintenanceService:
             scanned=len(accounts),
             refreshed=refreshed,
             revoked=revoked,
+            skipped=skipped,
+        )
+
+
+@dataclass(frozen=True)
+class ScheduledDispatchSummary:
+    """Audit counts produced by dispatching due scheduled or pending-media variants."""
+
+    scanned: int
+    published: int
+    pending: int
+    assisted: int
+    failed: int
+    unknown_outcome: int
+
+
+@dataclass(frozen=True)
+class MetricsSyncSummary:
+    """Audit counts produced by closed-loop analytics polling across published posts."""
+
+    scanned: int
+    synced: int
+    skipped: int
+
+
+_ANALYTICS_HORIZONS: tuple[tuple[str, timedelta], ...] = (
+    ("T+6h", timedelta(hours=6)),
+    ("T+24h", timedelta(hours=24)),
+    ("T+72h", timedelta(hours=72)),
+    ("T+7d", timedelta(days=7)),
+)
+
+
+class ScheduledDispatchService:
+    """Executes due scheduled variants and resumes in-flight PENDING_MEDIA polling."""
+
+    def __init__(self, *, orchestrator: PublishOrchestrator) -> None:
+        self._orchestrator = orchestrator
+
+    async def dispatch_due(
+        self,
+        session: AsyncSession,
+        *,
+        limit: int = 25,
+        now_utc: datetime | None = None,
+    ) -> ScheduledDispatchSummary:
+        """Advance due SCHEDULED and PENDING_MEDIA variants safely and idempotently."""
+        cutoff = now_utc or datetime.now(UTC)
+        stmt = (
+            select(PostVariant)
+            .where(
+                PostVariant.is_enabled.is_(True),
+                (
+                    (PostVariant.publish_status == PublishStatus.PENDING_MEDIA)
+                    | (
+                        (PostVariant.publish_status == PublishStatus.SCHEDULED)
+                        & PostVariant.scheduled_for.is_not(None)
+                        & (PostVariant.scheduled_for <= cutoff)
+                    )
+                ),
+            )
+            .order_by(PostVariant.scheduled_for.asc().nullsfirst())
+            .limit(limit)
+        )
+        due_variants = list((await session.execute(stmt)).scalars())
+
+        published = 0
+        pending = 0
+        assisted = 0
+        failed = 0
+        unknown_outcome = 0
+
+        for variant in due_variants:
+            updated = await self._orchestrator.execute_variant(
+                session,
+                workspace_id=variant.workspace_id,
+                variant_id=variant.id,
+            )
+            if updated.publish_status == PublishStatus.PUBLISHED:
+                published += 1
+            elif updated.publish_status in (
+                PublishStatus.PENDING_MEDIA,
+                PublishStatus.READY_TO_PUBLISH,
+                PublishStatus.ARMING_FINALIZE,
+            ):
+                pending += 1
+            elif updated.publish_status == PublishStatus.ASSISTED_READY:
+                assisted += 1
+            elif updated.publish_status == PublishStatus.UNKNOWN_OUTCOME:
+                unknown_outcome += 1
+            else:
+                failed += 1
+
+        return ScheduledDispatchSummary(
+            scanned=len(due_variants),
+            published=published,
+            pending=pending,
+            assisted=assisted,
+            failed=failed,
+            unknown_outcome=unknown_outcome,
+        )
+
+
+class MetricsSyncJobService:
+    """Polls platform metrics at T+6h, 24h, 72h, and 7d horizons for published posts."""
+
+    def __init__(self, *, analytics: AnalyticsService) -> None:
+        self._analytics = analytics
+
+    async def sync_due_metrics(
+        self,
+        session: AsyncSession,
+        *,
+        workspace_id: uuid.UUID | None = None,
+        limit: int = 30,
+        now_utc: datetime | None = None,
+    ) -> MetricsSyncSummary:
+        """Fetch latest metrics for published variants that passed a new horizon window."""
+        now = now_utc or datetime.now(UTC)
+        since = now - timedelta(days=14)
+        stmt = select(PostVariant).where(
+            PostVariant.publish_status == PublishStatus.PUBLISHED,
+            PostVariant.external_post_id.is_not(None),
+            PostVariant.published_at.is_not(None),
+            PostVariant.published_at >= since,
+        )
+        if workspace_id is not None:
+            stmt = stmt.where(PostVariant.workspace_id == workspace_id)
+        stmt = stmt.order_by(PostVariant.published_at.desc()).limit(limit)
+        variants = list((await session.execute(stmt)).scalars())
+
+        synced = 0
+        skipped = 0
+        for variant in variants:
+            if variant.published_at is None:
+                skipped += 1
+                continue
+            pub_ts = (
+                variant.published_at.replace(tzinfo=UTC)
+                if variant.published_at.tzinfo is None
+                else variant.published_at.astimezone(UTC)
+            )
+            age = now - pub_ts
+            due_tags = [tag for tag, min_age in _ANALYTICS_HORIZONS if age >= min_age]
+            if not due_tags:
+                skipped += 1
+                continue
+
+            existing_stmt = select(PostMetric.horizon_tag).where(
+                PostMetric.variant_id == variant.id
+            )
+            existing_tags = set((await session.execute(existing_stmt)).scalars())
+            target_horizon = due_tags[-1]
+            if target_horizon in existing_tags:
+                skipped += 1
+                continue
+
+            metric = await self._analytics.sync_variant_from_platform(
+                session,
+                workspace_id=variant.workspace_id,
+                variant_id=variant.id,
+                horizon_tag=target_horizon,
+            )
+            if metric is not None:
+                synced += 1
+            else:
+                skipped += 1
+
+        return MetricsSyncSummary(
+            scanned=len(variants),
+            synced=synced,
             skipped=skipped,
         )

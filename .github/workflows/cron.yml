@@ -1,0 +1,26 @@
+name: Background Workers
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Runs scheduled publish dispatcher + metrics sync + token refresh when repository secrets are set
+    - cron: "*/15 * * * *"
+
+jobs:
+  trigger-workers:
+    name: Dispatch Scheduled Posts & Maintenance
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call internal worker endpoints if configured
+        env:
+          SRE_API_URL: ${{ secrets.SRE_API_URL }}
+          SRE_CRON_SECRET: ${{ secrets.SRE_CRON_SECRET }}
+        run: |
+          if [ -z "$SRE_API_URL" ]; then
+            echo "SRE_API_URL repository secret not set; skipping background trigger."
+            exit 0
+          fi
+          base="${SRE_API_URL%/}"
+          curl -fsS -X POST "$base/v1/internal/cron/dispatch-scheduled" -H "X-Cron-Secret: $SRE_CRON_SECRET"
+          curl -fsS -X POST "$base/v1/internal/cron/sync-metrics" -H "X-Cron-Secret: $SRE_CRON_SECRET"
+          curl -fsS -X POST "$base/v1/internal/cron/refresh-tokens?within_days=7" -H "X-Cron-Secret: $SRE_CRON_SECRET"

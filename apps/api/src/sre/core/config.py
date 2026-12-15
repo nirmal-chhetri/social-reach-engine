@@ -61,10 +61,17 @@ class Settings(BaseSettings):
     meta_app_secret: SecretStr = Field(default=SecretStr(""))
     google_client_id: str = ""
     google_client_secret: SecretStr = Field(default=SecretStr(""))
+    youtube_force_private_draft: bool = True
 
     # Dependency probe timeout in seconds
     readiness_timeout_seconds: float = Field(default=3.0, gt=0.1, le=15.0)
     cron_secret: SecretStr = Field(default=SecretStr(""))
+
+    # Signed Session / JWT Auth
+    auth_secret_key: SecretStr = Field(default=SecretStr(""))
+    auth_require_login: bool = False
+    auth_passcode: SecretStr = Field(default=SecretStr(""))
+    auth_token_ttl_seconds: int = Field(default=86400 * 7, ge=300, le=86400 * 30)
 
     @field_validator("allowed_media_hosts", mode="before")
     @classmethod

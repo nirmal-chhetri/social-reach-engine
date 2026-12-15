@@ -86,7 +86,9 @@ def create_app(
             )
             social_http = owned_http_client
         app_instance.state.social_registry = SocialAdapterRegistry.build_default(
-            social_http, allowed_media_hosts=resolved_settings.allowed_media_hosts
+            social_http,
+            allowed_media_hosts=resolved_settings.allowed_media_hosts,
+            settings=resolved_settings,
         )
         external_http = external_http_client_override or social_http
         app_instance.state.external_http = external_http

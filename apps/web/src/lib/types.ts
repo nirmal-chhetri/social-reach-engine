@@ -52,6 +52,7 @@ export interface PostReviewResponse {
   source_url: string | null;
   made_with_ai: boolean;
   status: string;
+  created_at?: string | null;
   variants: VariantResponse[];
 }
 
@@ -69,6 +70,8 @@ export interface WorkspaceSummaryResponse {
   workspace_id: string;
   name: string;
   accounts: SocialAccountSummary[];
+  access_token?: string | null;
+  auth_required?: boolean;
 }
 
 export interface UploadedMediaSummary {

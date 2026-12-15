@@ -2,12 +2,13 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { BarChart3, Layers, Link2 } from "lucide-react";
+import { BarChart3, Layers, Link2, ListChecks, LogOut, X } from "lucide-react";
 import { AnalyticsView } from "@/components/AnalyticsView";
 import { ComposeWorkbench } from "@/components/ComposeWorkbench";
 import { BrandMark, PlatformIcon } from "@/components/PlatformIcon";
 import { PreFlightReviewCard } from "@/components/PreFlightReviewCard";
-import { ApiError, apiClient } from "@/lib/api";
+import { QueueView } from "@/components/QueueView";
+import { ApiError, apiClient, setStoredAuthToken } from "@/lib/api";
 import {
   PLATFORM_LABELS,
   type AnalyticsOverviewResponse,
@@ -23,15 +24,28 @@ const CONNECTABLE_CHANNELS: PlatformKind[] = ["linkedin", "instagram", "facebook
 
 function StudioApp() {
   const searchParams = useSearchParams();
-  const initialTab = searchParams.get("tab") === "analytics" ? "analytics" : "compose";
+  const initialTabParam = searchParams.get("tab");
+  const initialTab: "compose" | "queue" | "analytics" =
+    initialTabParam === "analytics"
+      ? "analytics"
+      : initialTabParam === "queue"
+        ? "queue"
+        : "compose";
   const connectedChannel = searchParams.get("connected");
 
-  const [activeTab, setActiveTab] = useState<"compose" | "analytics">(initialTab);
+  const [activeTab, setActiveTab] = useState<"compose" | "queue" | "analytics">(initialTab);
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [workspaceName, setWorkspaceName] = useState<string>("Primary Studio");
   const [accounts, setAccounts] = useState<SocialAccountSummary[]>([]);
+  const [authRequired, setAuthRequired] = useState(false);
+  const [loginEmail, setLoginEmail] = useState("founder@local.dev");
+  const [loginPasscode, setLoginPasscode] = useState("");
+  const [isSigningIn, setIsSigningIn] = useState(false);
   const [uploadedMedia, setUploadedMedia] = useState<UploadedMediaSummary[]>([]);
   const [activePost, setActivePost] = useState<PostReviewResponse | null>(null);
+  const [queuePosts, setQueuePosts] = useState<PostReviewResponse[]>([]);
+  const [isQueueLoading, setIsQueueLoading] = useState(false);
+  const [retryingVariantId, setRetryingVariantId] = useState<string | null>(null);
   const [overview, setOverview] = useState<AnalyticsOverviewResponse | null>(null);
   const [trends, setTrends] = useState<TrendSignalItem[]>([]);
 
@@ -65,9 +79,15 @@ function StudioApp() {
         setWorkspaceId(ws.workspace_id);
         setWorkspaceName(ws.name);
         setAccounts(ws.accounts);
+        setAuthRequired(Boolean(ws.auth_required));
       })
       .catch((err: unknown) => {
         if (!active) return;
+        if (err instanceof ApiError && err.status === 401) {
+          setAuthRequired(true);
+          setWorkspaceId(null);
+          return;
+        }
         const msg = err instanceof Error ? err.message : "Could not reach backend API.";
         setErrorBanner(msg);
       });
@@ -76,7 +96,7 @@ function StudioApp() {
     };
   }, []);
 
-  const switchTab = useCallback((nextTab: "compose" | "analytics") => {
+  const switchTab = useCallback((nextTab: "compose" | "queue" | "analytics") => {
     setActiveTab(nextTab);
     setStatusMessage(null);
     setErrorBanner(null);
@@ -85,6 +105,19 @@ function StudioApp() {
     params.delete("connected");
     window.history.replaceState(null, "", `?${params.toString()}`);
   }, []);
+
+  const loadQueue = useCallback(async () => {
+    if (!workspaceId) return;
+    setIsQueueLoading(true);
+    try {
+      const items = await apiClient.listPosts(workspaceId);
+      setQueuePosts(items);
+    } catch (err: unknown) {
+      setErrorBanner(err instanceof ApiError ? err.message : "Failed loading queue.");
+    } finally {
+      setIsQueueLoading(false);
+    }
+  }, [workspaceId]);
 
   const loadAnalytics = useCallback(async () => {
     if (!workspaceId) return;
@@ -103,8 +136,10 @@ function StudioApp() {
   useEffect(() => {
     if (activeTab === "analytics" && workspaceId) {
       void loadAnalytics();
+    } else if (activeTab === "queue" && workspaceId) {
+      void loadQueue();
     }
-  }, [activeTab, workspaceId, loadAnalytics]);
+  }, [activeTab, workspaceId, loadAnalytics, loadQueue]);
 
   async function handleUploadFile(file: File) {
     if (!workspaceId) return;
@@ -287,6 +322,78 @@ function StudioApp() {
     }
   }
 
+  async function handleSyncMetrics() {
+    if (!workspaceId) return;
+    setIsAnalyticsLoading(true);
+    setErrorBanner(null);
+    try {
+      const res = await apiClient.syncMetrics(workspaceId);
+      const data = await apiClient.getAnalyticsOverview(workspaceId);
+      setOverview(data);
+      setStatusMessage(`Synced insights (${res.synced} updated, ${res.scanned} checked).`);
+    } catch (err: unknown) {
+      setErrorBanner(err instanceof Error ? err.message : "Live insights sync failed.");
+    } finally {
+      setIsAnalyticsLoading(false);
+    }
+  }
+
+  async function handleDisconnectAccount(accountId: string, label: string) {
+    if (!workspaceId) return;
+    setErrorBanner(null);
+    try {
+      await apiClient.disconnectAccount(workspaceId, accountId);
+      setAccounts((prev) => prev.filter((a) => a.account_id !== accountId));
+      setStatusMessage(`Disconnected ${label}.`);
+    } catch (err: unknown) {
+      setErrorBanner(err instanceof Error ? err.message : "Could not disconnect channel.");
+    }
+  }
+
+  async function handleRetryVariant(variantId: string) {
+    if (!workspaceId) return;
+    setRetryingVariantId(variantId);
+    setErrorBanner(null);
+    try {
+      await apiClient.retryVariant(workspaceId, variantId);
+      await loadQueue();
+      setStatusMessage("Retried failed channel delivery.");
+    } catch (err: unknown) {
+      setErrorBanner(err instanceof Error ? err.message : "Retry failed.");
+    } finally {
+      setRetryingVariantId(null);
+    }
+  }
+
+  async function handleSignIn(e: React.FormEvent) {
+    e.preventDefault();
+    setIsSigningIn(true);
+    setErrorBanner(null);
+    try {
+      const ws = await apiClient.createSession({
+        email: loginEmail.trim() || "founder@local.dev",
+        passcode: loginPasscode,
+      });
+      setWorkspaceId(ws.workspace_id);
+      setWorkspaceName(ws.name);
+      setAccounts(ws.accounts);
+      setAuthRequired(Boolean(ws.auth_required));
+      setStatusMessage("Signed in to studio workspace.");
+    } catch (err: unknown) {
+      setErrorBanner(err instanceof Error ? err.message : "Sign-in failed.");
+    } finally {
+      setIsSigningIn(false);
+    }
+  }
+
+  function handleSignOut() {
+    setStoredAuthToken(null);
+    setWorkspaceId(null);
+    setActivePost(null);
+    setQueuePosts([]);
+    setStatusMessage("Signed out of studio.");
+  }
+
   return (
     <div className="min-h-screen">
       <a
@@ -309,32 +416,58 @@ function StudioApp() {
             </div>
           </div>
 
-          <nav aria-label="Primary sections" className="flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-1">
-            <button
-              type="button"
-              onClick={() => switchTab("compose")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
-                activeTab === "compose"
-                  ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
-                  : "text-[var(--muted)] hover:text-[var(--ink)]"
-              }`}
-            >
-              <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-              Compose
-            </button>
-            <button
-              type="button"
-              onClick={() => switchTab("analytics")}
-              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
-                activeTab === "analytics"
-                  ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
-                  : "text-[var(--muted)] hover:text-[var(--ink)]"
-              }`}
-            >
-              <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
-              Analytics
-            </button>
-          </nav>
+          <div className="flex flex-wrap items-center gap-2">
+            <nav aria-label="Primary sections" className="flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-1">
+              <button
+                type="button"
+                onClick={() => switchTab("compose")}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                  activeTab === "compose"
+                    ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
+                    : "text-[var(--muted)] hover:text-[var(--ink)]"
+                }`}
+              >
+                <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                Compose
+              </button>
+              <button
+                type="button"
+                onClick={() => switchTab("queue")}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                  activeTab === "queue"
+                    ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
+                    : "text-[var(--muted)] hover:text-[var(--ink)]"
+                }`}
+              >
+                <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
+                Queue
+              </button>
+              <button
+                type="button"
+                onClick={() => switchTab("analytics")}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                  activeTab === "analytics"
+                    ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
+                    : "text-[var(--muted)] hover:text-[var(--ink)]"
+                }`}
+              >
+                <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
+                Analytics
+              </button>
+            </nav>
+
+            {authRequired && workspaceId ? (
+              <button
+                type="button"
+                onClick={handleSignOut}
+                title="Sign out"
+                className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              >
+                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                Sign out
+              </button>
+            ) : null}
+          </div>
         </div>
       </header>
 
@@ -355,7 +488,15 @@ function StudioApp() {
                   className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-[var(--ok-bg)] px-2.5 py-1 text-xs font-medium text-[var(--ok)]"
                 >
                   <PlatformIcon platform={plat} colored className="h-3 w-3" />
-                  {linked.display_name}
+                  <span>{linked.display_name}</span>
+                  <button
+                    type="button"
+                    aria-label={`Disconnect ${PLATFORM_LABELS[plat]}`}
+                    onClick={() => handleDisconnectAccount(linked.account_id, linked.display_name)}
+                    className="ml-0.5 rounded p-0.5 text-[var(--ok)] hover:bg-emerald-200/60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
+                  >
+                    <X className="h-3 w-3" aria-hidden="true" />
+                  </button>
                 </span>
               ) : (
                 <button
@@ -396,7 +537,52 @@ function StudioApp() {
           </div>
         ) : null}
 
-        {activeTab === "compose" ? (
+        {authRequired && !workspaceId ? (
+          <form
+            onSubmit={handleSignIn}
+            className="mx-auto max-w-md space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+          >
+            <div>
+              <h2 className="text-base font-semibold text-[var(--ink)]">Sign in to Studio</h2>
+              <p className="mt-1 text-xs text-[var(--muted)]">
+                Enter your workspace email and studio passcode to unlock encrypted publishing.
+              </p>
+            </div>
+            <div>
+              <label htmlFor="login-email" className="block text-xs font-medium text-[var(--ink)]">
+                Workspace Email
+              </label>
+              <input
+                id="login-email"
+                type="email"
+                required
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              />
+            </div>
+            <div>
+              <label htmlFor="login-passcode" className="block text-xs font-medium text-[var(--ink)]">
+                Studio Passcode
+              </label>
+              <input
+                id="login-passcode"
+                type="password"
+                required
+                value={loginPasscode}
+                onChange={(e) => setLoginPasscode(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={isSigningIn}
+              className="w-full rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-medium text-white hover:bg-[var(--accent-hover)] disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            >
+              {isSigningIn ? "Signing in…" : "Unlock Studio"}
+            </button>
+          </form>
+        ) : activeTab === "compose" ? (
           <>
             <ComposeWorkbench
               uploadedMedia={uploadedMedia}
@@ -420,12 +606,26 @@ function StudioApp() {
               />
             ) : null}
           </>
+        ) : activeTab === "queue" ? (
+          <QueueView
+            posts={queuePosts}
+            isLoading={isQueueLoading}
+            retryingVariantId={retryingVariantId}
+            onRefresh={loadQueue}
+            onOpenInReview={(post) => {
+              setActivePost(post);
+              switchTab("compose");
+            }}
+            onRetryVariant={handleRetryVariant}
+            onGoCompose={() => switchTab("compose")}
+          />
         ) : (
           <AnalyticsView
             overview={overview}
             trends={trends}
             isLoading={isAnalyticsLoading}
             onRefresh={loadAnalytics}
+            onSyncMetrics={handleSyncMetrics}
             onIngestTrends={handleIngestTrends}
             onGoCompose={() => switchTab("compose")}
           />

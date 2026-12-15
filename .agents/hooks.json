@@ -1,0 +1,23 @@
+{
+  "codemap-auto-refresh": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "python ../scripts/hooks/refresh_codemap.py",
+        "timeout": 15
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "edit_file|write_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ../scripts/hooks/refresh_codemap.py",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

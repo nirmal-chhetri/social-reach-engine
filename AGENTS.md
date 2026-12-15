@@ -2,6 +2,18 @@
 
 This repository follows a **docs-as-code, writing-first engineering workflow**. Every change must preserve architectural clarity, strict type safety, security hygiene, and restrained UI craftsmanship.
 
+## 0. Zero-Token-Waste Code Navigation Protocol
+To avoid scanning directories or reading whole files repeatedly:
+1. **Check the auto-generated AST Codebase Map below first** (`docs/CODEMAP.md`)—it already lists every route, database model, backend module, and React component with exact line ranges.
+2. **Use `python scripts/code_query.py` before opening full files:**
+   - `python scripts/code_query.py --symbol <Name>` -> exact file path, signature, docstring, and line numbers
+   - `python scripts/code_query.py --route </v1/...>` -> FastAPI or Next.js route + handler lines
+   - `python scripts/code_query.py --slice <Class.method>` -> prints ONLY that exact function/method slice
+   - `python scripts/code_query.py --callers <Symbol>` -> exact call sites across Python and TypeScript
+3. **Read targeted line ranges only:** Use `read_file` with tight `StartLine` / `EndLine` around the lines reported by `docs/CODEMAP.md` or `scripts/code_query.py`. Keep `docs/CODEMAP.md` and `docs/SYMBOL_INDEX.json` synchronized (auto-updated by `.agents/hooks.json`; verify manually via `python scripts/build_codemap.py --check`).
+
+@[Codebase Map](docs/CODEMAP.md)
+
 ## 1. Docs-First Workflow
 - **Do not write production feature code before aligning on specs:**
   - Product scope lives in `docs/prfaq/` and `docs/prd/`.

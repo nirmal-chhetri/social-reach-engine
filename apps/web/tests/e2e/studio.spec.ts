@@ -48,6 +48,12 @@ test.describe("Social Reach Studio critical & adversarial flows", () => {
 
     await expect(page.getByRole("link", { name: "Open X Intent" })).toBeVisible();
 
+    // Verify persistent Queue & History renders published X Intent + Open in Review
+    await page.getByRole("button", { name: "Queue" }).click();
+    await expect(page).toHaveURL(/\?tab=queue/);
+    await expect(page.getByRole("heading", { name: "Distribution Queue & History" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open X Intent" }).first()).toBeVisible();
+
     // Navigate to Analytics view & confirm URL query sync + table render
     await page.getByRole("button", { name: "Analytics" }).click();
     await expect(page).toHaveURL(/\?tab=analytics/);

@@ -5,7 +5,7 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sre.api.deps import (
@@ -18,11 +18,17 @@ from sre.api.schemas import (
     PostReviewResponse,
     PreparePostRequest,
     PublishPostRequest,
+    RetryVariantRequest,
     UpdateVariantRequest,
     VariantResponse,
 )
 from sre.db.models import PlatformKind, Post, PostVariant
-from sre.services.posts import PostNotFoundError, PostService, PostValidationError
+from sre.services.posts import (
+    PostConflictError,
+    PostNotFoundError,
+    PostService,
+    PostValidationError,
+)
 from sre.services.publisher import PublishOrchestrator
 
 router = APIRouter(prefix="/v1/posts", tags=["posts"])
@@ -58,8 +64,21 @@ def _to_post_response(post: Post) -> PostReviewResponse:
         source_url=post.source_url,
         made_with_ai=post.made_with_ai,
         status=post.status,
+        created_at=post.created_at,
         variants=[_to_variant_response(v) for v in post.variants],
     )
+
+
+@router.get("", response_model=list[PostReviewResponse])
+async def list_posts(
+    workspace_id: Annotated[uuid.UUID, Depends(get_current_workspace_id)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    post_service: Annotated[PostService, Depends(get_post_service)],
+    limit: int = Query(default=25, ge=1, le=100),
+) -> list[PostReviewResponse]:
+    """List workspace posts and per-platform states ordered newest-first."""
+    posts = await post_service.list_posts(session, workspace_id=workspace_id, limit=limit)
+    return [_to_post_response(p) for p in posts]
 
 
 @router.post("/prepare", response_model=PostReviewResponse, status_code=status.HTTP_201_CREATED)
@@ -186,4 +205,29 @@ async def step_variant_execution(
         )
     except PostNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    return _to_variant_response(variant)
+
+
+@router.post("/variants/{variant_id}/retry", response_model=VariantResponse)
+async def retry_variant_execution(
+    variant_id: uuid.UUID,
+    workspace_id: Annotated[uuid.UUID, Depends(get_current_workspace_id)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    post_service: Annotated[PostService, Depends(get_post_service)],
+    orchestrator: Annotated[PublishOrchestrator, Depends(get_publish_orchestrator)],
+    payload: RetryVariantRequest | None = None,
+) -> VariantResponse:
+    """Safely retry a failed variant with UNKNOWN_OUTCOME double-post protection."""
+    try:
+        variant = await post_service.retry_variant(
+            session,
+            workspace_id=workspace_id,
+            variant_id=variant_id,
+            orchestrator=orchestrator,
+            allow_unknown_override=payload.allow_unknown_override if payload else False,
+        )
+    except PostNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except PostConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     return _to_variant_response(variant)

@@ -25,7 +25,12 @@ from sre.api.schemas import (
     TrendSignalResponse,
 )
 from sre.services.analytics import AnalyticsService
-from sre.services.maintenance import YOUTUBE_DAILY_UNIT_LIMIT, QuotaExceededError, QuotaGuard
+from sre.services.maintenance import (
+    YOUTUBE_DAILY_UNIT_LIMIT,
+    MetricsSyncJobService,
+    QuotaExceededError,
+    QuotaGuard,
+)
 from sre.services.posts import PostNotFoundError
 from sre.services.trends import TrendService
 
@@ -70,6 +75,18 @@ async def analytics_overview(
             for pat in overview.top_patterns
         ],
     )
+
+
+@router.post("/sync")
+async def sync_workspace_metrics(
+    workspace_id: Annotated[uuid.UUID, Depends(get_current_workspace_id)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    analytics_service: Annotated[AnalyticsService, Depends(get_analytics_service)],
+) -> dict[str, int]:
+    """Pull live metrics for recently published posts belonging to the current workspace."""
+    job = MetricsSyncJobService(analytics=analytics_service)
+    summary = await job.sync_due_metrics(session, workspace_id=workspace_id, limit=25)
+    return {"scanned": summary.scanned, "synced": summary.synced, "skipped": summary.skipped}
 
 
 @router.post("/variants/{variant_id}/metrics", response_model=MetricSnapshotResponse)

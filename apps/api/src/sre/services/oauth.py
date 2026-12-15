@@ -285,25 +285,54 @@ class OAuthService:
         long_tok = str(long_data["access_token"])
         expires_at = datetime.now(UTC) + timedelta(days=59)
 
-        me_resp = await self._http.get(
-            f"https://graph.facebook.com/{META_GRAPH_API_VERSION}/me",
-            params={"fields": "id,name", "access_token": long_tok},
+        accounts_resp = await self._http.get(
+            f"https://graph.facebook.com/{META_GRAPH_API_VERSION}/me/accounts",
+            params={
+                "fields": "id,name,access_token,instagram_business_account{id,username,name}",
+                "access_token": long_tok,
+            },
         )
-        if me_resp.status_code >= 400:
-            raise OAuthFlowError("Meta profile fetch failed")
-        me = me_resp.json()
-        if "id" not in me:
-            raise OAuthFlowError("Meta profile response missing id")
-        return await self._vault_service.upsert_account(
-            session,
-            workspace_id=record.workspace_id,
-            platform=record.platform,
-            external_account_id=str(me["id"]),
-            display_name=str(me.get("name", "Meta Account")),
-            account_handle=None,
-            access_token=long_tok,
-            refresh_token=long_tok,
-            token_expires_at=expires_at,
+        if accounts_resp.status_code >= 400:
+            raise OAuthFlowError(f"Meta managed pages lookup failed: {accounts_resp.status_code}")
+        pages: list[dict[str, Any]] = list(accounts_resp.json().get("data", []))
+
+        if record.platform == PlatformKind.INSTAGRAM:
+            for page in pages:
+                ig = page.get("instagram_business_account")
+                if isinstance(ig, dict) and ig.get("id"):
+                    ig_id = str(ig["id"])
+                    handle = str(ig["username"]) if ig.get("username") else None
+                    display = str(ig.get("name") or handle or page.get("name") or "Instagram")
+                    return await self._vault_service.upsert_account(
+                        session,
+                        workspace_id=record.workspace_id,
+                        platform=PlatformKind.INSTAGRAM,
+                        external_account_id=ig_id,
+                        display_name=display,
+                        account_handle=handle,
+                        access_token=long_tok,
+                        refresh_token=long_tok,
+                        token_expires_at=expires_at,
+                    )
+            raise OAuthFlowError(
+                "No Instagram Business or Creator account found linked to a Facebook Page."
+            )
+
+        for page in pages:
+            if page.get("id") and page.get("access_token"):
+                return await self._vault_service.upsert_account(
+                    session,
+                    workspace_id=record.workspace_id,
+                    platform=PlatformKind.FACEBOOK,
+                    external_account_id=str(page["id"]),
+                    display_name=str(page.get("name", "Facebook Page")),
+                    account_handle=None,
+                    access_token=str(page["access_token"]),
+                    refresh_token=long_tok,
+                    token_expires_at=None,
+                )
+        raise OAuthFlowError(
+            "No managed Facebook Page found. Grant Page permissions when connecting Meta."
         )
 
     async def _finish_youtube(

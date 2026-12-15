@@ -11,6 +11,22 @@ import type {
 const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") || "http://127.0.0.1:8000";
 
+const AUTH_TOKEN_KEY = "sre_auth_token";
+
+export function getStoredAuthToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return window.localStorage.getItem(AUTH_TOKEN_KEY);
+}
+
+export function setStoredAuthToken(token: string | null): void {
+  if (typeof window === "undefined") return;
+  if (token) {
+    window.localStorage.setItem(AUTH_TOKEN_KEY, token);
+  } else {
+    window.localStorage.removeItem(AUTH_TOKEN_KEY);
+  }
+}
+
 export class ApiError extends Error {
   status: number;
 
@@ -28,6 +44,10 @@ async function requestJson<T>(
   const mergedHeaders = new Headers(headers);
   if (!mergedHeaders.has("Content-Type") && rest.body) {
     mergedHeaders.set("Content-Type", "application/json");
+  }
+  const token = getStoredAuthToken();
+  if (token && !mergedHeaders.has("Authorization")) {
+    mergedHeaders.set("Authorization", `Bearer ${token}`);
   }
   if (workspaceId) {
     mergedHeaders.set("X-Workspace-Id", workspaceId);
@@ -51,14 +71,47 @@ async function requestJson<T>(
     throw new ApiError(res.status, detail);
   }
 
+  if (res.status === 204) {
+    return undefined as T;
+  }
   return (await res.json()) as T;
 }
 
 export const apiClient = {
-  bootstrapWorkspace(): Promise<WorkspaceSummaryResponse> {
-    return requestJson<WorkspaceSummaryResponse>("/v1/workspaces/bootstrap", {
+  async bootstrapWorkspace(): Promise<WorkspaceSummaryResponse> {
+    const res = await requestJson<WorkspaceSummaryResponse>("/v1/workspaces/bootstrap", {
       method: "POST",
       body: JSON.stringify({}),
+    });
+    if (res.access_token) {
+      setStoredAuthToken(res.access_token);
+    }
+    return res;
+  },
+
+  async createSession(payload: {
+    email: string;
+    passcode: string;
+    display_name?: string;
+  }): Promise<WorkspaceSummaryResponse> {
+    const res = await requestJson<WorkspaceSummaryResponse>("/v1/workspaces/session", {
+      method: "POST",
+      body: JSON.stringify({
+        email: payload.email,
+        passcode: payload.passcode,
+        display_name: payload.display_name || "Creator",
+      }),
+    });
+    if (res.access_token) {
+      setStoredAuthToken(res.access_token);
+    }
+    return res;
+  },
+
+  disconnectAccount(workspaceId: string, accountId: string): Promise<void> {
+    return requestJson<void>(`/v1/workspaces/accounts/${accountId}`, {
+      method: "DELETE",
+      workspaceId,
     });
   },
 
@@ -201,6 +254,33 @@ export const apiClient = {
       method: "POST",
       workspaceId,
       body: JSON.stringify({ topic_cluster: "tech_ai" }),
+    });
+  },
+
+  syncMetrics(
+    workspaceId: string
+  ): Promise<{ scanned: number; synced: number; skipped: number }> {
+    return requestJson("/v1/analytics/sync", {
+      method: "POST",
+      workspaceId,
+    });
+  },
+
+  listPosts(workspaceId: string, limit = 25): Promise<PostReviewResponse[]> {
+    return requestJson<PostReviewResponse[]>(`/v1/posts?limit=${limit}`, {
+      workspaceId,
+    });
+  },
+
+  retryVariant(
+    workspaceId: string,
+    variantId: string,
+    allowUnknownOverride = false
+  ): Promise<VariantResponse> {
+    return requestJson<VariantResponse>(`/v1/posts/variants/${variantId}/retry`, {
+      method: "POST",
+      workspaceId,
+      body: JSON.stringify({ allow_unknown_override: allowUnknownOverride }),
     });
   },
 };

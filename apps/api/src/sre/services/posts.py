@@ -6,6 +6,7 @@ import hashlib
 import uuid
 from dataclasses import asdict
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,6 +29,13 @@ from sre.services.compatibility import (
     check_platform_compatibility,
 )
 from sre.services.optimizer import ReachOptimizer
+
+if TYPE_CHECKING:
+    from sre.services.publisher import PublishOrchestrator
+
+
+class PostConflictError(ValueError):
+    """Raised when retrying a published, assisted, or ambiguous post variant."""
 
 
 class PostValidationError(ValueError):
@@ -319,3 +327,51 @@ class PostService:
         post.status = "scheduled"
         await session.flush()
         return post
+
+    async def list_posts(
+        self, session: AsyncSession, *, workspace_id: uuid.UUID, limit: int = 25
+    ) -> list[Post]:
+        """Return workspace posts ordered newest-first with variant summaries."""
+        stmt = (
+            select(Post)
+            .options(selectinload(Post.variants))
+            .where(Post.workspace_id == workspace_id)
+            .order_by(Post.created_at.desc())
+            .limit(limit)
+        )
+        return list((await session.execute(stmt)).scalars())
+
+    async def retry_variant(
+        self,
+        session: AsyncSession,
+        *,
+        workspace_id: uuid.UUID,
+        variant_id: uuid.UUID,
+        orchestrator: PublishOrchestrator,
+        allow_unknown_override: bool = False,
+    ) -> PostVariant:
+        """Safely retry a failed variant while guarding UNKNOWN_OUTCOME double-posts."""
+        stmt = select(PostVariant).where(
+            PostVariant.id == variant_id,
+            PostVariant.workspace_id == workspace_id,
+        )
+        variant = (await session.execute(stmt)).scalar_one_or_none()
+        if variant is None:
+            raise PostNotFoundError("Post variant not found in workspace")
+
+        if variant.publish_status in (PublishStatus.PUBLISHED, PublishStatus.ASSISTED_READY):
+            raise PostConflictError(
+                f"Variant already completed with status {variant.publish_status.value}."
+            )
+        if variant.publish_status == PublishStatus.UNKNOWN_OUTCOME and not allow_unknown_override:
+            raise PostConflictError(
+                "Variant has UNKNOWN_OUTCOME. Confirm on platform before forcing a retry."
+            )
+
+        variant.publish_status = PublishStatus.DRAFT
+        variant.error_code = None
+        variant.error_message = None
+        await session.flush()
+        return await orchestrator.execute_variant(
+            session, workspace_id=workspace_id, variant_id=variant.id
+        )

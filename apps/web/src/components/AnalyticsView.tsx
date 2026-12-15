@@ -13,6 +13,7 @@ interface AnalyticsViewProps {
   trends: TrendSignalItem[];
   isLoading: boolean;
   onRefresh: () => Promise<void>;
+  onSyncMetrics: () => Promise<void>;
   onIngestTrends: () => Promise<void>;
   onGoCompose: () => void;
 }
@@ -31,6 +32,7 @@ export function AnalyticsView({
   trends,
   isLoading,
   onRefresh,
+  onSyncMetrics,
   onIngestTrends,
   onGoCompose,
 }: AnalyticsViewProps) {
@@ -66,6 +68,15 @@ export function AnalyticsView({
           >
             <TrendingUp className="h-4 w-4" aria-hidden="true" />
             Ingest Free Trends
+          </button>
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={onSyncMetrics}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm font-medium text-[var(--ink)] transition-[background-color] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+          >
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            Sync Insights
           </button>
           <button
             type="button"

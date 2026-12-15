@@ -15,7 +15,12 @@ from sre.adapters.social.registry import SocialAdapterRegistry
 from sre.adapters.storage.r2 import StorageClientProtocol
 from sre.core.config import Settings
 from sre.core.logging import workspace_id_ctx
-from sre.core.security import TokenVault
+from sre.core.security import (
+    SessionTokenError,
+    TokenVault,
+    resolve_auth_secret,
+    verify_session_token,
+)
 from sre.db.models import Workspace
 from sre.services.analytics import AnalyticsService
 from sre.services.media import MediaService
@@ -147,9 +152,64 @@ def get_analytics_service(
 
 async def get_current_workspace_id(
     session: Annotated[AsyncSession, Depends(get_db_session)],
+    settings: Annotated[Settings, Depends(get_app_settings)],
+    authorization: Annotated[str | None, Header(alias="Authorization")] = None,
     x_workspace_id: Annotated[str | None, Header(alias="X-Workspace-Id")] = None,
 ) -> uuid.UUID:
-    """Resolve and verify tenant workspace_id before running any scoped query."""
+    """Resolve and verify tenant workspace_id via signed JWT or dev X-Workspace-Id header."""
+    strict_auth = settings.auth_require_login or settings.app_env == "production"
+
+    if authorization:
+        scheme, _, raw_token = authorization.partition(" ")
+        if scheme.lower() != "bearer" or not raw_token.strip():
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid Authorization header format",
+            )
+        try:
+            secret = resolve_auth_secret(
+                settings.auth_secret_key.get_secret_value(),
+                fallback_seed=settings.token_encryption_key.get_secret_value(),
+                require_explicit=strict_auth,
+            )
+            claims = verify_session_token(raw_token, secret=secret)
+        except SessionTokenError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=str(exc),
+            ) from exc
+
+        requested_uuid = claims.workspace_id
+        if x_workspace_id:
+            try:
+                requested_uuid = uuid.UUID(x_workspace_id)
+            except ValueError as exc:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Invalid X-Workspace-Id UUID",
+                ) from exc
+
+        owner_stmt = select(Workspace.owner_user_id).where(Workspace.id == requested_uuid)
+        owner_id = (await session.execute(owner_stmt)).scalar_one_or_none()
+        if owner_id is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Workspace not found",
+            )
+        if owner_id != claims.user_id:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Workspace does not belong to authenticated user",
+            )
+        workspace_id_ctx.set(str(requested_uuid))
+        return requested_uuid
+
+    if strict_auth:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Bearer session authentication required",
+        )
+
     if not x_workspace_id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

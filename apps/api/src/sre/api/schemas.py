@@ -81,6 +81,12 @@ class PublishPostRequest(BaseModel):
     execute_now: bool = False
 
 
+class RetryVariantRequest(BaseModel):
+    """Retry payload for failed variants with double-post safety guard."""
+
+    allow_unknown_override: bool = False
+
+
 class VariantResponse(BaseModel):
     """Pre-Flight Review Card per-platform variant summary."""
 
@@ -112,6 +118,7 @@ class PostReviewResponse(BaseModel):
     source_url: str | None
     made_with_ai: bool
     status: str
+    created_at: datetime | None = None
     variants: list[VariantResponse]
 
 
@@ -240,6 +247,7 @@ class BootstrapWorkspaceRequest(BaseModel):
     email: str = "founder@local.dev"
     display_name: str = "Creator"
     workspace_name: str = "Primary Studio"
+    passcode: str = ""
 
 
 class WorkspaceSummaryResponse(BaseModel):
@@ -248,3 +256,5 @@ class WorkspaceSummaryResponse(BaseModel):
     workspace_id: uuid.UUID
     name: str
     accounts: list[SocialAccountResponse]
+    access_token: str | None = None
+    auth_required: bool = False
