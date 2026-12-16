@@ -18,4 +18,5 @@ A distribution-first, AI-assisted cross-platform social media optimization and p
 - `apps/web/` — Next.js (App Router) + Tailwind + shadcn/ui frontend
 
 ## Governance
-Read [AGENTS.md](AGENTS.md) before modifying code or UI components.
+- Read [AGENTS.md](AGENTS.md) before modifying code or UI components.
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) for local setup, branching, parallel work, and multi-agent workflow rules.

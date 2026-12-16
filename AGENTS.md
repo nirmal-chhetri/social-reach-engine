@@ -48,5 +48,14 @@ To avoid scanning directories or reading whole files repeatedly:
 
 ## 4. Verification Before Done
 No task or PR is complete unless the relevant checks have been run after the final edit and pass:
-- Backend: `uv run ruff check .`, `uv run ruff format --check .`, `uv run mypy apps/api`, `uv run pytest`
-- Frontend: `npm run typecheck`, `npm run lint`, `npm run test:e2e` (when `apps/web` is initialized)
+- Backend: `uv run ruff check apps/api`, `uv run ruff format --check apps/api`, `uv run mypy apps/api/src`, `uv run pytest`
+- Frontend: `npm --prefix apps/web run typecheck`, `npm --prefix apps/web run lint`, `npm --prefix apps/web run test:e2e`
+- Codemap: `uv run python scripts/build_codemap.py --check`
+
+## 5. Multi-Contributor & Parallel Agent Rules
+Multiple humans and AI agents (Antigravity, Codex, etc.) work in parallel on this repository. Follow these rules on every task:
+- **Never commit directly to `main`:** Create a short-lived feature branch (`<type>/<owner>-<topic>`, e.g. `feat/alex-billing-ui`) from up-to-date `main` and merge via Pull Request. Never force-push `main` or another contributor's branch.
+- **Strict change scope (no drive-by refactors):** Only edit files directly required for the assigned issue/task. Do not reformat, rename, or reorganize unrelated code or shared hotspots (`apps/web/src/app/page.tsx`, `apps/api/src/sre/db/models.py`, `apps/api/src/sre/api/schemas.py`, `apps/web/src/lib/api.ts`, `apps/web/src/lib/types.ts`). Keep edits to shared files minimal and additive; extract new UI features into standalone components under `apps/web/src/components/`.
+- **Contract-first & isolated DB migrations:** Agree on API/schema contracts before parallel backend/frontend work. Ship Alembic/SQL schema changes in small standalone PRs merged early; never share a mutable local dev database across contributors.
+- **Auto-generated codemap hygiene:** Not all agents execute `.agents/hooks.json`. Run `python scripts/build_codemap.py` before committing whenever Python/TypeScript routes, models, or symbols change (CI enforces `--check`). Never manually edit merge conflicts in `docs/CODEMAP.md` or `docs/SYMBOL_INDEX.json`—accept either side and re-run `python scripts/build_codemap.py`.
+- **Keep PRs small & reviewable:** Target focused, single-concern PRs. See `CONTRIBUTING.md` for full Git sync, onboarding, and conflict-resolution instructions.

@@ -1,0 +1,23 @@
+# Enforce consistent LF line endings across Windows, macOS, Linux, and cloud agents (e.g. Codex)
+* text=auto eol=lf
+
+# Keep Windows shell scripts in CRLF if added
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+
+# Collapse auto-generated files in GitHub PR diffs
+docs/CODEMAP.md linguist-generated=true
+docs/SYMBOL_INDEX.json linguist-generated=true
+uv.lock linguist-generated=true
