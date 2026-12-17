@@ -410,9 +410,7 @@ class OAuthService:
 
         if platform == PlatformKind.LINKEDIN:
             if not self._settings.linkedin_client_id.strip():
-                raise OAuthFlowError(
-                    "LinkedIn OAuth is not configured: set LINKEDIN_CLIENT_ID and LINKEDIN_CLIENT_SECRET in apps/api/.env and restart the backend."
-                )
+                raise OAuthFlowError("LinkedIn OAuth is not configured for this workspace yet.")
             params = {
                 "response_type": "code",
                 "client_id": self._settings.linkedin_client_id,
@@ -425,9 +423,7 @@ class OAuthService:
             url = f"https://www.linkedin.com/oauth/v2/authorization?{urlencode(params)}"
         elif platform in (PlatformKind.INSTAGRAM, PlatformKind.FACEBOOK):
             if not self._settings.meta_app_id.strip():
-                raise OAuthFlowError(
-                    "Meta OAuth is not configured: set META_APP_ID and META_APP_SECRET in apps/api/.env and restart the backend."
-                )
+                raise OAuthFlowError("Meta OAuth is not configured for this workspace yet.")
             scopes = (
                 "instagram_basic,pages_show_list,pages_read_engagement,"
                 "instagram_content_publish,instagram_manage_insights"
@@ -444,9 +440,7 @@ class OAuthService:
             url = f"https://www.facebook.com/{META_GRAPH_API_VERSION}/dialog/oauth?{urlencode(params)}"
         elif platform == PlatformKind.YOUTUBE:
             if not self._settings.google_client_id.strip():
-                raise OAuthFlowError(
-                    "YouTube OAuth is not configured: set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in apps/api/.env and restart the backend."
-                )
+                raise OAuthFlowError("YouTube OAuth is not configured for this workspace yet.")
             params = {
                 "client_id": self._settings.google_client_id,
                 "redirect_uri": redirect_uri,
@@ -466,9 +460,7 @@ class OAuthService:
             url = f"https://accounts.google.com/o/oauth2/v2/auth?{urlencode(params)}"
         elif platform == PlatformKind.TIKTOK:
             if not self._settings.tiktok_client_key.strip():
-                raise OAuthFlowError(
-                    "TikTok OAuth is not configured: set TIKTOK_CLIENT_KEY and TIKTOK_CLIENT_SECRET in apps/api/.env and restart the backend."
-                )
+                raise OAuthFlowError("TikTok OAuth is not configured for this workspace yet.")
             params = {
                 "client_key": self._settings.tiktok_client_key,
                 "redirect_uri": redirect_uri,

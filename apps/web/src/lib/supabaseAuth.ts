@@ -8,6 +8,12 @@ export interface SupabaseAuthResult {
   email: string | null;
 }
 
+export interface SupabaseAuthHashResult {
+  accessToken: string | null;
+  type: string | null;
+  errorDescription: string | null;
+}
+
 export function isSupabaseAuthConfigured(): boolean {
   return Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 }
@@ -16,22 +22,47 @@ interface GoTruePayload {
   access_token?: string;
   email?: string;
   user?: { email?: string };
+  error_code?: string;
   error_description?: string;
   msg?: string;
   message?: string;
 }
 
-async function postGoTrue(path: string, body: Record<string, string>): Promise<GoTruePayload> {
+function formatGoTrueError(status: number, data: GoTruePayload): string {
+  const code = (data.error_code ?? "").toLowerCase();
+  const raw = data.error_description || data.msg || data.message || "";
+  if (
+    status === 429 ||
+    code === "over_email_send_rate_limit" ||
+    raw.toLowerCase().includes("rate limit")
+  ) {
+    return "Email confirmation rate limit reached right now. Click 'Continue with Google' for instant access, or try again in a few minutes.";
+  }
+  return raw || `Authentication request failed (${status})`;
+}
+
+async function requestGoTrue(
+  path: string,
+  options: {
+    method: "POST" | "PUT";
+    body: Record<string, string>;
+    bearerToken?: string;
+  }
+): Promise<GoTruePayload> {
   if (!isSupabaseAuthConfigured()) {
     throw new Error("Supabase Auth is not configured for this deployment.");
   }
+  const headers: Record<string, string> = {
+    apikey: SUPABASE_ANON_KEY,
+    "Content-Type": "application/json",
+  };
+  if (options.bearerToken) {
+    headers.Authorization = `Bearer ${options.bearerToken}`;
+  }
   const res = await fetch(`${SUPABASE_URL}${path}`, {
-    method: "POST",
-    headers: {
-      apikey: SUPABASE_ANON_KEY,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(body),
+    method: options.method,
+    headers,
+    body: JSON.stringify(options.body),
   });
 
   let data: GoTruePayload = {};
@@ -42,14 +73,13 @@ async function postGoTrue(path: string, body: Record<string, string>): Promise<G
   }
 
   if (!res.ok) {
-    throw new Error(
-      data.error_description ||
-        data.msg ||
-        data.message ||
-        `Authentication request failed (${res.status})`
-    );
+    throw new Error(formatGoTrueError(res.status, data));
   }
   return data;
+}
+
+async function postGoTrue(path: string, body: Record<string, string>): Promise<GoTruePayload> {
+  return requestGoTrue(path, { method: "POST", body });
 }
 
 export async function supabaseSignInWithPassword(
@@ -83,6 +113,27 @@ export async function supabaseSignUpWithPassword(
   };
 }
 
+export async function supabaseResetPasswordForEmail(
+  email: string,
+  redirectTo: string
+): Promise<void> {
+  const params = new URLSearchParams({ redirect_to: redirectTo });
+  await postGoTrue(`/auth/v1/recover?${params.toString()}`, {
+    email: email.trim(),
+  });
+}
+
+export async function supabaseUpdatePassword(
+  accessToken: string,
+  newPassword: string
+): Promise<void> {
+  await requestGoTrue("/auth/v1/user", {
+    method: "PUT",
+    bearerToken: accessToken,
+    body: { password: newPassword },
+  });
+}
+
 export function getSupabaseGoogleOAuthUrl(redirectTo: string): string {
   const params = new URLSearchParams({
     provider: "google",
@@ -91,13 +142,29 @@ export function getSupabaseGoogleOAuthUrl(redirectTo: string): string {
   return `${SUPABASE_URL}/auth/v1/authorize?${params.toString()}`;
 }
 
-export function extractAccessTokenFromHash(): string | null {
-  if (typeof window === "undefined") return null;
+export function extractAuthHashResult(): SupabaseAuthHashResult {
+  if (typeof window === "undefined") {
+    return { accessToken: null, type: null, errorDescription: null };
+  }
   const rawHash = window.location.hash;
-  if (!rawHash || rawHash.length <= 1) return null;
+  if (!rawHash || rawHash.length <= 1) {
+    return { accessToken: null, type: null, errorDescription: null };
+  }
   const params = new URLSearchParams(rawHash.slice(1));
   const token = params.get("access_token");
-  if (!token) return null;
+  const type = params.get("type");
+  const errorDescription = params.get("error_description") || params.get("error");
+  if (!token && !errorDescription) {
+    return { accessToken: null, type: null, errorDescription: null };
+  }
   window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
-  return token;
+  return {
+    accessToken: token,
+    type,
+    errorDescription,
+  };
+}
+
+export function extractAccessTokenFromHash(): string | null {
+  return extractAuthHashResult().accessToken;
 }

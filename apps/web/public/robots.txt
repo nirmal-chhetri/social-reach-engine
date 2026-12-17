@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /integrations/
+
+Sitemap: https://social-reach-engine.pages.dev/sitemap.xml

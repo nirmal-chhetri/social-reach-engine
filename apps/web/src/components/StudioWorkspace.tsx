@@ -11,15 +11,17 @@ import { McpKeysModal } from "@/components/McpKeysModal";
 import { BrandMark, PlatformIcon } from "@/components/PlatformIcon";
 import { PreFlightReviewCard } from "@/components/PreFlightReviewCard";
 import { QueueView } from "@/components/QueueView";
-import { ApiError, apiClient, setStoredAuthToken } from "@/lib/api";
+import { ApiError, apiClient, getApiBaseUrl, getStoredAuthToken, setStoredAuthToken } from "@/lib/api";
 import { parseUpgradeTierParam, type UpgradeTierId } from "@/lib/checkout";
 import { probeVideoMetadata } from "@/lib/videoPackaging";
 import {
-  extractAccessTokenFromHash,
+  extractAuthHashResult,
   getSupabaseGoogleOAuthUrl,
   isSupabaseAuthConfigured,
+  supabaseResetPasswordForEmail,
   supabaseSignInWithPassword,
   supabaseSignUpWithPassword,
+  supabaseUpdatePassword,
 } from "@/lib/supabaseAuth";
 import {
   PLATFORM_LABELS,
@@ -76,7 +78,8 @@ export function StudioWorkspace() {
   const [workspaceName, setWorkspaceName] = useState<string>("Primary Studio");
   const [accounts, setAccounts] = useState<SocialAccountSummary[]>([]);
   const [authRequired, setAuthRequired] = useState(false);
-  const [authMode, setAuthMode] = useState<"signin" | "signup">(
+  const [isBootstrapping, setIsBootstrapping] = useState(true);
+  const [authMode, setAuthMode] = useState<"signin" | "signup" | "forgot" | "update-password">(
     requestedMode === "signup" || upgradeParam !== null ? "signup" : "signin"
   );
   const [pendingUpgradeTier, setPendingUpgradeTier] = useState<UpgradeTierId | null>(upgradeParam);
@@ -121,10 +124,42 @@ export function StudioWorkspace() {
 
   useEffect(() => {
     let active = true;
-    const hashToken = extractAccessTokenFromHash();
-    if (hashToken) {
-      setStoredAuthToken(hashToken);
+    const hashResult = extractAuthHashResult();
+    if (hashResult.errorDescription) {
+      setErrorBanner(hashResult.errorDescription);
+      setAuthRequired(true);
+      setWorkspaceId(null);
+      setIsBootstrapping(false);
+      return () => {
+        active = false;
+      };
     }
+
+    if (hashResult.accessToken) {
+      setStoredAuthToken(hashResult.accessToken);
+      if (hashResult.type === "recovery") {
+        setAuthMode("update-password");
+        setAuthRequired(true);
+        setWorkspaceId(null);
+        setIsBootstrapping(false);
+        return () => {
+          active = false;
+        };
+      }
+    }
+
+    if (supabaseAuthEnabled && !getStoredAuthToken()) {
+      setAuthRequired(true);
+      setWorkspaceId(null);
+      setIsBootstrapping(false);
+      // Warm up free-tier backend in the background while the user signs in
+      void fetch(`${getApiBaseUrl()}/healthz`).catch(() => {});
+      return () => {
+        active = false;
+      };
+    }
+
+    setIsBootstrapping(true);
     apiClient
       .bootstrapWorkspace()
       .then((ws) => {
@@ -133,10 +168,13 @@ export function StudioWorkspace() {
         setWorkspaceName(ws.name);
         setAccounts(ws.accounts);
         setAuthRequired(Boolean(ws.auth_required));
+        setIsBootstrapping(false);
       })
       .catch((err: unknown) => {
         if (!active) return;
+        setIsBootstrapping(false);
         if (err instanceof ApiError && err.status === 401) {
+          setStoredAuthToken(null);
           setAuthRequired(true);
           setWorkspaceId(null);
           return;
@@ -147,7 +185,7 @@ export function StudioWorkspace() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [supabaseAuthEnabled]);
 
   // Auto-open Plan & BYOK modal once workspaceId resolves for /studio?upgrade=pro|agency
   useEffect(() => {
@@ -583,8 +621,37 @@ export function StudioWorkspace() {
     e.preventDefault();
     setIsSigningIn(true);
     setErrorBanner(null);
+    setStatusMessage(null);
     try {
       if (supabaseAuthEnabled) {
+        if (authMode === "forgot") {
+          const redirectTo =
+            typeof window !== "undefined" ? `${window.location.origin}/studio` : "/studio";
+          await supabaseResetPasswordForEmail(loginEmail, redirectTo);
+          setStatusMessage(
+            "Password reset link sent. Check your inbox (and spam folder) to set a new password."
+          );
+          setAuthMode("signin");
+          return;
+        }
+
+        if (authMode === "update-password") {
+          const token = getStoredAuthToken();
+          if (!token) {
+            throw new Error("Recovery session expired. Please request a new password reset link.");
+          }
+          await supabaseUpdatePassword(token, loginPasscode);
+          const ws = await apiClient.bootstrapWorkspace();
+          setWorkspaceId(ws.workspace_id);
+          setWorkspaceName(ws.name);
+          setAccounts(ws.accounts);
+          setAuthRequired(Boolean(ws.auth_required));
+          setAuthMode("signin");
+          setLoginPasscode("");
+          setStatusMessage("Password updated and signed in to studio workspace.");
+          return;
+        }
+
         const result =
           authMode === "signup"
             ? await supabaseSignUpWithPassword(loginEmail, loginPasscode)
@@ -645,6 +712,8 @@ export function StudioWorkspace() {
     setStatusMessage("Signed out of studio.");
   }
 
+  const isStudioLocked = isBootstrapping || (authRequired && !workspaceId);
+
   return (
     <div className="min-h-screen">
       <a
@@ -657,7 +726,10 @@ export function StudioWorkspace() {
       {/* Top Studio Header */}
       <header className="border-b border-[var(--border)] bg-[var(--surface)]">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
+          <Link
+            href="/"
+            className="flex items-center gap-3 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+          >
             <BrandMark className="h-8 w-8 shrink-0" />
             <div className="leading-tight">
               <h1 className="text-[15px] font-semibold tracking-tight text-[var(--ink)]" translate="no">
@@ -665,50 +737,50 @@ export function StudioWorkspace() {
               </h1>
               <p className="text-xs text-[var(--muted)]">{workspaceName}</p>
             </div>
-          </div>
+          </Link>
 
           <div className="flex flex-wrap items-center gap-2">
-            <nav aria-label="Primary sections" className="flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-1">
-              <button
-                type="button"
-                onClick={() => switchTab("compose")}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
-                  activeTab === "compose"
-                    ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
-                    : "text-[var(--muted)] hover:text-[var(--ink)]"
-                }`}
-              >
-                <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-                Compose
-              </button>
-              <button
-                type="button"
-                onClick={() => switchTab("queue")}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
-                  activeTab === "queue"
-                    ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
-                    : "text-[var(--muted)] hover:text-[var(--ink)]"
-                }`}
-              >
-                <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
-                Queue
-              </button>
-              <button
-                type="button"
-                onClick={() => switchTab("analytics")}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
-                  activeTab === "analytics"
-                    ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
-                    : "text-[var(--muted)] hover:text-[var(--ink)]"
-                }`}
-              >
-                <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
-                Analytics
-              </button>
-            </nav>
-
-            {!(authRequired && !workspaceId) ? (
+            {!isStudioLocked ? (
               <>
+                <nav aria-label="Primary sections" className="flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-1">
+                  <button
+                    type="button"
+                    onClick={() => switchTab("compose")}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                      activeTab === "compose"
+                        ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
+                        : "text-[var(--muted)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                    Compose
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchTab("queue")}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                      activeTab === "queue"
+                        ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
+                        : "text-[var(--muted)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />
+                    Queue
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchTab("analytics")}
+                    className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                      activeTab === "analytics"
+                        ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
+                        : "text-[var(--muted)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    <BarChart3 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Analytics
+                  </button>
+                </nav>
+
                 <button
                   type="button"
                   disabled={!workspaceId}
@@ -728,7 +800,14 @@ export function StudioWorkspace() {
                   MCP &amp; Keys
                 </button>
               </>
-            ) : null}
+            ) : (
+              <Link
+                href="/"
+                className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--ink)] transition-[background-color,border-color] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              >
+                Back to Home
+              </Link>
+            )}
 
             {authRequired && workspaceId ? (
               <button
@@ -747,50 +826,52 @@ export function StudioWorkspace() {
 
       {/* Main Workspace */}
       <main id="main-content" className="mx-auto max-w-5xl space-y-5 px-4 py-6 sm:px-6">
-        {/* Connected Channels Strip */}
-        <section
-          aria-label="Channel connections"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm"
-        >
-          <span className="text-[13px] font-medium text-[var(--ink)]">Connected Channels</span>
-          <div className="flex flex-wrap items-center gap-2">
-            {accounts
-              .filter((a) => a.status === "active")
-              .map((linked) => (
-                <span
-                  key={linked.account_id}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-[var(--ok-bg)] px-2.5 py-1 text-xs font-medium text-[var(--ok)]"
-                >
-                  <PlatformIcon platform={linked.platform} colored className="h-3 w-3" />
-                  <span>{linked.display_name}</span>
-                  <button
-                    type="button"
-                    aria-label={`Disconnect ${linked.display_name}`}
-                    onClick={() => handleDisconnectAccount(linked.account_id, linked.display_name)}
-                    className="ml-0.5 rounded p-0.5 text-[var(--ok)] hover:bg-emerald-200/60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
+        {/* Connected Channels Strip — shown only when workspace is unlocked */}
+        {!isStudioLocked ? (
+          <section
+            aria-label="Channel connections"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-sm"
+          >
+            <span className="text-[13px] font-medium text-[var(--ink)]">Connected Channels</span>
+            <div className="flex flex-wrap items-center gap-2">
+              {accounts
+                .filter((a) => a.status === "active")
+                .map((linked) => (
+                  <span
+                    key={linked.account_id}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-[var(--ok-bg)] px-2.5 py-1 text-xs font-medium text-[var(--ok)]"
                   >
-                    <X className="h-3 w-3" aria-hidden="true" />
-                  </button>
-                </span>
+                    <PlatformIcon platform={linked.platform} colored className="h-3 w-3" />
+                    <span>{linked.display_name}</span>
+                    <button
+                      type="button"
+                      aria-label={`Disconnect ${linked.display_name}`}
+                      onClick={() => handleDisconnectAccount(linked.account_id, linked.display_name)}
+                      className="ml-0.5 rounded p-0.5 text-[var(--ok)] hover:bg-emerald-200/60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)]"
+                    >
+                      <X className="h-3 w-3" aria-hidden="true" />
+                    </button>
+                  </span>
+                ))}
+              {CONNECTABLE_CHANNELS.map((plat) => (
+                <button
+                  key={plat}
+                  type="button"
+                  onClick={() => handleConnectChannel(plat)}
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] transition-[background-color,border-color] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                >
+                  <PlatformIcon platform={plat} colored className="h-3 w-3" />
+                  Connect {PLATFORM_LABELS[plat]}
+                  <Link2 className="h-3 w-3 text-[var(--muted)]" aria-hidden="true" />
+                </button>
               ))}
-            {CONNECTABLE_CHANNELS.map((plat) => (
-              <button
-                key={plat}
-                type="button"
-                onClick={() => handleConnectChannel(plat)}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] transition-[background-color,border-color] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-              >
-                <PlatformIcon platform={plat} colored className="h-3 w-3" />
-                Connect {PLATFORM_LABELS[plat]}
-                <Link2 className="h-3 w-3 text-[var(--muted)]" aria-hidden="true" />
-              </button>
-            ))}
-            <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-xs font-medium text-[var(--muted)]">
-              <PlatformIcon platform="x" className="h-3 w-3 text-[var(--ink)]" />
-              Assisted Web Intent ($0)
-            </span>
-          </div>
-        </section>
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2.5 py-1 text-xs font-medium text-[var(--muted)]">
+                <PlatformIcon platform="x" className="h-3 w-3 text-[var(--ink)]" />
+                Assisted Web Intent ($0)
+              </span>
+            </div>
+          </section>
+        ) : null}
 
         {/* Live Status & Errors */}
         {errorBanner ? (
@@ -811,7 +892,21 @@ export function StudioWorkspace() {
           </div>
         ) : null}
 
-        {authRequired && !workspaceId ? (
+        {isBootstrapping ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mx-auto max-w-md rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 text-center shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
+          >
+            <div className="mx-auto mb-3 h-2.5 w-2.5 animate-pulse rounded-full bg-[var(--accent)]" />
+            <h2 className="text-sm font-semibold text-[var(--ink)]">
+              Connecting to your studio workspace…
+            </h2>
+            <p className="mt-1 text-xs text-[var(--muted)]">
+              First load after inactivity can take ~20–30 seconds while the server wakes up.
+            </p>
+          </div>
+        ) : authRequired && !workspaceId ? (
           <form
             onSubmit={handleSignIn}
             className="mx-auto max-w-md space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
@@ -831,85 +926,143 @@ export function StudioWorkspace() {
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <h2 className="text-base font-semibold text-[var(--ink)]">
-                      {authMode === "signup" ? "Create Studio Account" : "Sign in to Studio"}
+                      {authMode === "signup"
+                        ? "Create Studio Account"
+                        : authMode === "forgot"
+                          ? "Reset Your Password"
+                          : authMode === "update-password"
+                            ? "Set a New Password"
+                            : "Sign in to Studio"}
                     </h2>
                     <p className="mt-1 text-xs text-[var(--muted)]">
                       {authMode === "signup"
                         ? "Start a dedicated workspace with encrypted OAuth and BYOK storage."
-                        : "Sign in to access your workspace channels, queue, and analytics."}
+                        : authMode === "forgot"
+                          ? "Enter your account email and we will send a secure recovery link."
+                          : authMode === "update-password"
+                            ? "Choose a new password (6+ characters) to unlock your workspace."
+                            : "Sign in to access your workspace channels, queue, and analytics."}
                     </p>
                   </div>
                 </div>
 
-                <div
-                  role="tablist"
-                  aria-label="Authentication mode"
-                  className="grid grid-cols-2 gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-1"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={authMode === "signin"}
-                    onClick={() => {
-                      setAuthMode("signin");
-                      setErrorBanner(null);
-                    }}
-                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
-                      authMode === "signin"
-                        ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
-                        : "text-[var(--muted)] hover:text-[var(--ink)]"
-                    }`}
-                  >
-                    Sign In
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={authMode === "signup"}
-                    onClick={() => {
-                      setAuthMode("signup");
-                      setErrorBanner(null);
-                    }}
-                    className={`rounded-md px-3 py-1.5 text-xs font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
-                      authMode === "signup"
-                        ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
-                        : "text-[var(--muted)] hover:text-[var(--ink)]"
-                    }`}
-                  >
-                    Create Account
-                  </button>
-                </div>
+                {authMode === "signin" || authMode === "signup" ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleGoogleSignIn}
+                      className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] px-4 py-2 text-sm font-medium text-[var(--ink)] transition-[background-color,border-color] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                    >
+                      Continue with Google (Instant)
+                    </button>
 
-                <div>
-                  <label htmlFor="login-email" className="block text-xs font-medium text-[var(--ink)]">
-                    Email
-                  </label>
-                  <input
-                    id="login-email"
-                    type="email"
-                    required
-                    autoComplete="email"
-                    placeholder="you@studio.com"
-                    value={loginEmail}
-                    onChange={(e) => setLoginEmail(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="login-passcode" className="block text-xs font-medium text-[var(--ink)]">
-                    Password
-                  </label>
-                  <input
-                    id="login-passcode"
-                    type="password"
-                    required
-                    minLength={6}
-                    autoComplete={authMode === "signup" ? "new-password" : "current-password"}
-                    value={loginPasscode}
-                    onChange={(e) => setLoginPasscode(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-                  />
-                </div>
+                    <div className="relative py-0.5">
+                      <div className="absolute inset-0 flex items-center" aria-hidden="true">
+                        <div className="w-full border-t border-[var(--border)]" />
+                      </div>
+                      <div className="relative flex justify-center text-xs">
+                        <span className="bg-[var(--surface)] px-2 text-[var(--muted)]">
+                          or with email
+                        </span>
+                      </div>
+                    </div>
+
+                    <div
+                      role="tablist"
+                      aria-label="Authentication mode"
+                      className="grid grid-cols-2 gap-1 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-1"
+                    >
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={authMode === "signin"}
+                        onClick={() => {
+                          setAuthMode("signin");
+                          setErrorBanner(null);
+                        }}
+                        className={`rounded-md px-3 py-1.5 text-xs font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                          authMode === "signin"
+                            ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                            : "text-[var(--muted)] hover:text-[var(--ink)]"
+                        }`}
+                      >
+                        Sign In
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={authMode === "signup"}
+                        onClick={() => {
+                          setAuthMode("signup");
+                          setErrorBanner(null);
+                        }}
+                        className={`rounded-md px-3 py-1.5 text-xs font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                          authMode === "signup"
+                            ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                            : "text-[var(--muted)] hover:text-[var(--ink)]"
+                        }`}
+                      >
+                        Create Account
+                      </button>
+                    </div>
+                  </>
+                ) : null}
+
+                {authMode !== "update-password" ? (
+                  <div>
+                    <label htmlFor="login-email" className="block text-xs font-medium text-[var(--ink)]">
+                      Email
+                    </label>
+                    <input
+                      id="login-email"
+                      type="email"
+                      required
+                      autoComplete="email"
+                      placeholder="you@studio.com"
+                      value={loginEmail}
+                      onChange={(e) => setLoginEmail(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                    />
+                  </div>
+                ) : null}
+
+                {authMode !== "forgot" ? (
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <label htmlFor="login-passcode" className="block text-xs font-medium text-[var(--ink)]">
+                        {authMode === "update-password" ? "New Password" : "Password"}
+                      </label>
+                      {authMode === "signin" ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAuthMode("forgot");
+                            setErrorBanner(null);
+                            setStatusMessage(null);
+                          }}
+                          className="text-xs font-medium text-[var(--accent)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                        >
+                          Forgot password?
+                        </button>
+                      ) : null}
+                    </div>
+                    <input
+                      id="login-passcode"
+                      type="password"
+                      required
+                      minLength={6}
+                      autoComplete={
+                        authMode === "signup" || authMode === "update-password"
+                          ? "new-password"
+                          : "current-password"
+                      }
+                      value={loginPasscode}
+                      onChange={(e) => setLoginPasscode(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                    />
+                  </div>
+                ) : null}
+
                 <button
                   type="submit"
                   disabled={isSigningIn}
@@ -918,28 +1071,32 @@ export function StudioWorkspace() {
                   {isSigningIn
                     ? authMode === "signup"
                       ? "Creating account…"
-                      : "Signing in…"
+                      : authMode === "forgot"
+                        ? "Sending reset link…"
+                        : authMode === "update-password"
+                          ? "Updating password…"
+                          : "Signing in… (server may take ~20s on cold start)"
                     : authMode === "signup"
                       ? "Create Account"
-                      : "Sign In"}
+                      : authMode === "forgot"
+                        ? "Send Reset Link"
+                        : authMode === "update-password"
+                          ? "Update Password & Enter Studio"
+                          : "Sign In"}
                 </button>
 
-                <div className="relative py-1">
-                  <div className="absolute inset-0 flex items-center" aria-hidden="true">
-                    <div className="w-full border-t border-[var(--border)]" />
-                  </div>
-                  <div className="relative flex justify-center text-xs">
-                    <span className="bg-[var(--surface)] px-2 text-[var(--muted)]">or</span>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleGoogleSignIn}
-                  className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-4 py-2 text-sm font-medium text-[var(--ink)] transition-[background-color,border-color] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-                >
-                  Continue with Google
-                </button>
+                {authMode === "forgot" || authMode === "update-password" ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthMode("signin");
+                      setErrorBanner(null);
+                    }}
+                    className="w-full rounded-lg border border-[var(--border)] bg-[var(--bg)] px-4 py-2 text-xs font-medium text-[var(--muted)] hover:text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                  >
+                    Back to Sign In
+                  </button>
+                ) : null}
               </>
             ) : (
               <>

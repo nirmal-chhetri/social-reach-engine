@@ -97,7 +97,7 @@
 - `apps/api/src/sre/services/compatibility.py` (360L): `MediaSpec` (L29-L46), `CompatibilityIssue` (L50-L56), `check_platform_compatibility` (L59-L354), `assert_exact_mode_invariant` (L357-L360)
 - `apps/api/src/sre/services/maintenance.py` (387L): `QuotaExceededError` (L30-L31), `TokenRefreshSummary` (L35-L41), `retry_async_with_jitter` (L44-L63), `QuotaGuard` (L66-L98), `TokenMaintenanceService` (L101-L170), `ScheduledDispatchSummary` (L174-L182)
 - `apps/api/src/sre/services/media.py` (187L): `MediaValidationError` (L15-L16), `MediaNotFoundError` (L19-L20), `PresignMediaResult` (L24-L30), `VerifiedMediaResult` (L34-L45), `MediaService` (L48-L187)
-- `apps/api/src/sre/services/oauth.py` (975L): `OAuthFlowError` (L30-L31), `OAuthSelectionNotFoundError` (L34-L35), `OAuthStateRecord` (L39-L45), `MetaCandidateInfo` (L49-L55), `MetaCandidateCredential` (L59-L68), `MetaDiscoveryResult` (L72-L78)
+- `apps/api/src/sre/services/oauth.py` (967L): `OAuthFlowError` (L30-L31), `OAuthSelectionNotFoundError` (L34-L35), `OAuthStateRecord` (L39-L45), `MetaCandidateInfo` (L49-L55), `MetaCandidateCredential` (L59-L68), `MetaDiscoveryResult` (L72-L78)
 - `apps/api/src/sre/services/optimizer.py` (303L): `OptimizedVariantSchema` (L24-L30), `PreparedVariantDraft` (L34-L41), `extract_structure_tags` (L44-L83), `ReachOptimizer` (L105-L303)
 - `apps/api/src/sre/services/posts.py` (666L): `PostConflictError` (L37-L38), `PostValidationError` (L41-L42), `PostNotFoundError` (L45-L46), `BatchScheduleEntry` (L75-L79), `compute_idempotency_key` (L94-L98), `PostService` (L109-L666)
 - `apps/api/src/sre/services/publisher.py` (313L): `PublishOrchestrator` (L41-L313)
@@ -109,6 +109,6 @@
 
 - `apps/web/src/app/data-deletion/page.tsx` (112L) **[Route `/data-deletion`]**: `metadata` (L4-L7), `DataDeletionPage` (L9-L111)
 - `apps/web/src/app/integrations/social/[platform]/page.tsx` (33L) **[Route `/integrations/social/[platform]`]**: `generateStaticParams` (L7-L9), `SocialOAuthCallbackPage` (L11-L32)
-- `apps/web/src/app/layout.tsx` (19L): `metadata` (L6-L10), `RootLayout` (L12-L18)
+- `apps/web/src/app/layout.tsx` (54L): `metadata` (L10-L45), `RootLayout` (L47-L53)
 
 *(Truncated at 14KB cap — use `scripts/code_query.py` for full index.)*

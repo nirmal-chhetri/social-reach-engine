@@ -398,3 +398,18 @@ async def test_supabase_es256_jwks_bootstrap_and_authenticated_routes(tmp_path: 
                     headers={"Authorization": f"Bearer {expired_jwt}"},
                 )
                 assert expired_res.status_code == 401
+
+                # 5. Unconfigured OAuth channels return clean 422 copy without leaking internal .env paths or env vars
+                for plat in ("linkedin", "instagram", "facebook", "youtube", "tiktok"):
+                    oauth_res = await client.get(
+                        f"/v1/oauth/{plat}/start",
+                        headers={"Authorization": f"Bearer {valid_jwt}", "X-Workspace-Id": ws_id},
+                    )
+                    assert oauth_res.status_code == 422
+                    detail = oauth_res.json()["detail"]
+                    assert "not configured" in detail.lower()
+                    assert ".env" not in detail.lower()
+                    assert "client_secret" not in detail.lower()
+                    assert "client_id" not in detail.lower()
+                    assert "app_secret" not in detail.lower()
+                    assert "client_key" not in detail.lower()

@@ -60,8 +60,20 @@ test.describe("Public Landing Page, Pricing Funnel & Route Split E2E", () => {
     await expect(proUpgradeCard).toBeVisible();
     await expect(proUpgradeCard).toContainText("Selected");
     await expect(proUpgradeCard).toContainText("$12");
+    await expect(byokDialog).not.toContainText("NEXT_PUBLIC_PRO_CHECKOUT_URL");
     await byokDialog.getByRole("button", { name: "Close AI Keys settings" }).click();
     await expect(byokDialog).toBeHidden();
+
+    // Studio brand header links cleanly back to /
+    await expect(
+      page.getByRole("link", { name: /Social Reach Engine/i }).first()
+    ).toHaveAttribute("href", "/");
+
+    // Branded 404 page provides navigation back to / and /studio
+    await page.goto("/does-not-exist-qa-check");
+    await expect(page.getByText(/404 · Page Not Found/i)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Back to Home" })).toHaveAttribute("href", "/");
+    await expect(page.getByRole("link", { name: "Open Studio" })).toHaveAttribute("href", "/studio");
 
     // Verify legal pages link Back to Studio -> /studio and include TikTok disclosures
     await page.goto("/privacy");
