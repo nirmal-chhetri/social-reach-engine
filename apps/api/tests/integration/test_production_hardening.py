@@ -11,7 +11,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from pydantic import SecretStr
 
-from sre.adapters.storage.r2 import PresignedUpload, StoredObjectInfo
+from sre.adapters.storage.r2 import PresignedUpload, R2StorageClient, StoredObjectInfo
 from sre.core.config import (
     DEFAULT_DEV_TOKEN_ENCRYPTION_KEY,
     Settings,
@@ -239,3 +239,20 @@ def test_uses_transaction_pooler_detection() -> None:
         is False
     )
     assert uses_transaction_pooler("sqlite+aiosqlite:///./sre_dev.db") is False
+
+
+def test_s3_client_uses_path_style_addressing_for_supabase_storage_and_b2() -> None:
+    client = R2StorageClient(
+        account_id="",
+        access_key_id="test-key-id",
+        secret_access_key="test-secret-key",
+        bucket_name="sre-media-prod",
+        public_base_url="https://mmegehevpvlnebnulbzm.supabase.co/storage/v1/object/public/sre-media-prod",
+        allowed_media_hosts=["mmegehevpvlnebnulbzm.supabase.co"],
+        endpoint_url="https://mmegehevpvlnebnulbzm.storage.supabase.co/storage/v1/s3",
+        region_name="us-west-1",
+    )
+    assert client._s3 is not None
+    s3_config = client._s3.meta.config.s3
+    assert isinstance(s3_config, dict)
+    assert s3_config.get("addressing_style") == "path"
