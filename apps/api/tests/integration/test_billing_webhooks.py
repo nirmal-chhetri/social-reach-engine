@@ -570,3 +570,65 @@ async def test_billing_webhooks_handle_ignored_events_validation_and_env_fallbac
         )
         assert res_ok.status_code == 200
         assert await _fetch_plan_tier(session_factory, workspace_id) == "pro"
+
+
+@pytest.mark.asyncio
+async def test_razorpay_payment_link_paid_upgrades_and_is_idempotent(
+    tmp_path: Path,
+) -> None:
+    secret = "rzp-paylink-secret"
+    async with _billing_test_env(tmp_path / "rzp_paylink.db", razorpay_secret=secret) as (
+        client,
+        session_factory,
+        workspace_id,
+    ):
+        body = json.dumps(
+            {
+                "event": "payment_link.paid",
+                "payload": {
+                    "payment_link": {
+                        "entity": {
+                            "id": "plink_test_001",
+                            "status": "paid",
+                            "description": "Social Reach Engine Pro",
+                            "notes": {
+                                "workspace_id": str(workspace_id),
+                                "plan_tier": "pro",
+                            },
+                        }
+                    }
+                },
+            }
+        ).encode("utf-8")
+
+        res_first = await client.post(
+            "/v1/billing/webhooks/razorpay",
+            content=body,
+            headers={
+                "Content-Type": "application/json",
+                "X-Razorpay-Signature": _sign(secret, body),
+            },
+        )
+        assert res_first.status_code == 200
+        first_data = res_first.json()
+        assert first_data["provider"] == "razorpay"
+        assert first_data["event"] == "payment_link.paid"
+        assert first_data["status"] == "updated"
+        assert first_data["plan_tier"] == "pro"
+        assert first_data["changed"] is True
+        assert await _fetch_plan_tier(session_factory, workspace_id) == "pro"
+
+        # Replay of identical webhook is idempotent
+        res_replay = await client.post(
+            "/v1/billing/webhooks/razorpay",
+            content=body,
+            headers={
+                "Content-Type": "application/json",
+                "X-Razorpay-Signature": _sign(secret, body),
+            },
+        )
+        assert res_replay.status_code == 200
+        replay_data = res_replay.json()
+        assert replay_data["status"] == "unchanged"
+        assert replay_data["plan_tier"] == "pro"
+        assert replay_data["changed"] is False

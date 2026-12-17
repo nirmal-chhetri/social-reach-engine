@@ -118,7 +118,7 @@
     {
       "path": "apps/api/src/sre/adapters/social/base.py",
       "language": "python",
-      "lines": 144,
+      "lines": 151,
       "doc": "Abstract SocialPlatformAdapter contract and shared value objects.",
       "routes": [],
       "models": [],
@@ -129,95 +129,95 @@
           "signature": "class MediaAssetPayload",
           "doc": "Verified media object metadata handed to social adapters.",
           "start_line": 20,
-          "end_line": 30
+          "end_line": 33
         },
         {
           "kind": "class",
           "name": "VariantPayload",
           "signature": "class VariantPayload",
           "doc": "Platform-ready variant content passed into an adapter.",
-          "start_line": 34,
-          "end_line": 46
+          "start_line": 37,
+          "end_line": 53
         },
         {
           "kind": "class",
           "name": "PublishStepResult",
           "signature": "class PublishStepResult",
           "doc": "Normalized outcome of initiate_publish, check_status, or finalize_publish.",
-          "start_line": 50,
-          "end_line": 58
+          "start_line": 57,
+          "end_line": 65
         },
         {
           "kind": "class",
           "name": "RawPlatformMetrics",
           "signature": "class RawPlatformMetrics",
           "doc": "Platform-reported metrics prior to normalized reach scoring.",
-          "start_line": 62,
-          "end_line": 71
+          "start_line": 69,
+          "end_line": 78
         },
         {
           "kind": "class",
           "name": "OAuthTokenBundle",
           "signature": "class OAuthTokenBundle",
           "doc": "Refreshed OAuth credential pair.",
-          "start_line": 75,
-          "end_line": 80
+          "start_line": 82,
+          "end_line": 87
         },
         {
           "kind": "class",
           "name": "SocialPlatformAdapter",
           "signature": "class SocialPlatformAdapter(ABC)",
           "doc": "Strict interface isolating every platform integration behind uniform contracts.",
-          "start_line": 83,
-          "end_line": 144
+          "start_line": 90,
+          "end_line": 151
         },
         {
           "kind": "method",
           "name": "SocialPlatformAdapter.validate_compatibility",
           "signature": "def validate_compatibility(variant: VariantPayload, media: list[MediaAssetPayload]) -> list[CompatibilityIssue]",
           "doc": "Run deterministic platform rules with zero network I/O.",
-          "start_line": 89,
-          "end_line": 107
+          "start_line": 96,
+          "end_line": 114
         },
         {
           "kind": "method",
           "name": "SocialPlatformAdapter.initiate_publish",
           "signature": "async def initiate_publish(variant: VariantPayload, media: list[MediaAssetPayload], access_token: str) -> PublishStepResult",
           "doc": "Start container upload / upload session or return READY_TO_PUBLISH / ASSISTED_READY.",
-          "start_line": 110,
-          "end_line": 116
+          "start_line": 117,
+          "end_line": 123
         },
         {
           "kind": "method",
           "name": "SocialPlatformAdapter.check_status",
           "signature": "async def check_status(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
           "doc": "Poll media processing status or witness armed finalization.",
-          "start_line": 119,
-          "end_line": 124
+          "start_line": 126,
+          "end_line": 131
         },
         {
           "kind": "method",
           "name": "SocialPlatformAdapter.finalize_publish",
           "signature": "async def finalize_publish(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
           "doc": "Execute final publish mutation after media readiness and idempotency arming.",
-          "start_line": 127,
-          "end_line": 132
+          "start_line": 134,
+          "end_line": 139
         },
         {
           "kind": "method",
           "name": "SocialPlatformAdapter.fetch_metrics",
           "signature": "async def fetch_metrics(external_post_id: str, access_token: str) -> RawPlatformMetrics | None",
           "doc": "Fetch raw impressions, views, and engagement counts.",
-          "start_line": 135,
-          "end_line": 140
+          "start_line": 142,
+          "end_line": 147
         },
         {
           "kind": "method",
           "name": "SocialPlatformAdapter.refresh_token",
           "signature": "async def refresh_token(refresh_token: str) -> OAuthTokenBundle",
           "doc": "Exchange refresh token for updated credentials.",
-          "start_line": 143,
-          "end_line": 144
+          "start_line": 150,
+          "end_line": 151
         }
       ]
     },
@@ -298,7 +298,7 @@
     {
       "path": "apps/api/src/sre/adapters/social/meta.py",
       "language": "python",
-      "lines": 382,
+      "lines": 390,
       "doc": "Meta Graph API v25.0 adapters for Instagram Professional and Facebook Pages.",
       "routes": [],
       "models": [],
@@ -309,7 +309,7 @@
           "signature": "class InstagramAdapter(SocialPlatformAdapter)",
           "doc": "Meta Graph API adapter implementing container creation, status polling, and publish.",
           "start_line": 25,
-          "end_line": 273
+          "end_line": 281
         },
         {
           "kind": "method",
@@ -325,110 +325,110 @@
           "signature": "async def initiate_publish(variant: VariantPayload, media: list[MediaAssetPayload], access_token: str) -> PublishStepResult",
           "doc": "",
           "start_line": 43,
-          "end_line": 111
+          "end_line": 119
         },
         {
           "kind": "method",
           "name": "InstagramAdapter._get_container_status",
           "signature": "async def _get_container_status(container_id: str, access_token: str) -> str",
           "doc": "",
-          "start_line": 113,
-          "end_line": 120
+          "start_line": 121,
+          "end_line": 128
         },
         {
           "kind": "method",
           "name": "InstagramAdapter.check_status",
           "signature": "async def check_status(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 122,
-          "end_line": 170
+          "start_line": 130,
+          "end_line": 178
         },
         {
           "kind": "method",
           "name": "InstagramAdapter.finalize_publish",
           "signature": "async def finalize_publish(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 172,
-          "end_line": 224
+          "start_line": 180,
+          "end_line": 232
         },
         {
           "kind": "method",
           "name": "InstagramAdapter.fetch_metrics",
           "signature": "async def fetch_metrics(external_post_id: str, access_token: str) -> RawPlatformMetrics | None",
           "doc": "",
-          "start_line": 226,
-          "end_line": 253
+          "start_line": 234,
+          "end_line": 261
         },
         {
           "kind": "method",
           "name": "InstagramAdapter.refresh_token",
           "signature": "async def refresh_token(refresh_token: str) -> OAuthTokenBundle",
           "doc": "",
-          "start_line": 255,
-          "end_line": 273
+          "start_line": 263,
+          "end_line": 281
         },
         {
           "kind": "class",
           "name": "FacebookAdapter",
           "signature": "class FacebookAdapter(SocialPlatformAdapter)",
           "doc": "Meta Graph API v25.0 adapter for Facebook Pages.",
-          "start_line": 276,
-          "end_line": 382
+          "start_line": 284,
+          "end_line": 390
         },
         {
           "kind": "method",
           "name": "FacebookAdapter.__init__",
           "signature": "def __init__(http_client: httpx.AsyncClient, *, allowed_media_hosts: list[str]) -> None",
           "doc": "",
-          "start_line": 281,
-          "end_line": 283
+          "start_line": 289,
+          "end_line": 291
         },
         {
           "kind": "method",
           "name": "FacebookAdapter.initiate_publish",
           "signature": "async def initiate_publish(variant: VariantPayload, media: list[MediaAssetPayload], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 285,
-          "end_line": 342
+          "start_line": 293,
+          "end_line": 350
         },
         {
           "kind": "method",
           "name": "FacebookAdapter.check_status",
           "signature": "async def check_status(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 344,
-          "end_line": 347
+          "start_line": 352,
+          "end_line": 355
         },
         {
           "kind": "method",
           "name": "FacebookAdapter.finalize_publish",
           "signature": "async def finalize_publish(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 349,
-          "end_line": 356
+          "start_line": 357,
+          "end_line": 364
         },
         {
           "kind": "method",
           "name": "FacebookAdapter.fetch_metrics",
           "signature": "async def fetch_metrics(external_post_id: str, access_token: str) -> RawPlatformMetrics | None",
           "doc": "",
-          "start_line": 358,
-          "end_line": 379
+          "start_line": 366,
+          "end_line": 387
         },
         {
           "kind": "method",
           "name": "FacebookAdapter.refresh_token",
           "signature": "async def refresh_token(refresh_token: str) -> OAuthTokenBundle",
           "doc": "",
-          "start_line": 381,
-          "end_line": 382
+          "start_line": 389,
+          "end_line": 390
         }
       ]
     },
     {
       "path": "apps/api/src/sre/adapters/social/registry.py",
       "language": "python",
-      "lines": 73,
+      "lines": 82,
       "doc": "Registry resolving PlatformKind enums to concrete SocialPlatformAdapter instances.",
       "routes": [],
       "models": [],
@@ -438,39 +438,129 @@
           "name": "SocialAdapterRegistry",
           "signature": "class SocialAdapterRegistry",
           "doc": "Lookup table of configured social platform adapters.",
-          "start_line": 19,
-          "end_line": 73
+          "start_line": 20,
+          "end_line": 82
         },
         {
           "kind": "method",
           "name": "SocialAdapterRegistry.__init__",
           "signature": "def __init__(adapters: dict[PlatformKind, SocialPlatformAdapter]) -> None",
           "doc": "",
-          "start_line": 22,
-          "end_line": 23
+          "start_line": 23,
+          "end_line": 24
         },
         {
           "kind": "method",
           "name": "SocialAdapterRegistry.get",
           "signature": "def get(platform: PlatformKind) -> SocialPlatformAdapter",
           "doc": "",
-          "start_line": 25,
-          "end_line": 29
+          "start_line": 26,
+          "end_line": 30
         },
         {
           "kind": "method",
           "name": "SocialAdapterRegistry.build_default",
           "signature": "def build_default(http_client, *, allowed_media_hosts, settings) -> SocialAdapterRegistry",
           "doc": "Build default Phase 1 adapter registry backed by direct OAuth + X Web Intent.",
-          "start_line": 32,
-          "end_line": 73
+          "start_line": 33,
+          "end_line": 82
+        }
+      ]
+    },
+    {
+      "path": "apps/api/src/sre/adapters/social/tiktok.py",
+      "language": "python",
+      "lines": 378,
+      "doc": "TikTok Content Posting API v2 Draft Inbox adapter (chunked FILE_UPLOAD + token rotation).",
+      "routes": [],
+      "models": [],
+      "symbols": [
+        {
+          "kind": "function",
+          "name": "compute_tiktok_chunk_plan",
+          "signature": "def compute_tiktok_chunk_plan(video_size: int, *, max_chunk_bytes: int) -> tuple[int, int]",
+          "doc": "Compute TikTok v2 (chunk_size, total_chunk_count) using floor division.",
+          "start_line": 41,
+          "end_line": 59
+        },
+        {
+          "kind": "function",
+          "name": "validate_tiktok_upload_url",
+          "signature": "def validate_tiktok_upload_url(upload_url: str) -> str",
+          "doc": "Validate that TikTok's returned upload_url is HTTPS on an allowlisted TikTok host.",
+          "start_line": 62,
+          "end_line": 74
+        },
+        {
+          "kind": "class",
+          "name": "TikTokAdapter",
+          "signature": "class TikTokAdapter(SocialPlatformAdapter)",
+          "doc": "TikTok Draft Inbox adapter using bounded chunked FILE_UPLOAD (zero domain verification).",
+          "start_line": 77,
+          "end_line": 378
+        },
+        {
+          "kind": "method",
+          "name": "TikTokAdapter.__init__",
+          "signature": "def __init__(http_client, *, allowed_media_hosts, client_key, client_secret, max_chunk_bytes) -> None",
+          "doc": "",
+          "start_line": 82,
+          "end_line": 95
+        },
+        {
+          "kind": "method",
+          "name": "TikTokAdapter.initiate_publish",
+          "signature": "async def initiate_publish(variant: VariantPayload, media: list[MediaAssetPayload], access_token: str) -> PublishStepResult",
+          "doc": "",
+          "start_line": 97,
+          "end_line": 186
+        },
+        {
+          "kind": "method",
+          "name": "TikTokAdapter._put_chunk",
+          "signature": "async def _put_chunk(*, upload_url: str, mime_type: str, chunk_bytes: bytes, start_offset: int, total_size: int) -> PublishStepResult | None",
+          "doc": "",
+          "start_line": 188,
+          "end_line": 214
+        },
+        {
+          "kind": "method",
+          "name": "TikTokAdapter.finalize_publish",
+          "signature": "async def finalize_publish(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
+          "doc": "",
+          "start_line": 216,
+          "end_line": 290
+        },
+        {
+          "kind": "method",
+          "name": "TikTokAdapter.check_status",
+          "signature": "async def check_status(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
+          "doc": "",
+          "start_line": 292,
+          "end_line": 346
+        },
+        {
+          "kind": "method",
+          "name": "TikTokAdapter.fetch_metrics",
+          "signature": "async def fetch_metrics(external_post_id: str, access_token: str) -> RawPlatformMetrics | None",
+          "doc": "",
+          "start_line": 348,
+          "end_line": 353
+        },
+        {
+          "kind": "method",
+          "name": "TikTokAdapter.refresh_token",
+          "signature": "async def refresh_token(refresh_token: str) -> OAuthTokenBundle",
+          "doc": "",
+          "start_line": 355,
+          "end_line": 378
         }
       ]
     },
     {
       "path": "apps/api/src/sre/adapters/social/youtube_and_x.py",
       "language": "python",
-      "lines": 259,
+      "lines": 399,
       "doc": "YouTube Data API v3 resumable private-draft adapter and X Assisted Web Intent adapter.",
       "routes": [],
       "models": [],
@@ -480,104 +570,120 @@
           "name": "YouTubeAdapter",
           "signature": "class YouTubeAdapter(SocialPlatformAdapter)",
           "doc": "YouTube Data API v3 adapter configured safely for Phase 1 private-draft uploads.",
-          "start_line": 30,
-          "end_line": 212
+          "start_line": 37,
+          "end_line": 352
         },
         {
           "kind": "method",
           "name": "YouTubeAdapter.__init__",
           "signature": "def __init__(http_client, *, allowed_media_hosts, client_id, client_secret, force_private_draft) -> None",
           "doc": "",
-          "start_line": 35,
-          "end_line": 48
+          "start_line": 42,
+          "end_line": 55
         },
         {
           "kind": "method",
           "name": "YouTubeAdapter.initiate_publish",
           "signature": "async def initiate_publish(variant: VariantPayload, media: list[MediaAssetPayload], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 50,
-          "end_line": 115
+          "start_line": 57,
+          "end_line": 132
         },
         {
           "kind": "method",
           "name": "YouTubeAdapter.check_status",
           "signature": "async def check_status(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 117,
-          "end_line": 145
+          "start_line": 134,
+          "end_line": 162
+        },
+        {
+          "kind": "method",
+          "name": "YouTubeAdapter._attach_captions_best_effort",
+          "signature": "async def _attach_captions_best_effort(*, video_id: str, srt_content: str, access_token: str) -> str | None",
+          "doc": "",
+          "start_line": 164,
+          "end_line": 210
+        },
+        {
+          "kind": "method",
+          "name": "YouTubeAdapter._attach_thumbnail_best_effort",
+          "signature": "async def _attach_thumbnail_best_effort(*, video_id: str, cover_url: str, cover_mime_type: str, access_token: str) -> str | None",
+          "doc": "",
+          "start_line": 212,
+          "end_line": 254
         },
         {
           "kind": "method",
           "name": "YouTubeAdapter.finalize_publish",
           "signature": "async def finalize_publish(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 147,
-          "end_line": 173
+          "start_line": 256,
+          "end_line": 313
         },
         {
           "kind": "method",
           "name": "YouTubeAdapter.fetch_metrics",
           "signature": "async def fetch_metrics(external_post_id: str, access_token: str) -> RawPlatformMetrics | None",
           "doc": "",
-          "start_line": 175,
-          "end_line": 193
+          "start_line": 315,
+          "end_line": 333
         },
         {
           "kind": "method",
           "name": "YouTubeAdapter.refresh_token",
           "signature": "async def refresh_token(refresh_token: str) -> OAuthTokenBundle",
           "doc": "",
-          "start_line": 195,
-          "end_line": 212
+          "start_line": 335,
+          "end_line": 352
         },
         {
           "kind": "class",
           "name": "XAssistedIntentAdapter",
           "signature": "class XAssistedIntentAdapter(SocialPlatformAdapter)",
           "doc": "Phase 1 zero-cost X adapter emitting a 1-click Web Intent URL.",
-          "start_line": 215,
-          "end_line": 259
+          "start_line": 355,
+          "end_line": 399
         },
         {
           "kind": "method",
           "name": "XAssistedIntentAdapter.initiate_publish",
           "signature": "async def initiate_publish(variant: VariantPayload, media: list[MediaAssetPayload], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 221,
-          "end_line": 233
+          "start_line": 361,
+          "end_line": 373
         },
         {
           "kind": "method",
           "name": "XAssistedIntentAdapter.check_status",
           "signature": "async def check_status(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 235,
-          "end_line": 242
+          "start_line": 375,
+          "end_line": 382
         },
         {
           "kind": "method",
           "name": "XAssistedIntentAdapter.finalize_publish",
           "signature": "async def finalize_publish(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 244,
-          "end_line": 251
+          "start_line": 384,
+          "end_line": 391
         },
         {
           "kind": "method",
           "name": "XAssistedIntentAdapter.fetch_metrics",
           "signature": "async def fetch_metrics(external_post_id: str, access_token: str) -> RawPlatformMetrics | None",
           "doc": "",
-          "start_line": 253,
-          "end_line": 256
+          "start_line": 393,
+          "end_line": 396
         },
         {
           "kind": "method",
           "name": "XAssistedIntentAdapter.refresh_token",
           "signature": "async def refresh_token(refresh_token: str) -> OAuthTokenBundle",
           "doc": "",
-          "start_line": 258,
-          "end_line": 259
+          "start_line": 398,
+          "end_line": 399
         }
       ]
     },
@@ -876,7 +982,7 @@
     {
       "path": "apps/api/src/sre/api/deps.py",
       "language": "python",
-      "lines": 328,
+      "lines": 348,
       "doc": "FastAPI dependencies and request-scoped workspace resolution.",
       "routes": [],
       "models": [],
@@ -886,128 +992,136 @@
           "name": "get_app_settings",
           "signature": "def get_app_settings(request: Request) -> Settings",
           "doc": "Retrieve application settings stored on app.state.",
-          "start_line": 40,
-          "end_line": 43
+          "start_line": 41,
+          "end_line": 44
         },
         {
           "kind": "function",
           "name": "get_db_session",
           "signature": "async def get_db_session(request: Request) -> AsyncIterator[AsyncSession]",
           "doc": "Yield an async database session with commit/rollback lifecycle.",
-          "start_line": 46,
-          "end_line": 55
+          "start_line": 47,
+          "end_line": 56
         },
         {
           "kind": "function",
           "name": "get_storage_client",
           "signature": "def get_storage_client(request: Request) -> StorageClientProtocol",
           "doc": "Retrieve the configured R2 storage client (or test double).",
-          "start_line": 58,
-          "end_line": 61
+          "start_line": 59,
+          "end_line": 62
         },
         {
           "kind": "function",
           "name": "get_media_service",
           "signature": "def get_media_service(settings, storage) -> MediaService",
           "doc": "Construct MediaService bound to active storage adapter and size limits.",
-          "start_line": 64,
-          "end_line": 69
+          "start_line": 65,
+          "end_line": 70
         },
         {
           "kind": "function",
           "name": "get_llm_client",
           "signature": "def get_llm_client(request: Request) -> DualLLMClient",
           "doc": "Retrieve the configured DualLLMClient (Gemini primary + Groq fallback).",
-          "start_line": 72,
-          "end_line": 75
+          "start_line": 73,
+          "end_line": 76
         },
         {
           "kind": "function",
           "name": "get_trend_service",
           "signature": "def get_trend_service(request: Request, settings: Annotated[Settings, Depends(get_app_settings)]) -> TrendService",
           "doc": "Construct TrendService using the shared async HTTP client.",
-          "start_line": 78,
-          "end_line": 86
+          "start_line": 79,
+          "end_line": 87
         },
         {
           "kind": "function",
           "name": "get_token_vault",
           "signature": "def get_token_vault(settings: Annotated[Settings, Depends(get_app_settings)]) -> TokenVault",
           "doc": "Construct AES-256-GCM TokenVault from configured active and legacy keys.",
-          "start_line": 89,
-          "end_line": 97
+          "start_line": 90,
+          "end_line": 98
         },
         {
           "kind": "function",
           "name": "get_byok_service",
           "signature": "def get_byok_service(vault: Annotated[TokenVault, Depends(get_token_vault)]) -> WorkspaceByokService",
           "doc": "Construct WorkspaceByokService backed by the AES-256-GCM TokenVault.",
-          "start_line": 100,
-          "end_line": 104
+          "start_line": 101,
+          "end_line": 105
         },
         {
           "kind": "function",
           "name": "get_plan_quota_service",
           "signature": "def get_plan_quota_service(request: Request) -> PlanQuotaService",
           "doc": "Construct PlanQuotaService backed by the application QuotaGuard.",
-          "start_line": 107,
-          "end_line": 110
+          "start_line": 108,
+          "end_line": 111
+        },
+        {
+          "kind": "function",
+          "name": "get_api_key_service",
+          "signature": "def get_api_key_service(settings: Annotated[Settings, Depends(get_app_settings)]) -> WorkspaceApiKeyService",
+          "doc": "Construct WorkspaceApiKeyService keyed with server auth secret pepper.",
+          "start_line": 114,
+          "end_line": 130
         },
         {
           "kind": "function",
           "name": "get_vault_service",
           "signature": "def get_vault_service(vault: Annotated[TokenVault, Depends(get_token_vault)]) -> SocialAccountVaultService",
           "doc": "Construct AES-256-GCM SocialAccountVaultService.",
-          "start_line": 113,
-          "end_line": 117
+          "start_line": 133,
+          "end_line": 137
         },
         {
           "kind": "function",
           "name": "get_publish_orchestrator",
           "signature": "def get_publish_orchestrator(request, settings, vault_service, storage) -> PublishOrchestrator",
           "doc": "Construct PublishOrchestrator backed by active social adapter registry and Vault.",
-          "start_line": 120,
-          "end_line": 134
+          "start_line": 140,
+          "end_line": 154
         },
         {
           "kind": "function",
           "name": "get_oauth_service",
           "signature": "def get_oauth_service(request, settings, vault_service) -> OAuthService",
           "doc": "Construct PKCE-hardened OAuthService.",
-          "start_line": 137,
-          "end_line": 148
+          "start_line": 157,
+          "end_line": 168
         },
         {
           "kind": "function",
           "name": "get_analytics_service",
           "signature": "def get_analytics_service(request, vault_service, llm_client) -> AnalyticsService",
           "doc": "Construct AnalyticsService for normalized scoring and style promotion.",
-          "start_line": 151,
-          "end_line": 162
+          "start_line": 171,
+          "end_line": 182
         },
         {
           "kind": "function",
           "name": "get_current_workspace_id",
           "signature": "async def get_current_workspace_id(session, settings, authorization, x_workspace_id) -> uuid.UUID",
           "doc": "Resolve and verify tenant workspace_id via signed JWT or dev X-Workspace-Id header.",
-          "start_line": 165,
-          "end_line": 280
+          "start_line": 185,
+          "end_line": 300
         },
         {
           "kind": "function",
           "name": "get_workspace_llm_client",
           "signature": "async def get_workspace_llm_client(request, settings, workspace_id, session, byok_service, default_llm_client) -> DualLLMClient",
           "doc": "Resolve a workspace-scoped DualLLMClient, preferring decrypted BYOK keys when set.",
-          "start_line": 283,
-          "end_line": 315
+          "start_line": 303,
+          "end_line": 335
         },
         {
           "kind": "function",
           "name": "get_post_service",
           "signature": "def get_post_service(llm_client, trend_service) -> PostService",
           "doc": "Construct PostService wired with ReachOptimizer, StyleMemory, and TrendService.",
-          "start_line": 318,
-          "end_line": 328
+          "start_line": 338,
+          "end_line": 348
         }
       ]
     },
@@ -1111,9 +1225,100 @@
       ]
     },
     {
+      "path": "apps/api/src/sre/api/routes/api_keys.py",
+      "language": "python",
+      "lines": 134,
+      "doc": "Workspace-scoped MCP API key management routes (HMAC-SHA256 hashed at rest).",
+      "routes": [
+        {
+          "method": "GET",
+          "path": "/v1/workspaces/api-keys",
+          "handler": "list_workspace_api_keys",
+          "file": "apps/api/src/sre/api/routes/api_keys.py",
+          "start_line": 68,
+          "end_line": 82
+        },
+        {
+          "method": "POST",
+          "path": "/v1/workspaces/api-keys",
+          "handler": "create_workspace_api_key",
+          "file": "apps/api/src/sre/api/routes/api_keys.py",
+          "start_line": 86,
+          "end_line": 113
+        },
+        {
+          "method": "DELETE",
+          "path": "/v1/workspaces/api-keys/{key_id}",
+          "handler": "revoke_workspace_api_key",
+          "file": "apps/api/src/sre/api/routes/api_keys.py",
+          "start_line": 117,
+          "end_line": 134
+        }
+      ],
+      "models": [],
+      "symbols": [
+        {
+          "kind": "class",
+          "name": "CreateApiKeyRequest",
+          "signature": "class CreateApiKeyRequest(BaseModel)",
+          "doc": "Request payload for minting a scoped workspace API key.",
+          "start_line": 25,
+          "end_line": 30
+        },
+        {
+          "kind": "class",
+          "name": "ApiKeyResponse",
+          "signature": "class ApiKeyResponse(BaseModel)",
+          "doc": "Non-secret API key metadata (never exposes key_hash or raw token).",
+          "start_line": 33,
+          "end_line": 44
+        },
+        {
+          "kind": "class",
+          "name": "CreateApiKeyResponse",
+          "signature": "class CreateApiKeyResponse(ApiKeyResponse)",
+          "doc": "One-time response including the plaintext `api_key` upon minting.",
+          "start_line": 47,
+          "end_line": 50
+        },
+        {
+          "kind": "function",
+          "name": "_to_response",
+          "signature": "def _to_response(summary: ApiKeySummary) -> ApiKeyResponse",
+          "doc": "",
+          "start_line": 53,
+          "end_line": 64
+        },
+        {
+          "kind": "function",
+          "name": "list_workspace_api_keys",
+          "signature": "async def list_workspace_api_keys(response, workspace_id, session, api_key_service) -> list[ApiKeyResponse]",
+          "doc": "List scoped MCP/agent API keys for the authenticated workspace.",
+          "start_line": 68,
+          "end_line": 82
+        },
+        {
+          "kind": "function",
+          "name": "create_workspace_api_key",
+          "signature": "async def create_workspace_api_key(payload, response, workspace_id, session, api_key_service) -> CreateApiKeyResponse",
+          "doc": "Mint a new scoped API key (defaults to read+draft). Raw key is returned once.",
+          "start_line": 86,
+          "end_line": 113
+        },
+        {
+          "kind": "function",
+          "name": "revoke_workspace_api_key",
+          "signature": "async def revoke_workspace_api_key(key_id, response, workspace_id, session, api_key_service) -> ApiKeyResponse",
+          "doc": "Immediately revoke a workspace API key.",
+          "start_line": 117,
+          "end_line": 134
+        }
+      ]
+    },
+    {
       "path": "apps/api/src/sre/api/routes/billing.py",
       "language": "python",
-      "lines": 394,
+      "lines": 407,
       "doc": "HMAC-SHA256 verified subscription billing webhooks (LemonSqueezy & Razorpay).",
       "routes": [
         {
@@ -1121,16 +1326,16 @@
           "path": "/v1/billing/webhooks/lemonsqueezy",
           "handler": "lemonsqueezy_webhook",
           "file": "apps/api/src/sre/api/routes/billing.py",
-          "start_line": 271,
-          "end_line": 328
+          "start_line": 272,
+          "end_line": 329
         },
         {
           "method": "POST",
           "path": "/v1/billing/webhooks/razorpay",
           "handler": "razorpay_webhook",
           "file": "apps/api/src/sre/api/routes/billing.py",
-          "start_line": 332,
-          "end_line": 394
+          "start_line": 333,
+          "end_line": 407
         }
       ],
       "models": [],
@@ -1140,88 +1345,88 @@
           "name": "BillingWebhookResponse",
           "signature": "class BillingWebhookResponse(BaseModel)",
           "doc": "Deterministic acknowledgement payload returned to billing providers.",
-          "start_line": 73,
-          "end_line": 82
+          "start_line": 74,
+          "end_line": 83
         },
         {
           "kind": "function",
           "name": "compute_hmac_sha256_hex",
           "signature": "def compute_hmac_sha256_hex(secret: str, raw_body: bytes) -> str",
           "doc": "Compute lowercase hexadecimal HMAC-SHA256 signature over raw payload bytes.",
-          "start_line": 85,
-          "end_line": 87
+          "start_line": 86,
+          "end_line": 88
         },
         {
           "kind": "function",
           "name": "_extract_secret_str",
           "signature": "def _extract_secret_str(value: object) -> str",
           "doc": "",
-          "start_line": 90,
-          "end_line": 95
+          "start_line": 91,
+          "end_line": 96
         },
         {
           "kind": "function",
           "name": "_resolve_webhook_secret",
           "signature": "def _resolve_webhook_secret(request: Request, *, state_attr: str, env_var: str) -> str",
           "doc": "Resolve webhook signing secret from app.state, optional Settings field, or env.",
-          "start_line": 98,
-          "end_line": 110
+          "start_line": 99,
+          "end_line": 111
         },
         {
           "kind": "function",
           "name": "_verify_signed_json_payload",
           "signature": "def _verify_signed_json_payload(*, provider: str, secret: str, signature_header: str | None, raw_body: bytes) -> dict[str, Any]",
           "doc": "Fail-closed HMAC-SHA256 verification on raw request bytes before JSON decoding.",
-          "start_line": 113,
-          "end_line": 153
+          "start_line": 114,
+          "end_line": 154
         },
         {
           "kind": "function",
           "name": "_normalize_plan_tier",
           "signature": "def _normalize_plan_tier(*, explicit_tier: object, fallback_hints: tuple[object, ...]) -> str",
           "doc": "Normalize explicit or inferred tier name into 'free' | 'pro' | 'agency'.",
-          "start_line": 156,
-          "end_line": 185
+          "start_line": 157,
+          "end_line": 186
         },
         {
           "kind": "function",
           "name": "_parse_workspace_uuid",
           "signature": "def _parse_workspace_uuid(raw_workspace_id: object) -> uuid.UUID",
           "doc": "",
-          "start_line": 188,
-          "end_line": 200
+          "start_line": 189,
+          "end_line": 201
         },
         {
           "kind": "function",
           "name": "_apply_workspace_plan_tier",
           "signature": "async def _apply_workspace_plan_tier(session, *, provider, event_name, raw_workspace_id, target_tier) -> BillingWebhookResponse",
           "doc": "Idempotently update Workspace.plan_tier and return structured acknowledgement.",
-          "start_line": 203,
-          "end_line": 263
+          "start_line": 204,
+          "end_line": 264
         },
         {
           "kind": "function",
           "name": "_as_dict",
           "signature": "def _as_dict(value: object) -> dict[str, Any]",
           "doc": "",
-          "start_line": 266,
-          "end_line": 267
+          "start_line": 267,
+          "end_line": 268
         },
         {
           "kind": "function",
           "name": "lemonsqueezy_webhook",
           "signature": "async def lemonsqueezy_webhook(request, session, x_signature) -> BillingWebhookResponse",
           "doc": "Verify LemonSqueezy HMAC-SHA256 webhook and update Workspace.plan_tier idempotently.",
-          "start_line": 271,
-          "end_line": 328
+          "start_line": 272,
+          "end_line": 329
         },
         {
           "kind": "function",
           "name": "razorpay_webhook",
           "signature": "async def razorpay_webhook(request, session, x_razorpay_signature) -> BillingWebhookResponse",
           "doc": "Verify Razorpay HMAC-SHA256 webhook and update Workspace.plan_tier idempotently.",
-          "start_line": 332,
-          "end_line": 394
+          "start_line": 333,
+          "end_line": 407
         }
       ]
     },
@@ -1461,7 +1666,7 @@
     {
       "path": "apps/api/src/sre/api/routes/media.py",
       "language": "python",
-      "lines": 206,
+      "lines": 216,
       "doc": "Direct-to-R2 presigned upload and verification routes.",
       "routes": [
         {
@@ -1469,40 +1674,40 @@
           "path": "/v1/media/presign",
           "handler": "presign_media_upload",
           "file": "apps/api/src/sre/api/routes/media.py",
-          "start_line": 41,
-          "end_line": 70
+          "start_line": 42,
+          "end_line": 71
         },
         {
           "method": "POST",
           "path": "/v1/media/{asset_id}/complete",
           "handler": "complete_media_upload",
           "file": "apps/api/src/sre/api/routes/media.py",
-          "start_line": 74,
-          "end_line": 101
+          "start_line": 75,
+          "end_line": 111
         },
         {
           "method": "POST",
           "path": "/v1/media/{asset_id}/transcribe",
           "handler": "transcribe_media_asset",
           "file": "apps/api/src/sre/api/routes/media.py",
-          "start_line": 105,
-          "end_line": 146
+          "start_line": 115,
+          "end_line": 156
         },
         {
           "method": "PUT",
           "path": "/v1/media/local/{object_key:path}",
           "handler": "put_local_media_object",
           "file": "apps/api/src/sre/api/routes/media.py",
-          "start_line": 159,
-          "end_line": 185
+          "start_line": 169,
+          "end_line": 195
         },
         {
           "method": "GET",
           "path": "/v1/media/local/{object_key:path}",
           "handler": "get_local_media_object",
           "file": "apps/api/src/sre/api/routes/media.py",
-          "start_line": 189,
-          "end_line": 206
+          "start_line": 199,
+          "end_line": 216
         }
       ],
       "models": [],
@@ -1512,48 +1717,48 @@
           "name": "presign_media_upload",
           "signature": "async def presign_media_upload(payload, workspace_id, session, media_service) -> PresignMediaResponse",
           "doc": "Issue a short-lived R2 presigned PUT URL and record a pending media asset.",
-          "start_line": 41,
-          "end_line": 70
+          "start_line": 42,
+          "end_line": 71
         },
         {
           "kind": "function",
           "name": "complete_media_upload",
-          "signature": "async def complete_media_upload(asset_id, workspace_id, session, media_service) -> CompleteMediaResponse",
+          "signature": "async def complete_media_upload(asset_id, workspace_id, session, media_service, payload) -> CompleteMediaResponse",
           "doc": "Verify object existence in Cloudflare R2 and mark asset ready for publishing.",
-          "start_line": 74,
-          "end_line": 101
+          "start_line": 75,
+          "end_line": 111
         },
         {
           "kind": "function",
           "name": "transcribe_media_asset",
           "signature": "async def transcribe_media_asset(request, asset_id, workspace_id, session, media_service, llm_client, payload) -> TranscribeMediaResponse",
           "doc": "Run Groq whisper-large-v3-turbo to extract transcript and store .srt captions in R2.",
-          "start_line": 105,
-          "end_line": 146
+          "start_line": 115,
+          "end_line": 156
         },
         {
           "kind": "function",
           "name": "_require_local_storage",
           "signature": "def _require_local_storage(storage: StorageClientProtocol) -> LocalDiskStorageClient",
           "doc": "",
-          "start_line": 149,
-          "end_line": 155
+          "start_line": 159,
+          "end_line": 165
         },
         {
           "kind": "function",
           "name": "put_local_media_object",
           "signature": "async def put_local_media_object(object_key, request, settings, storage, exp, sig) -> dict[str, object]",
           "doc": "Receive signed direct PUT uploads when STORAGE_BACKEND=local in development.",
-          "start_line": 159,
-          "end_line": 185
+          "start_line": 169,
+          "end_line": 195
         },
         {
           "kind": "function",
           "name": "get_local_media_object",
           "signature": "async def get_local_media_object(object_key, storage, exp, sig) -> Response",
           "doc": "Serve signed local dev media objects without exposing arbitrary paths.",
-          "start_line": 189,
-          "end_line": 206
+          "start_line": 199,
+          "end_line": 216
         }
       ]
     },
@@ -1707,7 +1912,7 @@
     {
       "path": "apps/api/src/sre/api/routes/posts.py",
       "language": "python",
-      "lines": 280,
+      "lines": 388,
       "doc": "Post preparation, variant editing, publishing, and execution routes.",
       "routes": [
         {
@@ -1715,64 +1920,88 @@
           "path": "/v1/posts",
           "handler": "list_posts",
           "file": "apps/api/src/sre/api/routes/posts.py",
-          "start_line": 77,
-          "end_line": 85
+          "start_line": 90,
+          "end_line": 106
+        },
+        {
+          "method": "POST",
+          "path": "/v1/posts/batch-schedule",
+          "handler": "batch_schedule_posts",
+          "file": "apps/api/src/sre/api/routes/posts.py",
+          "start_line": 110,
+          "end_line": 135
         },
         {
           "method": "POST",
           "path": "/v1/posts/prepare",
           "handler": "prepare_post",
           "file": "apps/api/src/sre/api/routes/posts.py",
-          "start_line": 89,
-          "end_line": 124
+          "start_line": 139,
+          "end_line": 174
         },
         {
           "method": "GET",
           "path": "/v1/posts/{post_id}",
           "handler": "get_post",
           "file": "apps/api/src/sre/api/routes/posts.py",
-          "start_line": 128,
-          "end_line": 139
+          "start_line": 178,
+          "end_line": 189
         },
         {
           "method": "PATCH",
           "path": "/v1/posts/{post_id}/variants/{platform}",
           "handler": "update_variant",
           "file": "apps/api/src/sre/api/routes/posts.py",
-          "start_line": 143,
-          "end_line": 170
+          "start_line": 193,
+          "end_line": 224
         },
         {
           "method": "PATCH",
           "path": "/v1/posts/{post_id}/variants/id/{variant_id}",
           "handler": "update_variant_by_id",
           "file": "apps/api/src/sre/api/routes/posts.py",
-          "start_line": 174,
-          "end_line": 201
+          "start_line": 228,
+          "end_line": 259
         },
         {
           "method": "POST",
           "path": "/v1/posts/{post_id}/publish",
           "handler": "publish_post",
           "file": "apps/api/src/sre/api/routes/posts.py",
-          "start_line": 205,
-          "end_line": 238
+          "start_line": 263,
+          "end_line": 298
+        },
+        {
+          "method": "PATCH",
+          "path": "/v1/posts/{post_id}/schedule",
+          "handler": "reschedule_post",
+          "file": "apps/api/src/sre/api/routes/posts.py",
+          "start_line": 302,
+          "end_line": 325
+        },
+        {
+          "method": "DELETE",
+          "path": "/v1/posts/{post_id}/schedule",
+          "handler": "unschedule_post",
+          "file": "apps/api/src/sre/api/routes/posts.py",
+          "start_line": 329,
+          "end_line": 346
         },
         {
           "method": "POST",
           "path": "/v1/posts/variants/{variant_id}/step",
           "handler": "step_variant_execution",
           "file": "apps/api/src/sre/api/routes/posts.py",
-          "start_line": 242,
-          "end_line": 255
+          "start_line": 350,
+          "end_line": 363
         },
         {
           "method": "POST",
           "path": "/v1/posts/variants/{variant_id}/retry",
           "handler": "retry_variant_execution",
           "file": "apps/api/src/sre/api/routes/posts.py",
-          "start_line": 259,
-          "end_line": 280
+          "start_line": 367,
+          "end_line": 388
         }
       ],
       "models": [],
@@ -1782,80 +2011,104 @@
           "name": "_to_variant_response",
           "signature": "def _to_variant_response(variant: PostVariant) -> VariantResponse",
           "doc": "",
-          "start_line": 40,
-          "end_line": 59
+          "start_line": 44,
+          "end_line": 72
         },
         {
           "kind": "function",
           "name": "_to_post_response",
           "signature": "def _to_post_response(post: Post) -> PostReviewResponse",
           "doc": "",
-          "start_line": 62,
-          "end_line": 73
+          "start_line": 75,
+          "end_line": 86
         },
         {
           "kind": "function",
           "name": "list_posts",
-          "signature": "async def list_posts(workspace_id, session, post_service, limit) -> list[PostReviewResponse]",
+          "signature": "async def list_posts(workspace_id, session, post_service, limit, scheduled_from, scheduled_to) -> list[PostReviewResponse]",
           "doc": "List workspace posts and per-platform states ordered newest-first.",
-          "start_line": 77,
-          "end_line": 85
+          "start_line": 90,
+          "end_line": 106
+        },
+        {
+          "kind": "function",
+          "name": "batch_schedule_posts",
+          "signature": "async def batch_schedule_posts(payload, workspace_id, session, post_service) -> list[PostReviewResponse]",
+          "doc": "Atomically validate and schedule 1..50 posts (all-or-nothing).",
+          "start_line": 110,
+          "end_line": 135
         },
         {
           "kind": "function",
           "name": "prepare_post",
           "signature": "async def prepare_post(payload, workspace_id, session, post_service, plan_quota) -> PostReviewResponse",
           "doc": "Create a post and run compatibility/mode preparation across target platforms.",
-          "start_line": 89,
-          "end_line": 124
+          "start_line": 139,
+          "end_line": 174
         },
         {
           "kind": "function",
           "name": "get_post",
           "signature": "async def get_post(post_id, workspace_id, session, post_service) -> PostReviewResponse",
           "doc": "Fetch a post and its per-platform variants.",
-          "start_line": 128,
-          "end_line": 139
+          "start_line": 178,
+          "end_line": 189
         },
         {
           "kind": "function",
           "name": "update_variant",
           "signature": "async def update_variant(post_id, platform, payload, workspace_id, session, post_service) -> VariantResponse",
           "doc": "Edit a single platform variant and re-validate compatibility rules.",
-          "start_line": 143,
-          "end_line": 170
+          "start_line": 193,
+          "end_line": 224
         },
         {
           "kind": "function",
           "name": "update_variant_by_id",
           "signature": "async def update_variant_by_id(post_id, variant_id, payload, workspace_id, session, post_service) -> VariantResponse",
           "doc": "Edit a specific account variant by ID and re-validate compatibility rules.",
-          "start_line": 174,
-          "end_line": 201
+          "start_line": 228,
+          "end_line": 259
         },
         {
           "kind": "function",
           "name": "publish_post",
           "signature": "async def publish_post(post_id, payload, workspace_id, session, post_service, orchestrator) -> PostReviewResponse",
           "doc": "Schedule (or immediately run) enabled variants cleanly with idempotency keys.",
-          "start_line": 205,
-          "end_line": 238
+          "start_line": 263,
+          "end_line": 298
+        },
+        {
+          "kind": "function",
+          "name": "reschedule_post",
+          "signature": "async def reschedule_post(post_id, payload, workspace_id, session, post_service) -> PostReviewResponse",
+          "doc": "Reschedule a draft, scheduled, or failed post to a future UTC timestamp.",
+          "start_line": 302,
+          "end_line": 325
+        },
+        {
+          "kind": "function",
+          "name": "unschedule_post",
+          "signature": "async def unschedule_post(post_id, workspace_id, session, post_service) -> PostReviewResponse",
+          "doc": "Move SCHEDULED variants cleanly back to DRAFT while protecting in-flight runs.",
+          "start_line": 329,
+          "end_line": 346
         },
         {
           "kind": "function",
           "name": "step_variant_execution",
           "signature": "async def step_variant_execution(variant_id, workspace_id, session, orchestrator) -> VariantResponse",
           "doc": "Advance an async scheduled/pending variant (invoked by durable job worker).",
-          "start_line": 242,
-          "end_line": 255
+          "start_line": 350,
+          "end_line": 363
         },
         {
           "kind": "function",
           "name": "retry_variant_execution",
           "signature": "async def retry_variant_execution(variant_id, workspace_id, session, post_service, orchestrator, payload) -> VariantResponse",
           "doc": "Safely retry a failed variant with UNKNOWN_OUTCOME double-post protection.",
-          "start_line": 259,
-          "end_line": 280
+          "start_line": 367,
+          "end_line": 388
         }
       ]
     },
@@ -1953,7 +2206,7 @@
     {
       "path": "apps/api/src/sre/api/schemas.py",
       "language": "python",
-      "lines": 263,
+      "lines": 301,
       "doc": "Pydantic v2 request and response contracts for API endpoints.",
       "routes": [],
       "models": [],
@@ -1992,170 +2245,202 @@
         },
         {
           "kind": "class",
+          "name": "CompleteMediaRequest",
+          "signature": "class CompleteMediaRequest(BaseModel)",
+          "doc": "Optional client-probed video/image dimensions and duration recorded on upload completion.",
+          "start_line": 44,
+          "end_line": 49
+        },
+        {
+          "kind": "class",
           "name": "CompleteMediaResponse",
           "signature": "class CompleteMediaResponse(BaseModel)",
           "doc": "Confirmed R2 media asset metadata.",
-          "start_line": 44,
-          "end_line": 52
+          "start_line": 52,
+          "end_line": 63
         },
         {
           "kind": "class",
           "name": "PreparePostRequest",
           "signature": "class PreparePostRequest(BaseModel)",
           "doc": "Request to create a Post and prepare per-platform Pre-Flight variants.",
-          "start_line": 55,
-          "end_line": 65
+          "start_line": 66,
+          "end_line": 76
         },
         {
           "kind": "class",
           "name": "UpdateVariantRequest",
           "signature": "class UpdateVariantRequest(BaseModel)",
           "doc": "Per-platform Pre-Flight override payload.",
-          "start_line": 68,
-          "end_line": 75
+          "start_line": 79,
+          "end_line": 90
         },
         {
           "kind": "class",
           "name": "PublishPostRequest",
           "signature": "class PublishPostRequest(BaseModel)",
           "doc": "Schedule or immediately trigger publishing for a prepared post.",
-          "start_line": 78,
-          "end_line": 82
+          "start_line": 93,
+          "end_line": 97
+        },
+        {
+          "kind": "class",
+          "name": "ReschedulePostRequest",
+          "signature": "class ReschedulePostRequest(BaseModel)",
+          "doc": "Move a draft, scheduled, or failed post to a new future UTC slot.",
+          "start_line": 100,
+          "end_line": 103
+        },
+        {
+          "kind": "class",
+          "name": "BatchScheduleItem",
+          "signature": "class BatchScheduleItem(BaseModel)",
+          "doc": "Single post-to-slot assignment inside an atomic batch schedule request.",
+          "start_line": 106,
+          "end_line": 110
+        },
+        {
+          "kind": "class",
+          "name": "BatchScheduleRequest",
+          "signature": "class BatchScheduleRequest(BaseModel)",
+          "doc": "Atomic batch scheduling payload for 1..50 posts.",
+          "start_line": 113,
+          "end_line": 116
         },
         {
           "kind": "class",
           "name": "RetryVariantRequest",
           "signature": "class RetryVariantRequest(BaseModel)",
           "doc": "Retry payload for failed variants with double-post safety guard.",
-          "start_line": 85,
-          "end_line": 88
+          "start_line": 119,
+          "end_line": 122
         },
         {
           "kind": "class",
           "name": "VariantResponse",
           "signature": "class VariantResponse(BaseModel)",
           "doc": "Pre-Flight Review Card per-platform variant summary.",
-          "start_line": 91,
-          "end_line": 111
+          "start_line": 125,
+          "end_line": 149
         },
         {
           "kind": "class",
           "name": "PostReviewResponse",
           "signature": "class PostReviewResponse(BaseModel)",
           "doc": "Unified Pre-Flight Review Card response.",
-          "start_line": 114,
-          "end_line": 125
+          "start_line": 152,
+          "end_line": 163
         },
         {
           "kind": "class",
           "name": "TranscribeMediaRequest",
           "signature": "class TranscribeMediaRequest(BaseModel)",
           "doc": "Optional transcription request options.",
-          "start_line": 128,
-          "end_line": 131
+          "start_line": 166,
+          "end_line": 169
         },
         {
           "kind": "class",
           "name": "TranscribeMediaResponse",
           "signature": "class TranscribeMediaResponse(BaseModel)",
           "doc": "Whisper transcription output stored alongside the media asset.",
-          "start_line": 134,
-          "end_line": 141
+          "start_line": 172,
+          "end_line": 179
         },
         {
           "kind": "class",
           "name": "OAuthStartResponse",
           "signature": "class OAuthStartResponse(BaseModel)",
           "doc": "Authorization redirect URL and one-time state token.",
-          "start_line": 144,
-          "end_line": 149
+          "start_line": 182,
+          "end_line": 187
         },
         {
           "kind": "class",
           "name": "SocialAccountResponse",
           "signature": "class SocialAccountResponse(BaseModel)",
           "doc": "Public summary of an encrypted connected social account (zero token leakage).",
-          "start_line": 152,
-          "end_line": 161
+          "start_line": 190,
+          "end_line": 199
         },
         {
           "kind": "class",
           "name": "IngestMetricsRequest",
           "signature": "class IngestMetricsRequest(BaseModel)",
           "doc": "Manual or webhook-fed raw platform metrics snapshot.",
-          "start_line": 164,
-          "end_line": 174
+          "start_line": 202,
+          "end_line": 212
         },
         {
           "kind": "class",
           "name": "MetricSnapshotResponse",
           "signature": "class MetricSnapshotResponse(BaseModel)",
           "doc": "Persisted normalized performance snapshot.",
-          "start_line": 177,
-          "end_line": 190
+          "start_line": 215,
+          "end_line": 228
         },
         {
           "kind": "class",
           "name": "PlatformOverviewResponse",
           "signature": "class PlatformOverviewResponse(BaseModel)",
           "doc": "Per-platform metrics rollup.",
-          "start_line": 193,
-          "end_line": 204
+          "start_line": 231,
+          "end_line": 242
         },
         {
           "kind": "class",
           "name": "StructurePatternResponse",
           "signature": "class StructurePatternResponse(BaseModel)",
           "doc": "Empirical performance grouped by hook and post format.",
-          "start_line": 207,
-          "end_line": 214
+          "start_line": 245,
+          "end_line": 252
         },
         {
           "kind": "class",
           "name": "AnalyticsOverviewResponse",
           "signature": "class AnalyticsOverviewResponse(BaseModel)",
           "doc": "Closed-loop workspace reach overview and winning structure leaderboard.",
-          "start_line": 217,
-          "end_line": 222
+          "start_line": 255,
+          "end_line": 260
         },
         {
           "kind": "class",
           "name": "IngestTrendsRequest",
           "signature": "class IngestTrendsRequest(BaseModel)",
           "doc": "Optional overrides for ingesting free YouTube or RSS trend signals.",
-          "start_line": 225,
-          "end_line": 232
+          "start_line": 263,
+          "end_line": 270
         },
         {
           "kind": "class",
           "name": "TrendSignalResponse",
           "signature": "class TrendSignalResponse(BaseModel)",
           "doc": "Persisted trend hook pattern.",
-          "start_line": 235,
-          "end_line": 244
+          "start_line": 273,
+          "end_line": 282
         },
         {
           "kind": "class",
           "name": "BootstrapWorkspaceRequest",
           "signature": "class BootstrapWorkspaceRequest(BaseModel)",
           "doc": "Idempotent solo workspace bootstrap payload for Phase 1 setup.",
-          "start_line": 247,
-          "end_line": 253
+          "start_line": 285,
+          "end_line": 291
         },
         {
           "kind": "class",
           "name": "WorkspaceSummaryResponse",
           "signature": "class WorkspaceSummaryResponse(BaseModel)",
           "doc": "Workspace summary and active social connections (zero token exposure).",
-          "start_line": 256,
-          "end_line": 263
+          "start_line": 294,
+          "end_line": 301
         }
       ]
     },
     {
       "path": "apps/api/src/sre/core/config.py",
       "language": "python",
-      "lines": 105,
+      "lines": 128,
       "doc": "Application configuration loaded from environment variables.",
       "routes": [],
       "models": [],
@@ -2166,30 +2451,38 @@
           "signature": "class Settings(BaseSettings)",
           "doc": "Typed runtime settings with strict defaults for zero-cost Phase 1.",
           "start_line": 14,
-          "end_line": 99
+          "end_line": 122
         },
         {
           "kind": "method",
           "name": "Settings._split_hosts",
           "signature": "def _split_hosts(value: str | list[str]) -> list[str]",
           "doc": "",
-          "start_line": 91,
-          "end_line": 99
+          "start_line": 98,
+          "end_line": 108
+        },
+        {
+          "kind": "method",
+          "name": "Settings._split_origins",
+          "signature": "def _split_origins(value: str | list[str]) -> list[str]",
+          "doc": "",
+          "start_line": 112,
+          "end_line": 122
         },
         {
           "kind": "function",
           "name": "get_settings",
           "signature": "def get_settings() -> Settings",
           "doc": "Return cached Settings instance.",
-          "start_line": 103,
-          "end_line": 105
+          "start_line": 126,
+          "end_line": 128
         }
       ]
     },
     {
       "path": "apps/api/src/sre/core/logging.py",
       "language": "python",
-      "lines": 82,
+      "lines": 85,
       "doc": "Structured JSON logging with correlation context and secret redaction.",
       "routes": [],
       "models": [],
@@ -2199,32 +2492,32 @@
           "name": "redact_value",
           "signature": "def redact_value(value: Any) -> Any",
           "doc": "Recursively scrub sensitive credentials from structured log fields.",
-          "start_line": 31,
-          "end_line": 46
+          "start_line": 33,
+          "end_line": 49
         },
         {
           "kind": "class",
           "name": "JsonFormatter",
           "signature": "class JsonFormatter(logging.Formatter)",
           "doc": "Emit single-line JSON logs with correlation IDs and scrubbed secrets.",
-          "start_line": 49,
-          "end_line": 72
+          "start_line": 52,
+          "end_line": 75
         },
         {
           "kind": "method",
           "name": "JsonFormatter.format",
           "signature": "def format(record: logging.LogRecord) -> str",
           "doc": "",
-          "start_line": 52,
-          "end_line": 72
+          "start_line": 55,
+          "end_line": 75
         },
         {
           "kind": "function",
           "name": "configure_logging",
           "signature": "def configure_logging(level: str) -> None",
           "doc": "Configure root logger to emit structured JSON.",
-          "start_line": 75,
-          "end_line": 82
+          "start_line": 78,
+          "end_line": 85
         }
       ]
     },
@@ -2451,7 +2744,7 @@
     {
       "path": "apps/api/src/sre/db/models.py",
       "language": "python",
-      "lines": 352,
+      "lines": 383,
       "doc": "Multi-tenant relational + pgvector ORM schema aligned with RFC-001.",
       "routes": [],
       "models": [
@@ -2572,6 +2865,8 @@
             "adapted_text",
             "title",
             "alt_text",
+            "cover_asset_id",
+            "thumb_offset_ms",
             "structure_tags",
             "compatibility",
             "scheduled_for",
@@ -2590,7 +2885,7 @@
           ],
           "path": "apps/api/src/sre/db/models.py",
           "start_line": 206,
-          "end_line": 261
+          "end_line": 270
         },
         {
           "table": "post_metrics",
@@ -2612,8 +2907,8 @@
             "normalized_score"
           ],
           "path": "apps/api/src/sre/db/models.py",
-          "start_line": 264,
-          "end_line": 299
+          "start_line": 273,
+          "end_line": 308
         },
         {
           "table": "style_memory",
@@ -2628,8 +2923,8 @@
             "created_at"
           ],
           "path": "apps/api/src/sre/db/models.py",
-          "start_line": 302,
-          "end_line": 332
+          "start_line": 311,
+          "end_line": 341
         },
         {
           "table": "trend_signals",
@@ -2645,8 +2940,26 @@
             "captured_at"
           ],
           "path": "apps/api/src/sre/db/models.py",
-          "start_line": 335,
-          "end_line": 352
+          "start_line": 344,
+          "end_line": 361
+        },
+        {
+          "table": "workspace_api_keys",
+          "class": "WorkspaceApiKey",
+          "columns": [
+            "id",
+            "workspace_id",
+            "name",
+            "key_prefix",
+            "key_hash",
+            "last_used_at",
+            "expires_at",
+            "revoked_at",
+            "created_at"
+          ],
+          "path": "apps/api/src/sre/db/models.py",
+          "start_line": 364,
+          "end_line": 383
         }
       ],
       "symbols": [
@@ -2736,31 +3049,39 @@
           "signature": "class PostVariant(Base)",
           "doc": "Per-account copy, compatibility checks, and idempotent publish state.",
           "start_line": 206,
-          "end_line": 261
+          "end_line": 270
         },
         {
           "kind": "class",
           "name": "PostMetric",
           "signature": "class PostMetric(Base)",
           "doc": "Time-series analytics snapshots and normalized reach scores.",
-          "start_line": 264,
-          "end_line": 299
+          "start_line": 273,
+          "end_line": 308
         },
         {
           "kind": "class",
           "name": "StyleMemory",
           "signature": "class StyleMemory(Base)",
           "doc": "Top-performing historical post embeddings for voice-grounded RAG.",
-          "start_line": 302,
-          "end_line": 332
+          "start_line": 311,
+          "end_line": 341
         },
         {
           "kind": "class",
           "name": "TrendSignal",
           "signature": "class TrendSignal(Base)",
           "doc": "Free, legal trend and hook-pattern signals (YouTube mostPopular, RSS, Reddit).",
-          "start_line": 335,
-          "end_line": 352
+          "start_line": 344,
+          "end_line": 361
+        },
+        {
+          "kind": "class",
+          "name": "WorkspaceApiKey",
+          "signature": "class WorkspaceApiKey(Base)",
+          "doc": "Scoped workspace API key for MCP and agent automation (HMAC-SHA256 hashed at rest).",
+          "start_line": 364,
+          "end_line": 383
         }
       ]
     },
@@ -2793,7 +3114,7 @@
     {
       "path": "apps/api/src/sre/main.py",
       "language": "python",
-      "lines": 195,
+      "lines": 246,
       "doc": "FastAPI application factory with structured logging, lifespan, and routers.",
       "routes": [],
       "models": [],
@@ -2803,8 +3124,318 @@
           "name": "create_app",
           "signature": "def create_app(*, settings, storage_override, redis_override, social_http_client_override, external_http_client_override, enforce_r2_readiness) -> FastAPI",
           "doc": "Build and configure the FastAPI application instance.",
+          "start_line": 42,
+          "end_line": 243
+        }
+      ]
+    },
+    {
+      "path": "apps/api/src/sre/mcp/cli.py",
+      "language": "python",
+      "lines": 165,
+      "doc": "Local stdio MCP entrypoint for Claude Desktop, Cursor, and local agent clients.",
+      "routes": [],
+      "models": [],
+      "symbols": [
+        {
+          "kind": "function",
+          "name": "_configure_stderr_logging",
+          "signature": "def _configure_stderr_logging(level: str) -> None",
+          "doc": "Route structured logs strictly to stderr so stdout remains clean JSON-RPC for stdio MCP.",
+          "start_line": 32,
+          "end_line": 39
+        },
+        {
+          "kind": "function",
+          "name": "_build_storage",
+          "signature": "def _build_storage(settings: Settings) -> StorageClientProtocol",
+          "doc": "",
+          "start_line": 42,
+          "end_line": 67
+        },
+        {
+          "kind": "function",
+          "name": "run_stdio_server",
+          "signature": "async def run_stdio_server(*, raw_api_key: str | None, settings: Settings | None) -> None",
+          "doc": "Authenticate via SRE_MCP_API_KEY and serve Social Reach Engine tools over stdio.",
+          "start_line": 70,
+          "end_line": 156
+        },
+        {
+          "kind": "function",
+          "name": "main",
+          "signature": "def main() -> None",
+          "doc": "CLI entrypoint for `python -m sre.mcp.cli`.",
+          "start_line": 159,
+          "end_line": 161
+        }
+      ]
+    },
+    {
+      "path": "apps/api/src/sre/mcp/security.py",
+      "language": "python",
+      "lines": 356,
+      "doc": "Defense-in-depth ASGI security middleware, tenant ContextVars, and Host/Origin checks for MCP.",
+      "routes": [],
+      "models": [],
+      "symbols": [
+        {
+          "kind": "class",
+          "name": "McpAuthorizationError",
+          "signature": "class McpAuthorizationError(Exception)",
+          "doc": "Raised when an MCP tool/resource call lacks valid authentication or required scope.",
+          "start_line": 28,
+          "end_line": 34
+        },
+        {
+          "kind": "method",
+          "name": "McpAuthorizationError.__init__",
+          "signature": "def __init__(code: str, message: str) -> None",
+          "doc": "",
+          "start_line": 31,
+          "end_line": 34
+        },
+        {
+          "kind": "class",
+          "name": "McpAuthContext",
+          "signature": "class McpAuthContext",
+          "doc": "Verified tenant identity and granted scopes for the active MCP invocation.",
           "start_line": 38,
+          "end_line": 45
+        },
+        {
+          "kind": "function",
+          "name": "require_mcp_auth",
+          "signature": "def require_mcp_auth(required_scope: str) -> McpAuthContext",
+          "doc": "Enforce server-side tenant binding and scope authorization for every MCP call.",
+          "start_line": 53,
+          "end_line": 63
+        },
+        {
+          "kind": "function",
+          "name": "build_api_key_service",
+          "signature": "def build_api_key_service(settings: Settings) -> WorkspaceApiKeyService",
+          "doc": "Construct WorkspaceApiKeyService with server HMAC pepper matching REST auth.",
+          "start_line": 66,
+          "end_line": 74
+        },
+        {
+          "kind": "function",
+          "name": "_extract_host_entries",
+          "signature": "def _extract_host_entries(url_value: str) -> list[str]",
+          "doc": "",
+          "start_line": 77,
+          "end_line": 85
+        },
+        {
+          "kind": "function",
+          "name": "_extract_origin_entry",
+          "signature": "def _extract_origin_entry(url_value: str) -> str | None",
+          "doc": "",
+          "start_line": 88,
+          "end_line": 92
+        },
+        {
+          "kind": "function",
+          "name": "build_transport_security_settings",
+          "signature": "def build_transport_security_settings(settings: Settings) -> TransportSecuritySettings",
+          "doc": "Build strict Host and Origin allowlists preventing DNS rebinding and CSRF probes.",
+          "start_line": 95,
+          "end_line": 151
+        },
+        {
+          "kind": "function",
+          "name": "_matches_allowlist",
+          "signature": "def _matches_allowlist(value: str, allowlist: list[str]) -> bool",
+          "doc": "",
+          "start_line": 154,
+          "end_line": 164
+        },
+        {
+          "kind": "function",
+          "name": "_send_json_error",
+          "signature": "async def _send_json_error(send, *, status_code, error, detail, extra_headers) -> None",
+          "doc": "",
+          "start_line": 167,
+          "end_line": 184
+        },
+        {
+          "kind": "function",
+          "name": "_get_header",
+          "signature": "def _get_header(scope: Scope, target_name: bytes) -> str | None",
+          "doc": "",
+          "start_line": 187,
           "end_line": 192
+        },
+        {
+          "kind": "class",
+          "name": "McpSecurityMiddleware",
+          "signature": "class McpSecurityMiddleware",
+          "doc": "ASGI security gate wrapping the mounted Streamable HTTP MCP sub-application.",
+          "start_line": 195,
+          "end_line": 349
+        },
+        {
+          "kind": "method",
+          "name": "McpSecurityMiddleware.__init__",
+          "signature": "def __init__(app, *, settings, transport_security, session_factory_provider, quota_guard_provider) -> None",
+          "doc": "",
+          "start_line": 206,
+          "end_line": 219
+        },
+        {
+          "kind": "function",
+          "name": "sanitize_mcp_exception",
+          "signature": "def sanitize_mcp_exception(exc: Exception) -> dict[str, Any]",
+          "doc": "Convert internal exceptions into safe structured error dictionaries.",
+          "start_line": 352,
+          "end_line": 356
+        }
+      ]
+    },
+    {
+      "path": "apps/api/src/sre/mcp/server.py",
+      "language": "python",
+      "lines": 995,
+      "doc": "Thin, service-delegated MCP server exposing Social Reach Engine tools and resources.",
+      "routes": [],
+      "models": [],
+      "symbols": [
+        {
+          "kind": "class",
+          "name": "McpRuntime",
+          "signature": "class McpRuntime",
+          "doc": "Live backend dependencies resolved dynamically from app.state or local CLI bootstrap.",
+          "start_line": 61,
+          "end_line": 70
+        },
+        {
+          "kind": "function",
+          "name": "_tool_error",
+          "signature": "def _tool_error(code: str, message: str) -> ToolError",
+          "doc": "",
+          "start_line": 73,
+          "end_line": 74
+        },
+        {
+          "kind": "function",
+          "name": "_resource_error",
+          "signature": "def _resource_error(code: str, message: str) -> ResourceError",
+          "doc": "",
+          "start_line": 77,
+          "end_line": 78
+        },
+        {
+          "kind": "function",
+          "name": "_parse_uuid",
+          "signature": "def _parse_uuid(value: str, *, field_name: str) -> uuid.UUID",
+          "doc": "",
+          "start_line": 81,
+          "end_line": 85
+        },
+        {
+          "kind": "function",
+          "name": "_parse_mode",
+          "signature": "def _parse_mode(value: str) -> UserMode",
+          "doc": "",
+          "start_line": 88,
+          "end_line": 95
+        },
+        {
+          "kind": "function",
+          "name": "_parse_platform",
+          "signature": "def _parse_platform(value: str) -> PlatformKind",
+          "doc": "",
+          "start_line": 98,
+          "end_line": 105
+        },
+        {
+          "kind": "function",
+          "name": "_build_token_vault",
+          "signature": "def _build_token_vault(settings: Settings) -> TokenVault",
+          "doc": "",
+          "start_line": 108,
+          "end_line": 113
+        },
+        {
+          "kind": "function",
+          "name": "_resolve_workspace_llm",
+          "signature": "async def _resolve_workspace_llm(runtime: McpRuntime, session: AsyncSession, *, workspace_id: uuid.UUID) -> DualLLMClient",
+          "doc": "",
+          "start_line": 116,
+          "end_line": 135
+        },
+        {
+          "kind": "function",
+          "name": "_build_post_service",
+          "signature": "def _build_post_service(runtime: McpRuntime, llm_client: DualLLMClient) -> PostService",
+          "doc": "",
+          "start_line": 138,
+          "end_line": 148
+        },
+        {
+          "kind": "function",
+          "name": "_format_variant",
+          "signature": "def _format_variant(variant: PostVariant) -> dict[str, Any]",
+          "doc": "",
+          "start_line": 151,
+          "end_line": 179
+        },
+        {
+          "kind": "function",
+          "name": "_format_post",
+          "signature": "def _format_post(post: Post) -> dict[str, Any]",
+          "doc": "",
+          "start_line": 182,
+          "end_line": 192
+        },
+        {
+          "kind": "function",
+          "name": "_format_account",
+          "signature": "def _format_account(account: SocialAccount) -> dict[str, Any]",
+          "doc": "",
+          "start_line": 195,
+          "end_line": 206
+        },
+        {
+          "kind": "function",
+          "name": "_authorize_and_verify",
+          "signature": "async def _authorize_and_verify(runtime: McpRuntime, session: AsyncSession, *, required_scope: str) -> McpAuthContext",
+          "doc": "Enforce scope check and, for stdio sessions, re-verify key revocation/expiry.",
+          "start_line": 209,
+          "end_line": 237
+        },
+        {
+          "kind": "function",
+          "name": "_fetch_accounts_payload",
+          "signature": "async def _fetch_accounts_payload(runtime: McpRuntime, *, required_scope: str) -> dict[str, Any]",
+          "doc": "",
+          "start_line": 240,
+          "end_line": 250
+        },
+        {
+          "kind": "function",
+          "name": "_fetch_analytics_payload",
+          "signature": "async def _fetch_analytics_payload(runtime: McpRuntime, *, window_days: int, required_scope: str) -> dict[str, Any]",
+          "doc": "",
+          "start_line": 253,
+          "end_line": 295
+        },
+        {
+          "kind": "function",
+          "name": "_fetch_trends_payload",
+          "signature": "async def _fetch_trends_payload(runtime: McpRuntime, *, limit: int, required_scope: str) -> dict[str, Any]",
+          "doc": "",
+          "start_line": 298,
+          "end_line": 322
+        },
+        {
+          "kind": "function",
+          "name": "build_mcp_server",
+          "signature": "def build_mcp_server(*, runtime_provider: Callable[[], McpRuntime]) -> MCPServer",
+          "doc": "Construct the Social Reach Engine MCPServer with scoped tools and resources.",
+          "start_line": 325,
+          "end_line": 995
         }
       ]
     },
@@ -2911,6 +3542,168 @@
           "doc": "Aggregate latest horizon per variant and rank structural patterns empirically.",
           "start_line": 276,
           "end_line": 342
+        }
+      ]
+    },
+    {
+      "path": "apps/api/src/sre/services/api_keys.py",
+      "language": "python",
+      "lines": 262,
+      "doc": "Scoped workspace API key management and constant-time verification for MCP.",
+      "routes": [],
+      "models": [],
+      "symbols": [
+        {
+          "kind": "class",
+          "name": "ApiKeyError",
+          "signature": "class ApiKeyError(Exception)",
+          "doc": "Base error for workspace API key operations.",
+          "start_line": 23,
+          "end_line": 24
+        },
+        {
+          "kind": "class",
+          "name": "ApiKeyValidationError",
+          "signature": "class ApiKeyValidationError(ApiKeyError)",
+          "doc": "Raised when key creation parameters fail validation.",
+          "start_line": 27,
+          "end_line": 28
+        },
+        {
+          "kind": "class",
+          "name": "ApiKeyNotFoundError",
+          "signature": "class ApiKeyNotFoundError(ApiKeyError)",
+          "doc": "Raised when a target workspace or API key cannot be found.",
+          "start_line": 31,
+          "end_line": 32
+        },
+        {
+          "kind": "class",
+          "name": "ApiKeyAuthError",
+          "signature": "class ApiKeyAuthError(ApiKeyError)",
+          "doc": "Raised when a bearer API key is missing, malformed, revoked, or expired.",
+          "start_line": 35,
+          "end_line": 36
+        },
+        {
+          "kind": "class",
+          "name": "ApiKeySummary",
+          "signature": "class ApiKeySummary",
+          "doc": "Non-secret metadata summary for a workspace API key.",
+          "start_line": 40,
+          "end_line": 51
+        },
+        {
+          "kind": "class",
+          "name": "MintedApiKey",
+          "signature": "class MintedApiKey",
+          "doc": "Result returned exactly once upon creating a new workspace API key.",
+          "start_line": 55,
+          "end_line": 62
+        },
+        {
+          "kind": "class",
+          "name": "AuthenticatedApiKey",
+          "signature": "class AuthenticatedApiKey",
+          "doc": "Verified workspace identity and granted scopes bound to an authenticated request.",
+          "start_line": 66,
+          "end_line": 72
+        },
+        {
+          "kind": "function",
+          "name": "_utcnow",
+          "signature": "def _utcnow() -> datetime",
+          "doc": "",
+          "start_line": 75,
+          "end_line": 76
+        },
+        {
+          "kind": "function",
+          "name": "_ensure_utc",
+          "signature": "def _ensure_utc(value: datetime) -> datetime",
+          "doc": "",
+          "start_line": 79,
+          "end_line": 82
+        },
+        {
+          "kind": "function",
+          "name": "hash_api_key",
+          "signature": "def hash_api_key(raw_key: str, *, pepper: bytes) -> str",
+          "doc": "Compute keyed HMAC-SHA256 hex digest for a raw workspace API key.",
+          "start_line": 85,
+          "end_line": 87
+        },
+        {
+          "kind": "function",
+          "name": "_normalize_scopes",
+          "signature": "def _normalize_scopes(raw_scopes: list[str] | None) -> list[str]",
+          "doc": "",
+          "start_line": 90,
+          "end_line": 105
+        },
+        {
+          "kind": "function",
+          "name": "_to_summary",
+          "signature": "def _to_summary(row: WorkspaceApiKey) -> ApiKeySummary",
+          "doc": "",
+          "start_line": 108,
+          "end_line": 119
+        },
+        {
+          "kind": "class",
+          "name": "WorkspaceApiKeyService",
+          "signature": "class WorkspaceApiKeyService",
+          "doc": "Issues, lists, revokes, and verifies HMAC-SHA256 workspace API keys.",
+          "start_line": 122,
+          "end_line": 262
+        },
+        {
+          "kind": "method",
+          "name": "WorkspaceApiKeyService.__init__",
+          "signature": "def __init__(*, pepper: bytes) -> None",
+          "doc": "",
+          "start_line": 125,
+          "end_line": 128
+        },
+        {
+          "kind": "method",
+          "name": "WorkspaceApiKeyService._require_workspace",
+          "signature": "async def _require_workspace(session: AsyncSession, *, workspace_id: uuid.UUID) -> None",
+          "doc": "",
+          "start_line": 130,
+          "end_line": 135
+        },
+        {
+          "kind": "method",
+          "name": "WorkspaceApiKeyService.mint_key",
+          "signature": "async def mint_key(session, *, workspace_id, name, scopes, expires_in_days) -> MintedApiKey",
+          "doc": "Mint a new scoped workspace API key; raw token is returned only once.",
+          "start_line": 137,
+          "end_line": 190
+        },
+        {
+          "kind": "method",
+          "name": "WorkspaceApiKeyService.list_keys",
+          "signature": "async def list_keys(session: AsyncSession, *, workspace_id: uuid.UUID) -> list[ApiKeySummary]",
+          "doc": "List non-secret metadata for all API keys in a workspace.",
+          "start_line": 192,
+          "end_line": 206
+        },
+        {
+          "kind": "method",
+          "name": "WorkspaceApiKeyService.revoke_key",
+          "signature": "async def revoke_key(session: AsyncSession, *, workspace_id: uuid.UUID, key_id: uuid.UUID) -> ApiKeySummary",
+          "doc": "Soft-revoke an API key scoped strictly to the caller's workspace.",
+          "start_line": 208,
+          "end_line": 226
+        },
+        {
+          "kind": "method",
+          "name": "WorkspaceApiKeyService.authenticate_key",
+          "signature": "async def authenticate_key(session: AsyncSession, *, raw_key: str, touch_last_used: bool) -> AuthenticatedApiKey",
+          "doc": "Verify a raw Bearer API key using constant-time HMAC comparison.",
+          "start_line": 228,
+          "end_line": 262
         }
       ]
     },
@@ -3127,7 +3920,7 @@
     {
       "path": "apps/api/src/sre/services/compatibility.py",
       "language": "python",
-      "lines": 201,
+      "lines": 360,
       "doc": "Pure deterministic platform compatibility checks & Exact Mode invariant guards.",
       "routes": [],
       "models": [],
@@ -3137,48 +3930,48 @@
           "name": "MediaSpec",
           "signature": "class MediaSpec",
           "doc": "Lightweight media summary passed to deterministic compatibility rules.",
-          "start_line": 24,
-          "end_line": 37
+          "start_line": 29,
+          "end_line": 46
         },
         {
           "kind": "method",
           "name": "MediaSpec.is_video",
           "signature": "def is_video() -> bool",
           "doc": "",
-          "start_line": 32,
-          "end_line": 33
+          "start_line": 41,
+          "end_line": 42
         },
         {
           "kind": "method",
           "name": "MediaSpec.is_image",
           "signature": "def is_image() -> bool",
           "doc": "",
-          "start_line": 36,
-          "end_line": 37
+          "start_line": 45,
+          "end_line": 46
         },
         {
           "kind": "class",
           "name": "CompatibilityIssue",
           "signature": "class CompatibilityIssue",
           "doc": "Actionable error or warning surfaced on the Pre-Flight Review Card.",
-          "start_line": 41,
-          "end_line": 47
+          "start_line": 50,
+          "end_line": 56
         },
         {
           "kind": "function",
           "name": "check_platform_compatibility",
-          "signature": "def check_platform_compatibility(*, platform, text, title, media, tags) -> list[CompatibilityIssue]",
+          "signature": "def check_platform_compatibility(*, platform, text, title, media, tags, cover_mime_type, cover_byte_size, thumb_offset_ms) -> list[CompatibilityIssue]",
           "doc": "Run zero-I/O deterministic platform validation rules.",
-          "start_line": 50,
-          "end_line": 195
+          "start_line": 59,
+          "end_line": 354
         },
         {
           "kind": "function",
           "name": "assert_exact_mode_invariant",
           "signature": "def assert_exact_mode_invariant(*, mode: UserMode, raw_text: str, adapted_text: str) -> None",
           "doc": "Enforce verbatim copy preservation whenever EXACT mode is active.",
-          "start_line": 198,
-          "end_line": 201
+          "start_line": 357,
+          "end_line": 360
         }
       ]
     },
@@ -3355,7 +4148,7 @@
     {
       "path": "apps/api/src/sre/services/media.py",
       "language": "python",
-      "lines": 172,
+      "lines": 187,
       "doc": "Media upload orchestration service backed by Cloudflare R2.",
       "routes": [],
       "models": [],
@@ -3390,54 +4183,54 @@
           "signature": "class VerifiedMediaResult",
           "doc": "Response returned after verifying uploaded media in R2.",
           "start_line": 34,
-          "end_line": 42
+          "end_line": 45
         },
         {
           "kind": "class",
           "name": "MediaService",
           "signature": "class MediaService",
           "doc": "Validates media metadata, issues presigned URLs, and confirms uploads.",
-          "start_line": 45,
-          "end_line": 172
+          "start_line": 48,
+          "end_line": 187
         },
         {
           "kind": "method",
           "name": "MediaService.__init__",
           "signature": "def __init__(storage: StorageClientProtocol, *, max_upload_bytes: int) -> None",
           "doc": "",
-          "start_line": 48,
-          "end_line": 50
+          "start_line": 51,
+          "end_line": 53
         },
         {
           "kind": "method",
           "name": "MediaService.initiate_presigned_upload",
           "signature": "async def initiate_presigned_upload(session, *, workspace_id, filename, mime_type, byte_size) -> PresignMediaResult",
           "doc": "Validate upload bounds, issue R2 signed PUT URL, and persist pending asset.",
-          "start_line": 52,
-          "end_line": 92
+          "start_line": 55,
+          "end_line": 95
         },
         {
           "kind": "method",
           "name": "MediaService.complete_upload",
-          "signature": "async def complete_upload(session: AsyncSession, *, workspace_id: uuid.UUID, asset_id: uuid.UUID) -> VerifiedMediaResult",
+          "signature": "async def complete_upload(session, *, workspace_id, asset_id, width, height, duration_sec) -> VerifiedMediaResult",
           "doc": "Verify R2 object existence via HeadObject and mark MediaAsset verified.",
-          "start_line": 94,
-          "end_line": 125
+          "start_line": 97,
+          "end_line": 140
         },
         {
           "kind": "method",
           "name": "MediaService.transcribe_asset",
           "signature": "async def transcribe_asset(session, *, workspace_id, asset_id, llm_client, language) -> tuple[MediaAsset, str]",
           "doc": "Run Groq Whisper on verified audio/video media and store .srt subtitles in R2.",
-          "start_line": 127,
-          "end_line": 172
+          "start_line": 142,
+          "end_line": 187
         }
       ]
     },
     {
       "path": "apps/api/src/sre/services/oauth.py",
       "language": "python",
-      "lines": 893,
+      "lines": 975,
       "doc": "OAuth 2.0 PKCE state store, authorization URL builders, and encrypted account linking.",
       "routes": [],
       "models": [],
@@ -3624,7 +4417,7 @@
           "signature": "class OAuthService",
           "doc": "PKCE-hardened OAuth 2.0 handshake and encrypted Vault persistence.",
           "start_line": 373,
-          "end_line": 893
+          "end_line": 975
         },
         {
           "kind": "method",
@@ -3648,87 +4441,95 @@
           "signature": "async def start_oauth(*, workspace_id: uuid.UUID, platform: PlatformKind) -> tuple[str, str]",
           "doc": "Generate authorization URL, PKCE challenge, and ephemeral state token.",
           "start_line": 399,
-          "end_line": 478
+          "end_line": 494
         },
         {
           "kind": "method",
           "name": "OAuthService.handle_callback",
           "signature": "async def handle_callback(session, *, workspace_id, platform, code, state) -> SocialAccount",
           "doc": "Consume CSRF state, exchange code for tokens, fetch profile, and store encrypted.",
-          "start_line": 480,
-          "end_line": 500
+          "start_line": 496,
+          "end_line": 518
         },
         {
           "kind": "method",
           "name": "OAuthService._finish_linkedin",
           "signature": "async def _finish_linkedin(session: AsyncSession, *, record: OAuthStateRecord, code: str) -> SocialAccount",
           "doc": "",
-          "start_line": 502,
-          "end_line": 547
+          "start_line": 520,
+          "end_line": 565
         },
         {
           "kind": "method",
           "name": "OAuthService.discover_meta_targets",
           "signature": "async def discover_meta_targets(*, workspace_id: uuid.UUID, platform: PlatformKind, code: str, state: str) -> MetaDiscoveryResult",
           "doc": "Consume CSRF state, discover all managed Meta targets, and encrypt pending credentials.",
-          "start_line": 549,
-          "end_line": 594
+          "start_line": 567,
+          "end_line": 612
         },
         {
           "kind": "method",
           "name": "OAuthService._decrypt_pending_record",
           "signature": "def _decrypt_pending_record(*, record: PendingSelectionRecord, workspace_id: uuid.UUID, selection_token: str) -> list[MetaCandidateCredential]",
           "doc": "",
-          "start_line": 596,
-          "end_line": 617
+          "start_line": 614,
+          "end_line": 635
         },
         {
           "kind": "method",
           "name": "OAuthService.get_pending_meta_candidates",
           "signature": "async def get_pending_meta_candidates(*, workspace_id: uuid.UUID, selection_token: str) -> list[MetaCandidateInfo]",
           "doc": "Return safe public metadata for pending Meta targets scoped strictly to workspace_id.",
-          "start_line": 619,
-          "end_line": 644
+          "start_line": 637,
+          "end_line": 662
         },
         {
           "kind": "method",
           "name": "OAuthService.connect_selected_meta_targets",
           "signature": "async def connect_selected_meta_targets(session, *, workspace_id, selection_token, external_account_ids) -> list[SocialAccount]",
           "doc": "Validate selected Meta account IDs, consume one-time token, and upsert into vault.",
-          "start_line": 646,
-          "end_line": 705
+          "start_line": 664,
+          "end_line": 723
         },
         {
           "kind": "method",
           "name": "OAuthService._fetch_all_meta_pages",
           "signature": "async def _fetch_all_meta_pages(*, long_tok: str) -> list[dict[str, Any]]",
           "doc": "Fetch all managed Meta Pages via cursor-paginated /me/accounts (SSRF-pinned).",
-          "start_line": 707,
-          "end_line": 772
+          "start_line": 725,
+          "end_line": 790
         },
         {
           "kind": "method",
           "name": "OAuthService._exchange_meta_candidates",
           "signature": "async def _exchange_meta_candidates(*, record: OAuthStateRecord, code: str) -> list[MetaCandidateCredential]",
           "doc": "",
-          "start_line": 774,
-          "end_line": 827
+          "start_line": 792,
+          "end_line": 845
         },
         {
           "kind": "method",
           "name": "OAuthService._finish_meta",
           "signature": "async def _finish_meta(session: AsyncSession, *, record: OAuthStateRecord, code: str) -> SocialAccount",
           "doc": "",
-          "start_line": 829,
-          "end_line": 844
+          "start_line": 847,
+          "end_line": 862
         },
         {
           "kind": "method",
           "name": "OAuthService._finish_youtube",
           "signature": "async def _finish_youtube(session: AsyncSession, *, record: OAuthStateRecord, code: str) -> SocialAccount",
           "doc": "",
-          "start_line": 846,
-          "end_line": 893
+          "start_line": 864,
+          "end_line": 911
+        },
+        {
+          "kind": "method",
+          "name": "OAuthService._finish_tiktok",
+          "signature": "async def _finish_tiktok(session: AsyncSession, *, record: OAuthStateRecord, code: str) -> SocialAccount",
+          "doc": "",
+          "start_line": 913,
+          "end_line": 975
         }
       ]
     },
@@ -3825,7 +4626,7 @@
     {
       "path": "apps/api/src/sre/services/posts.py",
       "language": "python",
-      "lines": 420,
+      "lines": 666,
       "doc": "Post preparation, Exact Mode guardrails, variant editing, and publish scheduling.",
       "routes": [],
       "models": [],
@@ -3855,107 +4656,187 @@
           "end_line": 46
         },
         {
+          "kind": "class",
+          "name": "BatchScheduleEntry",
+          "signature": "class BatchScheduleEntry",
+          "doc": "Validated post_id + target UTC timestamp for atomic batch scheduling.",
+          "start_line": 75,
+          "end_line": 79
+        },
+        {
+          "kind": "function",
+          "name": "_normalize_utc",
+          "signature": "def _normalize_utc(value: datetime) -> datetime",
+          "doc": "",
+          "start_line": 82,
+          "end_line": 85
+        },
+        {
+          "kind": "function",
+          "name": "_validate_future_schedule",
+          "signature": "def _validate_future_schedule(target_time: datetime) -> None",
+          "doc": "",
+          "start_line": 88,
+          "end_line": 91
+        },
+        {
           "kind": "function",
           "name": "compute_idempotency_key",
           "signature": "def compute_idempotency_key(*, variant_id: uuid.UUID, scheduled_for: datetime) -> str",
           "doc": "Derive a deterministic SHA-256 idempotency key for a scheduled publish run.",
-          "start_line": 49,
-          "end_line": 53
+          "start_line": 94,
+          "end_line": 98
         },
         {
           "kind": "function",
           "name": "_serialize_compatibility",
           "signature": "def _serialize_compatibility(issues: list[CompatibilityIssue]) -> dict[str, list[dict[str, str | None]]]",
           "doc": "",
-          "start_line": 56,
-          "end_line": 61
+          "start_line": 101,
+          "end_line": 106
         },
         {
           "kind": "class",
           "name": "PostService",
           "signature": "class PostService",
           "doc": "Coordinates post creation, progressive-disclosure edits, and publish readiness.",
-          "start_line": 64,
-          "end_line": 420
+          "start_line": 109,
+          "end_line": 666
         },
         {
           "kind": "method",
           "name": "PostService.__init__",
           "signature": "def __init__(optimizer: ReachOptimizer | None) -> None",
           "doc": "",
-          "start_line": 67,
-          "end_line": 68
+          "start_line": 112,
+          "end_line": 113
         },
         {
           "kind": "method",
           "name": "PostService._load_ordered_media",
           "signature": "async def _load_ordered_media(session: AsyncSession, *, workspace_id: uuid.UUID, media_ids: list[uuid.UUID]) -> list[MediaAsset]",
           "doc": "",
-          "start_line": 70,
-          "end_line": 88
+          "start_line": 115,
+          "end_line": 133
         },
         {
           "kind": "method",
           "name": "PostService._get_post_media",
           "signature": "async def _get_post_media(session: AsyncSession, *, post_id: uuid.UUID) -> list[MediaAsset]",
           "doc": "",
-          "start_line": 90,
-          "end_line": 99
+          "start_line": 135,
+          "end_line": 144
         },
         {
           "kind": "method",
           "name": "PostService.prepare_post",
           "signature": "async def prepare_post(session, *, workspace_id, mode, raw_text, source_url, media_asset_ids, target_platforms, target_account_ids, made_with_ai, platform_titles) -> Post",
           "doc": "Create a draft Post and per-account/platform variants with compatibility checks.",
-          "start_line": 101,
-          "end_line": 237
+          "start_line": 146,
+          "end_line": 275
         },
         {
           "kind": "method",
           "name": "PostService.get_post",
           "signature": "async def get_post(session: AsyncSession, *, workspace_id: uuid.UUID, post_id: uuid.UUID) -> Post",
           "doc": "Load a Post and its variants strictly scoped by workspace_id.",
-          "start_line": 239,
-          "end_line": 251
+          "start_line": 277,
+          "end_line": 289
+        },
+        {
+          "kind": "method",
+          "name": "PostService._build_media_specs",
+          "signature": "def _build_media_specs(media_assets: list[MediaAsset], *, alt_override: str | None) -> list[MediaSpec]",
+          "doc": "",
+          "start_line": 291,
+          "end_line": 305
+        },
+        {
+          "kind": "method",
+          "name": "PostService._load_verified_cover",
+          "signature": "async def _load_verified_cover(session: AsyncSession, *, workspace_id: uuid.UUID, cover_asset_id: uuid.UUID) -> MediaAsset",
+          "doc": "",
+          "start_line": 307,
+          "end_line": 327
         },
         {
           "kind": "method",
           "name": "PostService.update_variant",
-          "signature": "async def update_variant(session, *, workspace_id, post_id, platform, variant_id, is_enabled, adapted_text, title, seo_keywords, alt_text) -> PostVariant",
+          "signature": "async def update_variant(session, *, workspace_id, post_id, platform, variant_id, is_enabled, adapted_text, title, seo_keywords, alt_text, cover_asset_id, clear_cover, thumb_offset_ms, clear_thumb_offset) -> PostVariant",
           "doc": "Apply single-variant edits from the Pre-Flight Review Card and re-validate rules.",
-          "start_line": 253,
-          "end_line": 320
+          "start_line": 329,
+          "end_line": 420
+        },
+        {
+          "kind": "method",
+          "name": "PostService._validate_post_for_scheduling",
+          "signature": "def _validate_post_for_scheduling(post: Post) -> list[PostVariant]",
+          "doc": "Validate mode invariants, compatibility, and in-flight state guards before scheduling.",
+          "start_line": 422,
+          "end_line": 450
+        },
+        {
+          "kind": "method",
+          "name": "PostService._apply_schedule",
+          "signature": "def _apply_schedule(post: Post, schedulable_variants: list[PostVariant], *, target_time: datetime) -> None",
+          "doc": "",
+          "start_line": 452,
+          "end_line": 467
         },
         {
           "kind": "method",
           "name": "PostService.schedule_post",
           "signature": "async def schedule_post(session, *, workspace_id, post_id, scheduled_for) -> Post",
           "doc": "Verify zero compatibility errors on enabled variants and assign idempotency keys.",
-          "start_line": 322,
-          "end_line": 372
+          "start_line": 469,
+          "end_line": 483
+        },
+        {
+          "kind": "method",
+          "name": "PostService.reschedule_post",
+          "signature": "async def reschedule_post(session, *, workspace_id, post_id, scheduled_for) -> Post",
+          "doc": "Move a draft, scheduled, or failed post to a new future UTC slot safely.",
+          "start_line": 485,
+          "end_line": 505
+        },
+        {
+          "kind": "method",
+          "name": "PostService.unschedule_post",
+          "signature": "async def unschedule_post(session: AsyncSession, *, workspace_id: uuid.UUID, post_id: uuid.UUID) -> Post",
+          "doc": "Move SCHEDULED variants cleanly back to DRAFT while protecting in-flight runs.",
+          "start_line": 507,
+          "end_line": 540
+        },
+        {
+          "kind": "method",
+          "name": "PostService.batch_schedule_posts",
+          "signature": "async def batch_schedule_posts(session: AsyncSession, *, workspace_id: uuid.UUID, entries: list[BatchScheduleEntry]) -> list[Post]",
+          "doc": "Atomically validate and schedule 1..50 posts (all-or-nothing, zero partial commits).",
+          "start_line": 542,
+          "end_line": 605
         },
         {
           "kind": "method",
           "name": "PostService.list_posts",
-          "signature": "async def list_posts(session: AsyncSession, *, workspace_id: uuid.UUID, limit: int) -> list[Post]",
-          "doc": "Return workspace posts ordered newest-first with variant summaries.",
-          "start_line": 374,
-          "end_line": 385
+          "signature": "async def list_posts(session, *, workspace_id, limit, scheduled_from, scheduled_to) -> list[Post]",
+          "doc": "Return workspace posts ordered newest-first with optional UTC schedule window.",
+          "start_line": 607,
+          "end_line": 631
         },
         {
           "kind": "method",
           "name": "PostService.retry_variant",
           "signature": "async def retry_variant(session, *, workspace_id, variant_id, orchestrator, allow_unknown_override) -> PostVariant",
           "doc": "Safely retry a failed variant while guarding UNKNOWN_OUTCOME double-posts.",
-          "start_line": 387,
-          "end_line": 420
+          "start_line": 633,
+          "end_line": 666
         }
       ]
     },
     {
       "path": "apps/api/src/sre/services/publisher.py",
       "language": "python",
-      "lines": 272,
+      "lines": 313,
       "doc": "Idempotent publish orchestrator driving the two-phase variant state machine.",
       "routes": [],
       "models": [],
@@ -3966,7 +4847,7 @@
           "signature": "class PublishOrchestrator",
           "doc": "Executes variant publishing safely with DB-committed arming before non-idempotent writes.",
           "start_line": 41,
-          "end_line": 272
+          "end_line": 313
         },
         {
           "kind": "method",
@@ -3990,23 +4871,31 @@
           "signature": "async def _load_media_payloads(session: AsyncSession, *, post_id: uuid.UUID) -> list[MediaAssetPayload]",
           "doc": "",
           "start_line": 72,
-          "end_line": 103
+          "end_line": 111
+        },
+        {
+          "kind": "method",
+          "name": "PublishOrchestrator._load_cover_metadata",
+          "signature": "async def _load_cover_metadata(session: AsyncSession, *, workspace_id: uuid.UUID, cover_asset_id: uuid.UUID | None) -> tuple[str | None, str | None, int | None]",
+          "doc": "",
+          "start_line": 113,
+          "end_line": 137
         },
         {
           "kind": "method",
           "name": "PublishOrchestrator._apply_result",
           "signature": "def _apply_result(variant: PostVariant, result: PublishStepResult) -> None",
           "doc": "",
-          "start_line": 105,
-          "end_line": 118
+          "start_line": 139,
+          "end_line": 152
         },
         {
           "kind": "method",
           "name": "PublishOrchestrator.execute_variant",
           "signature": "async def execute_variant(session: AsyncSession, *, workspace_id: uuid.UUID, variant_id: uuid.UUID, max_steps: int) -> PostVariant",
           "doc": "Advance a variant through the publish state machine safely and idempotently.",
-          "start_line": 120,
-          "end_line": 272
+          "start_line": 154,
+          "end_line": 313
         }
       ]
     },
@@ -4173,7 +5062,7 @@
     {
       "path": "apps/web/src/app/data-deletion/page.tsx",
       "language": "typescript",
-      "lines": 105,
+      "lines": 112,
       "next_route": "/data-deletion",
       "imports": [
         "next",
@@ -4210,7 +5099,7 @@
           "signature": "DataDeletionPage()",
           "exported": true,
           "start_line": 9,
-          "end_line": 104
+          "end_line": 111
         }
       ]
     },
@@ -4292,46 +5181,59 @@
     {
       "path": "apps/web/src/app/page.tsx",
       "language": "typescript",
-      "lines": 890,
+      "lines": 19,
       "next_route": "/",
       "imports": [
-        "next/link",
-        "react",
-        "next/navigation",
-        "lucide-react",
-        "@/components/AnalyticsView",
-        "@/components/ByokSettingsModal",
-        "@/components/ComposeWorkbench",
-        "@/components/PlatformIcon",
-        "@/components/PreFlightReviewCard",
-        "@/components/QueueView",
-        "@/lib/api",
-        "@/lib/supabaseAuth",
-        "@/lib/types"
+        "next",
+        "@/components/LandingPage"
       ],
       "symbols": [
         {
-          "kind": "component_or_fn",
-          "name": "StudioApp",
-          "signature": "StudioApp()",
-          "exported": false,
-          "start_line": 34,
-          "end_line": 875
+          "kind": "const_object",
+          "name": "metadata",
+          "signature": "const metadata",
+          "exported": true,
+          "start_line": 4,
+          "end_line": 14
+        },
+        {
+          "kind": "method",
+          "name": "metadata.title",
+          "signature": "metadata.title()",
+          "exported": true,
+          "start_line": 5,
+          "end_line": 5
+        },
+        {
+          "kind": "method",
+          "name": "metadata.description",
+          "signature": "metadata.description()",
+          "exported": true,
+          "start_line": 6,
+          "end_line": 7
+        },
+        {
+          "kind": "method",
+          "name": "metadata.openGraph",
+          "signature": "metadata.openGraph()",
+          "exported": true,
+          "start_line": 8,
+          "end_line": 13
         },
         {
           "kind": "component_or_fn",
           "name": "HomePage",
           "signature": "HomePage()",
           "exported": true,
-          "start_line": 877,
-          "end_line": 889
+          "start_line": 16,
+          "end_line": 18
         }
       ]
     },
     {
       "path": "apps/web/src/app/privacy/page.tsx",
       "language": "typescript",
-      "lines": 115,
+      "lines": 120,
       "next_route": "/privacy",
       "imports": [
         "next",
@@ -4368,14 +5270,59 @@
           "signature": "PrivacyPolicyPage()",
           "exported": true,
           "start_line": 9,
-          "end_line": 114
+          "end_line": 119
+        }
+      ]
+    },
+    {
+      "path": "apps/web/src/app/studio/page.tsx",
+      "language": "typescript",
+      "lines": 24,
+      "next_route": "/studio",
+      "imports": [
+        "next",
+        "react",
+        "@/components/StudioWorkspace"
+      ],
+      "symbols": [
+        {
+          "kind": "const_object",
+          "name": "metadata",
+          "signature": "const metadata",
+          "exported": true,
+          "start_line": 5,
+          "end_line": 9
+        },
+        {
+          "kind": "method",
+          "name": "metadata.title",
+          "signature": "metadata.title()",
+          "exported": true,
+          "start_line": 6,
+          "end_line": 6
+        },
+        {
+          "kind": "method",
+          "name": "metadata.description",
+          "signature": "metadata.description()",
+          "exported": true,
+          "start_line": 7,
+          "end_line": 8
+        },
+        {
+          "kind": "component_or_fn",
+          "name": "StudioPage",
+          "signature": "StudioPage()",
+          "exported": true,
+          "start_line": 11,
+          "end_line": 23
         }
       ]
     },
     {
       "path": "apps/web/src/app/terms/page.tsx",
       "language": "typescript",
-      "lines": 94,
+      "lines": 97,
       "next_route": "/terms",
       "imports": [
         "next",
@@ -4412,7 +5359,7 @@
           "signature": "TermsOfServicePage()",
           "exported": true,
           "start_line": 9,
-          "end_line": 93
+          "end_line": 96
         }
       ]
     },
@@ -4446,14 +5393,54 @@
       ]
     },
     {
+      "path": "apps/web/src/components/BatchScheduleModal.tsx",
+      "language": "typescript",
+      "lines": 571,
+      "next_route": null,
+      "imports": [
+        "react",
+        "lucide-react",
+        "@/components/PlatformIcon",
+        "@/lib/calendar",
+        "@/lib/types"
+      ],
+      "symbols": [
+        {
+          "kind": "interface",
+          "name": "BatchScheduleModalProps",
+          "signature": "interface BatchScheduleModalProps",
+          "exported": false,
+          "start_line": 24,
+          "end_line": 31
+        },
+        {
+          "kind": "function",
+          "name": "getTomorrowLocalKey",
+          "signature": "getTomorrowLocalKey()",
+          "exported": false,
+          "start_line": 40,
+          "end_line": 44
+        },
+        {
+          "kind": "component_or_fn",
+          "name": "BatchScheduleModal",
+          "signature": "BatchScheduleModal({\n  isOpen,\n  posts,\n  isSubmitting,\n  onClose,\n  onSubmitBatch,\n  onOpenInReview,\n})",
+          "exported": true,
+          "start_line": 46,
+          "end_line": 570
+        }
+      ]
+    },
+    {
       "path": "apps/web/src/components/ByokSettingsModal.tsx",
       "language": "typescript",
-      "lines": 500,
+      "lines": 602,
       "next_route": null,
       "imports": [
         "react",
         "lucide-react",
         "@/lib/api",
+        "@/lib/checkout",
         "@/lib/types"
       ],
       "symbols": [
@@ -4462,44 +5449,37 @@
           "name": "ByokSettingsModalProps",
           "signature": "interface ByokSettingsModalProps",
           "exported": false,
-          "start_line": 8,
-          "end_line": 14
-        },
-        {
-          "kind": "function",
-          "name": "buildProCheckoutUrl",
-          "signature": "buildProCheckoutUrl(baseUrl, workspaceId)",
-          "exported": false,
-          "start_line": 42,
-          "end_line": 54
+          "start_line": 14,
+          "end_line": 22
         },
         {
           "kind": "function",
           "name": "getPlanTierMeta",
           "signature": "getPlanTierMeta(planTier)",
           "exported": false,
-          "start_line": 56,
-          "end_line": 67
+          "start_line": 24,
+          "end_line": 42
         },
         {
           "kind": "component_or_fn",
           "name": "ByokSettingsModal",
-          "signature": "ByokSettingsModal({\n  isOpen,\n  workspaceId,\n  workspaceName,\n  onClose,\n  onUpdated,\n})",
+          "signature": "ByokSettingsModal({\n  isOpen,\n  workspaceId,\n  workspaceName,\n  initialUpgradeTier = null,\n  userEmail = null,\n  onClose,\n  onUpdated,\n})",
           "exported": true,
-          "start_line": 69,
-          "end_line": 499
+          "start_line": 44,
+          "end_line": 601
         }
       ]
     },
     {
       "path": "apps/web/src/components/ComposeWorkbench.tsx",
       "language": "typescript",
-      "lines": 528,
+      "lines": 541,
       "next_route": null,
       "imports": [
         "react",
         "lucide-react",
         "@/components/PlatformIcon",
+        "@/components/ShortFormPackagingPanel",
         "@/lib/types"
       ],
       "symbols": [
@@ -4508,16 +5488,119 @@
           "name": "ComposeWorkbenchProps",
           "signature": "interface ComposeWorkbenchProps",
           "exported": false,
-          "start_line": 41,
-          "end_line": 58
+          "start_line": 43,
+          "end_line": 60
         },
         {
           "kind": "component_or_fn",
           "name": "ComposeWorkbench",
           "signature": "ComposeWorkbench({\n  accounts,\n  uploadedMedia,\n  isUploading,\n  isTranscribingId,\n  isPreparing,\n  onUploadFile,\n  onTranscribeAsset,\n  onPreparePost,\n})",
           "exported": true,
-          "start_line": 60,
-          "end_line": 527
+          "start_line": 62,
+          "end_line": 540
+        }
+      ]
+    },
+    {
+      "path": "apps/web/src/components/LandingPage.tsx",
+      "language": "typescript",
+      "lines": 769,
+      "next_route": null,
+      "imports": [
+        "next/link",
+        "react",
+        "lucide-react",
+        "@/components/PlatformIcon",
+        "@/lib/checkout",
+        "@/lib/types"
+      ],
+      "symbols": [
+        {
+          "kind": "type",
+          "name": "ProofTabId",
+          "signature": "type ProofTabId",
+          "exported": false,
+          "start_line": 21,
+          "end_line": 21
+        },
+        {
+          "kind": "component_or_fn",
+          "name": "LandingPage",
+          "signature": "LandingPage()",
+          "exported": true,
+          "start_line": 79,
+          "end_line": 768
+        }
+      ]
+    },
+    {
+      "path": "apps/web/src/components/McpKeysModal.tsx",
+      "language": "typescript",
+      "lines": 826,
+      "next_route": null,
+      "imports": [
+        "react",
+        "lucide-react",
+        "@/lib/api",
+        "@/lib/mcpConfig",
+        "@/lib/types"
+      ],
+      "symbols": [
+        {
+          "kind": "interface",
+          "name": "McpKeysModalProps",
+          "signature": "interface McpKeysModalProps",
+          "exported": false,
+          "start_line": 24,
+          "end_line": 30
+        },
+        {
+          "kind": "interface",
+          "name": "NewlyMintedSecret",
+          "signature": "interface NewlyMintedSecret",
+          "exported": false,
+          "start_line": 32,
+          "end_line": 36
+        },
+        {
+          "kind": "type",
+          "name": "KeyStatusKind",
+          "signature": "type KeyStatusKind",
+          "exported": false,
+          "start_line": 45,
+          "end_line": 45
+        },
+        {
+          "kind": "function",
+          "name": "resolveKeyStatus",
+          "signature": "resolveKeyStatus(item)",
+          "exported": false,
+          "start_line": 47,
+          "end_line": 53
+        },
+        {
+          "kind": "function",
+          "name": "formatDateCompact",
+          "signature": "formatDateCompact(iso)",
+          "exported": false,
+          "start_line": 55,
+          "end_line": 64
+        },
+        {
+          "kind": "function",
+          "name": "copyTextSafe",
+          "signature": "copyTextSafe(text)",
+          "exported": false,
+          "start_line": 66,
+          "end_line": 90
+        },
+        {
+          "kind": "component_or_fn",
+          "name": "McpKeysModal",
+          "signature": "McpKeysModal({\n  isOpen,\n  workspaceId,\n  workspaceName,\n  onClose,\n  onUpdated,\n})",
+          "exported": true,
+          "start_line": 92,
+          "end_line": 825
         }
       ]
     },
@@ -4691,13 +5774,14 @@
     {
       "path": "apps/web/src/components/PreFlightReviewCard.tsx",
       "language": "typescript",
-      "lines": 652,
+      "lines": 672,
       "next_route": null,
       "imports": [
         "react",
         "lucide-react",
         "@/components/NativePreviewMockup",
         "@/components/PlatformIcon",
+        "@/components/ShortFormPackagingPanel",
         "@/lib/types"
       ],
       "symbols": [
@@ -4706,28 +5790,31 @@
           "name": "PreFlightReviewCardProps",
           "signature": "interface PreFlightReviewCardProps",
           "exported": false,
-          "start_line": 25,
-          "end_line": 42
+          "start_line": 26,
+          "end_line": 49
         },
         {
           "kind": "component_or_fn",
           "name": "PreFlightReviewCard",
-          "signature": "PreFlightReviewCard({\n  post,\n  workspaceName,\n  accounts = [],\n  uploadedMedia,\n  isBusy,\n  onUpdateVariant,\n  onPublish,\n})",
+          "signature": "PreFlightReviewCard({\n  post,\n  workspaceName,\n  accounts = [],\n  uploadedMedia,\n  localVideoFile = null,\n  isBusy,\n  onUploadCoverImage,\n  onUpdateVariant,\n  onPublish,\n})",
           "exported": true,
-          "start_line": 92,
-          "end_line": 651
+          "start_line": 99,
+          "end_line": 671
         }
       ]
     },
     {
       "path": "apps/web/src/components/QueueView.tsx",
       "language": "typescript",
-      "lines": 281,
+      "lines": 382,
       "next_route": null,
       "imports": [
         "react",
         "lucide-react",
+        "@/components/BatchScheduleModal",
         "@/components/PlatformIcon",
+        "@/components/ScheduleCalendarView",
+        "@/lib/calendar",
         "@/lib/types"
       ],
       "symbols": [
@@ -4736,39 +5823,174 @@
           "name": "QueueViewProps",
           "signature": "interface QueueViewProps",
           "exported": false,
-          "start_line": 8,
-          "end_line": 16
+          "start_line": 25,
+          "end_line": 37
         },
         {
           "kind": "type",
           "name": "FilterMode",
           "signature": "type FilterMode",
           "exported": false,
-          "start_line": 18,
-          "end_line": 18
+          "start_line": 39,
+          "end_line": 39
+        },
+        {
+          "kind": "type",
+          "name": "QueueViewMode",
+          "signature": "type QueueViewMode",
+          "exported": false,
+          "start_line": 40,
+          "end_line": 40
         },
         {
           "kind": "function",
           "name": "statusTone",
           "signature": "statusTone(status)",
           "exported": false,
-          "start_line": 20,
-          "end_line": 67
+          "start_line": 42,
+          "end_line": 89
         },
         {
           "kind": "component_or_fn",
           "name": "QueueView",
-          "signature": "QueueView({\n  posts,\n  isLoading,\n  retryingVariantId,\n  onRefresh,\n  onOpenInReview,\n  onRetryVariant,\n  onGoCompose,\n})",
+          "signature": "QueueView({\n  posts,\n  isLoading,\n  retryingVariantId,\n  isMutatingSchedule,\n  onRefresh,\n  onOpenInReview,\n  onRetryVariant,\n  onReschedulePost,\n  onUnschedulePost,\n  onBatchSchedulePosts,\n  onGoCompose,\n})",
           "exported": true,
-          "start_line": 69,
-          "end_line": 280
+          "start_line": 91,
+          "end_line": 381
+        }
+      ]
+    },
+    {
+      "path": "apps/web/src/components/ScheduleCalendarView.tsx",
+      "language": "typescript",
+      "lines": 841,
+      "next_route": null,
+      "imports": [
+        "react",
+        "lucide-react",
+        "@/components/PlatformIcon",
+        "@/lib/calendar",
+        "@/lib/types"
+      ],
+      "symbols": [
+        {
+          "kind": "interface",
+          "name": "ScheduleCalendarViewProps",
+          "signature": "interface ScheduleCalendarViewProps",
+          "exported": false,
+          "start_line": 39,
+          "end_line": 49
+        },
+        {
+          "kind": "function",
+          "name": "stateBadgeStyle",
+          "signature": "stateBadgeStyle(state)",
+          "exported": false,
+          "start_line": 54,
+          "end_line": 93
+        },
+        {
+          "kind": "component_or_fn",
+          "name": "ScheduleCalendarView",
+          "signature": "ScheduleCalendarView({\n  posts,\n  retryingVariantId,\n  isMutatingSchedule,\n  onReschedulePost,\n  onUnschedulePost,\n  onOpenInReview,\n  onRetryVariant,\n  onOpenBatchModal,\n  onGoCompose,\n})",
+          "exported": true,
+          "start_line": 95,
+          "end_line": 840
+        }
+      ]
+    },
+    {
+      "path": "apps/web/src/components/ShortFormPackagingPanel.tsx",
+      "language": "typescript",
+      "lines": 355,
+      "next_route": null,
+      "imports": [
+        "react",
+        "lucide-react",
+        "@/lib/videoPackaging",
+        "@/lib/types"
+      ],
+      "symbols": [
+        {
+          "kind": "interface",
+          "name": "ShortFormVideoReadoutProps",
+          "signature": "interface ShortFormVideoReadoutProps",
+          "exported": false,
+          "start_line": 22,
+          "end_line": 26
+        },
+        {
+          "kind": "component_or_fn",
+          "name": "ShortFormVideoReadout",
+          "signature": "ShortFormVideoReadout({\n  media,\n  isTranscribing,\n  onTranscribe,\n})",
+          "exported": true,
+          "start_line": 31,
+          "end_line": 108
+        },
+        {
+          "kind": "interface",
+          "name": "VariantPackagingControlsProps",
+          "signature": "interface VariantPackagingControlsProps",
+          "exported": false,
+          "start_line": 110,
+          "end_line": 125
+        },
+        {
+          "kind": "component_or_fn",
+          "name": "VariantPackagingControls",
+          "signature": "VariantPackagingControls({\n  variant,\n  videoMedia,\n  localVideoFile,\n  isBusy,\n  onUploadCoverImage,\n  onUpdateVariant,\n})",
+          "exported": true,
+          "start_line": 130,
+          "end_line": 354
+        }
+      ]
+    },
+    {
+      "path": "apps/web/src/components/StudioWorkspace.tsx",
+      "language": "typescript",
+      "lines": 1106,
+      "next_route": null,
+      "imports": [
+        "next/link",
+        "react",
+        "next/navigation",
+        "lucide-react",
+        "@/components/AnalyticsView",
+        "@/components/ByokSettingsModal",
+        "@/components/ComposeWorkbench",
+        "@/components/McpKeysModal",
+        "@/components/PlatformIcon",
+        "@/components/PreFlightReviewCard",
+        "@/components/QueueView",
+        "@/lib/api",
+        "@/lib/checkout",
+        "@/lib/videoPackaging",
+        "@/lib/supabaseAuth",
+        "@/lib/types"
+      ],
+      "symbols": [
+        {
+          "kind": "function",
+          "name": "stripStudioQueryParams",
+          "signature": "stripStudioQueryParams(keysToDelete)",
+          "exported": false,
+          "start_line": 44,
+          "end_line": 58
+        },
+        {
+          "kind": "component_or_fn",
+          "name": "StudioWorkspace",
+          "signature": "StudioWorkspace()",
+          "exported": true,
+          "start_line": 60,
+          "end_line": 1105
         }
       ]
     },
     {
       "path": "apps/web/src/lib/api.ts",
       "language": "typescript",
-      "lines": 368,
+      "lines": 460,
       "next_route": null,
       "imports": [
         "./types"
@@ -4776,219 +5998,624 @@
       "symbols": [
         {
           "kind": "function",
+          "name": "getApiBaseUrl",
+          "signature": "getApiBaseUrl()",
+          "exported": true,
+          "start_line": 23,
+          "end_line": 25
+        },
+        {
+          "kind": "function",
           "name": "getStoredAuthToken",
           "signature": "getStoredAuthToken()",
           "exported": true,
-          "start_line": 20,
-          "end_line": 23
+          "start_line": 29,
+          "end_line": 32
         },
         {
           "kind": "function",
           "name": "setStoredAuthToken",
           "signature": "setStoredAuthToken(token)",
           "exported": true,
-          "start_line": 25,
-          "end_line": 32
+          "start_line": 34,
+          "end_line": 41
         },
         {
           "kind": "class",
           "name": "ApiError",
           "signature": "class ApiError",
           "exported": true,
-          "start_line": 34,
-          "end_line": 41
+          "start_line": 43,
+          "end_line": 50
         },
         {
           "kind": "function",
           "name": "requestJson",
           "signature": "requestJson(path, options)",
           "exported": false,
-          "start_line": 43,
-          "end_line": 82
+          "start_line": 52,
+          "end_line": 91
         },
         {
           "kind": "const_object",
           "name": "apiClient",
           "signature": "const apiClient",
           "exported": true,
-          "start_line": 84,
-          "end_line": 367
+          "start_line": 93,
+          "end_line": 459
         },
         {
           "kind": "method",
           "name": "apiClient.bootstrapWorkspace",
           "signature": "apiClient.bootstrapWorkspace()",
           "exported": true,
-          "start_line": 85,
-          "end_line": 94
+          "start_line": 94,
+          "end_line": 103
         },
         {
           "kind": "method",
           "name": "apiClient.createSession",
           "signature": "apiClient.createSession()",
           "exported": true,
-          "start_line": 96,
-          "end_line": 113
+          "start_line": 105,
+          "end_line": 122
         },
         {
           "kind": "method",
           "name": "apiClient.disconnectAccount",
           "signature": "apiClient.disconnectAccount()",
           "exported": true,
-          "start_line": 115,
-          "end_line": 120
+          "start_line": 124,
+          "end_line": 129
         },
         {
           "kind": "method",
           "name": "apiClient.getByokSettings",
           "signature": "apiClient.getByokSettings()",
           "exported": true,
-          "start_line": 122,
-          "end_line": 126
+          "start_line": 131,
+          "end_line": 135
         },
         {
           "kind": "method",
           "name": "apiClient.updateByokSettings",
           "signature": "apiClient.updateByokSettings()",
           "exported": true,
-          "start_line": 128,
-          "end_line": 137
+          "start_line": 137,
+          "end_line": 146
         },
         {
           "kind": "method",
           "name": "apiClient.clearByokSettings",
           "signature": "apiClient.clearByokSettings()",
           "exported": true,
-          "start_line": 139,
-          "end_line": 144
+          "start_line": 148,
+          "end_line": 153
         },
         {
           "kind": "method",
           "name": "apiClient.startOAuth",
           "signature": "apiClient.startOAuth()",
           "exported": true,
-          "start_line": 146,
-          "end_line": 151
+          "start_line": 155,
+          "end_line": 160
         },
         {
           "kind": "method",
           "name": "apiClient.completeOAuthCallback",
           "signature": "apiClient.completeOAuthCallback()",
           "exported": true,
-          "start_line": 153,
-          "end_line": 161
+          "start_line": 162,
+          "end_line": 170
         },
         {
           "kind": "method",
           "name": "apiClient.discoverMetaOAuth",
           "signature": "apiClient.discoverMetaOAuth()",
           "exported": true,
-          "start_line": 163,
-          "end_line": 173
+          "start_line": 172,
+          "end_line": 182
         },
         {
           "kind": "method",
           "name": "apiClient.selectMetaAccounts",
           "signature": "apiClient.selectMetaAccounts()",
           "exported": true,
-          "start_line": 175,
-          "end_line": 188
+          "start_line": 184,
+          "end_line": 197
         },
         {
           "kind": "method",
           "name": "apiClient.uploadMediaDirect",
           "signature": "apiClient.uploadMediaDirect()",
           "exported": true,
-          "start_line": 190,
-          "end_line": 228
+          "start_line": 199,
+          "end_line": 249
         },
         {
           "kind": "method",
           "name": "apiClient.transcribeMedia",
           "signature": "apiClient.transcribeMedia()",
           "exported": true,
-          "start_line": 230,
-          "end_line": 245
+          "start_line": 251,
+          "end_line": 266
         },
         {
           "kind": "method",
           "name": "apiClient.preparePost",
           "signature": "apiClient.preparePost()",
           "exported": true,
-          "start_line": 247,
-          "end_line": 265
+          "start_line": 268,
+          "end_line": 286
         },
         {
           "kind": "method",
           "name": "apiClient.updateVariant",
           "signature": "apiClient.updateVariant()",
           "exported": true,
-          "start_line": 267,
-          "end_line": 284
+          "start_line": 288,
+          "end_line": 309
         },
         {
           "kind": "method",
           "name": "apiClient.updateVariantById",
           "signature": "apiClient.updateVariantById()",
           "exported": true,
-          "start_line": 286,
-          "end_line": 303
+          "start_line": 311,
+          "end_line": 332
         },
         {
           "kind": "method",
           "name": "apiClient.publishPost",
           "signature": "apiClient.publishPost()",
           "exported": true,
-          "start_line": 305,
-          "end_line": 315
+          "start_line": 334,
+          "end_line": 344
         },
         {
           "kind": "method",
           "name": "apiClient.getAnalyticsOverview",
           "signature": "apiClient.getAnalyticsOverview()",
           "exported": true,
-          "start_line": 317,
-          "end_line": 325
+          "start_line": 346,
+          "end_line": 354
         },
         {
           "kind": "method",
           "name": "apiClient.listTrends",
           "signature": "apiClient.listTrends()",
           "exported": true,
-          "start_line": 327,
-          "end_line": 331
+          "start_line": 356,
+          "end_line": 360
         },
         {
           "kind": "method",
           "name": "apiClient.ingestTrends",
           "signature": "apiClient.ingestTrends()",
           "exported": true,
-          "start_line": 333,
-          "end_line": 339
+          "start_line": 362,
+          "end_line": 368
         },
         {
           "kind": "method",
           "name": "apiClient.syncMetrics",
           "signature": "apiClient.syncMetrics()",
           "exported": true,
-          "start_line": 341,
-          "end_line": 348
+          "start_line": 370,
+          "end_line": 377
         },
         {
           "kind": "method",
           "name": "apiClient.listPosts",
           "signature": "apiClient.listPosts()",
           "exported": true,
-          "start_line": 350,
-          "end_line": 354
+          "start_line": 379,
+          "end_line": 392
+        },
+        {
+          "kind": "method",
+          "name": "apiClient.reschedulePost",
+          "signature": "apiClient.reschedulePost()",
+          "exported": true,
+          "start_line": 394,
+          "end_line": 404
+        },
+        {
+          "kind": "method",
+          "name": "apiClient.unschedulePost",
+          "signature": "apiClient.unschedulePost()",
+          "exported": true,
+          "start_line": 406,
+          "end_line": 411
+        },
+        {
+          "kind": "method",
+          "name": "apiClient.batchSchedulePosts",
+          "signature": "apiClient.batchSchedulePosts()",
+          "exported": true,
+          "start_line": 413,
+          "end_line": 422
         },
         {
           "kind": "method",
           "name": "apiClient.retryVariant",
           "signature": "apiClient.retryVariant()",
           "exported": true,
-          "start_line": 356,
-          "end_line": 366
+          "start_line": 424,
+          "end_line": 434
+        },
+        {
+          "kind": "method",
+          "name": "apiClient.listApiKeys",
+          "signature": "apiClient.listApiKeys()",
+          "exported": true,
+          "start_line": 436,
+          "end_line": 440
+        },
+        {
+          "kind": "method",
+          "name": "apiClient.createApiKey",
+          "signature": "apiClient.createApiKey()",
+          "exported": true,
+          "start_line": 442,
+          "end_line": 451
+        },
+        {
+          "kind": "method",
+          "name": "apiClient.revokeApiKey",
+          "signature": "apiClient.revokeApiKey()",
+          "exported": true,
+          "start_line": 453,
+          "end_line": 458
+        }
+      ]
+    },
+    {
+      "path": "apps/web/src/lib/calendar.ts",
+      "language": "typescript",
+      "lines": 341,
+      "next_route": null,
+      "imports": [
+        "./types"
+      ],
+      "symbols": [
+        {
+          "kind": "type",
+          "name": "CalendarMode",
+          "signature": "type CalendarMode",
+          "exported": true,
+          "start_line": 3,
+          "end_line": 3
+        },
+        {
+          "kind": "type",
+          "name": "CadencePreset",
+          "signature": "type CadencePreset",
+          "exported": true,
+          "start_line": 4,
+          "end_line": 4
+        },
+        {
+          "kind": "type",
+          "name": "PostSchedulingState",
+          "signature": "type PostSchedulingState",
+          "exported": true,
+          "start_line": 6,
+          "end_line": 12
+        },
+        {
+          "kind": "interface",
+          "name": "CalendarDayCell",
+          "signature": "interface CalendarDayCell",
+          "exported": true,
+          "start_line": 14,
+          "end_line": 20
+        },
+        {
+          "kind": "interface",
+          "name": "LocalTimezoneSummary",
+          "signature": "interface LocalTimezoneSummary",
+          "exported": true,
+          "start_line": 22,
+          "end_line": 26
+        },
+        {
+          "kind": "interface",
+          "name": "PostCalendarMeta",
+          "signature": "interface PostCalendarMeta",
+          "exported": true,
+          "start_line": 28,
+          "end_line": 39
+        },
+        {
+          "kind": "interface",
+          "name": "CadenceSlot",
+          "signature": "interface CadenceSlot",
+          "exported": true,
+          "start_line": 41,
+          "end_line": 45
+        },
+        {
+          "kind": "function",
+          "name": "pad2",
+          "signature": "pad2(n)",
+          "exported": false,
+          "start_line": 54,
+          "end_line": 56
+        },
+        {
+          "kind": "function",
+          "name": "toLocalDateKey",
+          "signature": "toLocalDateKey(date)",
+          "exported": true,
+          "start_line": 58,
+          "end_line": 60
+        },
+        {
+          "kind": "function",
+          "name": "parseLocalDateKey",
+          "signature": "parseLocalDateKey(dateKey)",
+          "exported": true,
+          "start_line": 62,
+          "end_line": 68
+        },
+        {
+          "kind": "function",
+          "name": "addDaysToLocalDateKey",
+          "signature": "addDaysToLocalDateKey(dateKey, deltaDays)",
+          "exported": true,
+          "start_line": 70,
+          "end_line": 74
+        },
+        {
+          "kind": "function",
+          "name": "formatLocalDateTimeInputs",
+          "signature": "formatLocalDateTimeInputs(iso)",
+          "exported": true,
+          "start_line": 76,
+          "end_line": 87
+        },
+        {
+          "kind": "function",
+          "name": "combineLocalDateTimeToUtcIso",
+          "signature": "combineLocalDateTimeToUtcIso(dateStr, timeStr)",
+          "exported": true,
+          "start_line": 89,
+          "end_line": 107
+        },
+        {
+          "kind": "function",
+          "name": "getLocalTimezoneSummary",
+          "signature": "getLocalTimezoneSummary(now)",
+          "exported": true,
+          "start_line": 109,
+          "end_line": 125
+        },
+        {
+          "kind": "function",
+          "name": "formatLocalTimeShort",
+          "signature": "formatLocalTimeShort(iso)",
+          "exported": true,
+          "start_line": 127,
+          "end_line": 131
+        },
+        {
+          "kind": "function",
+          "name": "formatLocalDateTimeFull",
+          "signature": "formatLocalDateTimeFull(iso)",
+          "exported": true,
+          "start_line": 133,
+          "end_line": 144
+        },
+        {
+          "kind": "function",
+          "name": "getMondayStart",
+          "signature": "getMondayStart(anchor)",
+          "exported": false,
+          "start_line": 146,
+          "end_line": 152
+        },
+        {
+          "kind": "function",
+          "name": "buildWeekGrid",
+          "signature": "buildWeekGrid(anchorDate, today)",
+          "exported": true,
+          "start_line": 154,
+          "end_line": 170
+        },
+        {
+          "kind": "function",
+          "name": "buildMonthGrid",
+          "signature": "buildMonthGrid(anchorDate, today)",
+          "exported": true,
+          "start_line": 172,
+          "end_line": 198
+        },
+        {
+          "kind": "function",
+          "name": "formatCalendarHeading",
+          "signature": "formatCalendarHeading(anchorDate, mode)",
+          "exported": true,
+          "start_line": 200,
+          "end_line": 215
+        },
+        {
+          "kind": "function",
+          "name": "getPostCalendarMeta",
+          "signature": "getPostCalendarMeta(post)",
+          "exported": true,
+          "start_line": 217,
+          "end_line": 299
+        },
+        {
+          "kind": "function",
+          "name": "buildCadenceSlots",
+          "signature": "buildCadenceSlots(options)",
+          "exported": true,
+          "start_line": 301,
+          "end_line": 340
+        }
+      ]
+    },
+    {
+      "path": "apps/web/src/lib/checkout.ts",
+      "language": "typescript",
+      "lines": 157,
+      "next_route": null,
+      "imports": [],
+      "symbols": [
+        {
+          "kind": "type",
+          "name": "PlanTierId",
+          "signature": "type PlanTierId",
+          "exported": true,
+          "start_line": 1,
+          "end_line": 1
+        },
+        {
+          "kind": "type",
+          "name": "UpgradeTierId",
+          "signature": "type UpgradeTierId",
+          "exported": true,
+          "start_line": 2,
+          "end_line": 2
+        },
+        {
+          "kind": "interface",
+          "name": "PricingTierSpec",
+          "signature": "interface PricingTierSpec",
+          "exported": true,
+          "start_line": 4,
+          "end_line": 17
+        },
+        {
+          "kind": "const",
+          "name": "PRICING_TIERS",
+          "signature": "const PRICING_TIERS",
+          "exported": true,
+          "start_line": 23,
+          "end_line": 82
+        },
+        {
+          "kind": "function",
+          "name": "getPricingTierSpec",
+          "signature": "getPricingTierSpec(tierId)",
+          "exported": true,
+          "start_line": 84,
+          "end_line": 88
+        },
+        {
+          "kind": "function",
+          "name": "parseUpgradeTierParam",
+          "signature": "parseUpgradeTierParam(raw)",
+          "exported": true,
+          "start_line": 90,
+          "end_line": 97
+        },
+        {
+          "kind": "function",
+          "name": "getConfiguredCheckoutBaseUrl",
+          "signature": "getConfiguredCheckoutBaseUrl(tier)",
+          "exported": true,
+          "start_line": 99,
+          "end_line": 107
+        },
+        {
+          "kind": "interface",
+          "name": "BuildCheckoutUrlOptions",
+          "signature": "interface BuildCheckoutUrlOptions",
+          "exported": true,
+          "start_line": 109,
+          "end_line": 114
+        },
+        {
+          "kind": "function",
+          "name": "buildCheckoutUrl",
+          "signature": "buildCheckoutUrl({\n  tier,\n  workspaceId,\n  email,\n  baseUrlOverride,\n})",
+          "exported": true,
+          "start_line": 120,
+          "end_line": 156
+        }
+      ]
+    },
+    {
+      "path": "apps/web/src/lib/mcpConfig.ts",
+      "language": "typescript",
+      "lines": 214,
+      "next_route": null,
+      "imports": [],
+      "symbols": [
+        {
+          "kind": "type",
+          "name": "McpClientTarget",
+          "signature": "type McpClientTarget",
+          "exported": true,
+          "start_line": 1,
+          "end_line": 1
+        },
+        {
+          "kind": "type",
+          "name": "McpTransportMode",
+          "signature": "type McpTransportMode",
+          "exported": true,
+          "start_line": 2,
+          "end_line": 2
+        },
+        {
+          "kind": "interface",
+          "name": "McpClientOption",
+          "signature": "interface McpClientOption",
+          "exported": true,
+          "start_line": 4,
+          "end_line": 8
+        },
+        {
+          "kind": "interface",
+          "name": "McpSnippetResult",
+          "signature": "interface McpSnippetResult",
+          "exported": true,
+          "start_line": 10,
+          "end_line": 18
+        },
+        {
+          "kind": "const",
+          "name": "MCP_CLIENT_OPTIONS",
+          "signature": "const MCP_CLIENT_OPTIONS",
+          "exported": true,
+          "start_line": 20,
+          "end_line": 25
+        },
+        {
+          "kind": "const",
+          "name": "DEFAULT_MCP_KEY_PLACEHOLDER",
+          "signature": "const DEFAULT_MCP_KEY_PLACEHOLDER",
+          "exported": true,
+          "start_line": 27,
+          "end_line": 27
+        },
+        {
+          "kind": "function",
+          "name": "buildMcpEndpointUrl",
+          "signature": "buildMcpEndpointUrl(apiBaseUrl)",
+          "exported": true,
+          "start_line": 29,
+          "end_line": 32
+        },
+        {
+          "kind": "function",
+          "name": "buildStdioConfigJson",
+          "signature": "buildStdioConfigJson(tokenValue)",
+          "exported": false,
+          "start_line": 34,
+          "end_line": 58
+        },
+        {
+          "kind": "function",
+          "name": "buildMcpClientSnippet",
+          "signature": "buildMcpClientSnippet(options)",
+          "exported": true,
+          "start_line": 60,
+          "end_line": 213
         }
       ]
     },
@@ -5068,7 +6695,7 @@
     {
       "path": "apps/web/src/lib/types.ts",
       "language": "typescript",
-      "lines": 170,
+      "lines": 212,
       "next_route": null,
       "imports": [],
       "symbols": [
@@ -5118,215 +6745,336 @@
           "signature": "interface VariantResponse",
           "exported": true,
           "start_line": 28,
-          "end_line": 47
+          "end_line": 51
         },
         {
           "kind": "interface",
           "name": "PostReviewResponse",
           "signature": "interface PostReviewResponse",
           "exported": true,
-          "start_line": 49,
-          "end_line": 59
+          "start_line": 53,
+          "end_line": 63
         },
         {
           "kind": "interface",
           "name": "SocialAccountSummary",
           "signature": "interface SocialAccountSummary",
           "exported": true,
-          "start_line": 61,
-          "end_line": 69
+          "start_line": 65,
+          "end_line": 73
         },
         {
           "kind": "interface",
           "name": "MetaCandidateInfo",
           "signature": "interface MetaCandidateInfo",
           "exported": true,
-          "start_line": 71,
-          "end_line": 76
+          "start_line": 75,
+          "end_line": 80
         },
         {
           "kind": "interface",
           "name": "MetaDiscoveryResponse",
           "signature": "interface MetaDiscoveryResponse",
           "exported": true,
-          "start_line": 78,
-          "end_line": 84
+          "start_line": 82,
+          "end_line": 88
         },
         {
           "kind": "interface",
           "name": "WorkspaceSummaryResponse",
           "signature": "interface WorkspaceSummaryResponse",
           "exported": true,
-          "start_line": 86,
-          "end_line": 92
+          "start_line": 90,
+          "end_line": 96
         },
         {
           "kind": "interface",
           "name": "ByokStatusResponse",
           "signature": "interface ByokStatusResponse",
           "exported": true,
-          "start_line": 94,
-          "end_line": 98
+          "start_line": 98,
+          "end_line": 102
         },
         {
           "kind": "interface",
           "name": "ByokUpdatePayload",
           "signature": "interface ByokUpdatePayload",
           "exported": true,
-          "start_line": 100,
-          "end_line": 103
+          "start_line": 104,
+          "end_line": 107
         },
         {
           "kind": "interface",
           "name": "UploadedMediaSummary",
           "signature": "interface UploadedMediaSummary",
           "exported": true,
-          "start_line": 105,
-          "end_line": 115
+          "start_line": 109,
+          "end_line": 122
         },
         {
           "kind": "interface",
           "name": "PlatformOverviewStat",
           "signature": "interface PlatformOverviewStat",
           "exported": true,
-          "start_line": 117,
-          "end_line": 127
+          "start_line": 124,
+          "end_line": 134
         },
         {
           "kind": "interface",
           "name": "StructurePatternStat",
           "signature": "interface StructurePatternStat",
           "exported": true,
-          "start_line": 129,
-          "end_line": 135
+          "start_line": 136,
+          "end_line": 142
         },
         {
           "kind": "interface",
           "name": "AnalyticsOverviewResponse",
           "signature": "interface AnalyticsOverviewResponse",
           "exported": true,
-          "start_line": 137,
-          "end_line": 141
+          "start_line": 144,
+          "end_line": 148
         },
         {
           "kind": "interface",
           "name": "TrendSignalItem",
           "signature": "interface TrendSignalItem",
           "exported": true,
-          "start_line": 143,
-          "end_line": 151
+          "start_line": 150,
+          "end_line": 158
+        },
+        {
+          "kind": "type",
+          "name": "ApiKeyScope",
+          "signature": "type ApiKeyScope",
+          "exported": true,
+          "start_line": 160,
+          "end_line": 160
+        },
+        {
+          "kind": "interface",
+          "name": "WorkspaceApiKeyItem",
+          "signature": "interface WorkspaceApiKeyItem",
+          "exported": true,
+          "start_line": 162,
+          "end_line": 172
+        },
+        {
+          "kind": "interface",
+          "name": "CreateApiKeyPayload",
+          "signature": "interface CreateApiKeyPayload",
+          "exported": true,
+          "start_line": 174,
+          "end_line": 178
+        },
+        {
+          "kind": "interface",
+          "name": "CreateApiKeyResponse",
+          "signature": "interface CreateApiKeyResponse",
+          "exported": true,
+          "start_line": 180,
+          "end_line": 182
+        },
+        {
+          "kind": "interface",
+          "name": "BatchScheduleItemPayload",
+          "signature": "interface BatchScheduleItemPayload",
+          "exported": true,
+          "start_line": 184,
+          "end_line": 187
+        },
+        {
+          "kind": "interface",
+          "name": "ListPostsOptions",
+          "signature": "interface ListPostsOptions",
+          "exported": true,
+          "start_line": 189,
+          "end_line": 193
         },
         {
           "kind": "const_object",
           "name": "PLATFORM_LABELS",
           "signature": "const PLATFORM_LABELS",
           "exported": true,
-          "start_line": 153,
-          "end_line": 160
+          "start_line": 195,
+          "end_line": 202
         },
         {
           "kind": "method",
           "name": "PLATFORM_LABELS.linkedin",
           "signature": "PLATFORM_LABELS.linkedin()",
           "exported": true,
-          "start_line": 154,
-          "end_line": 154
+          "start_line": 196,
+          "end_line": 196
         },
         {
           "kind": "method",
           "name": "PLATFORM_LABELS.instagram",
           "signature": "PLATFORM_LABELS.instagram()",
           "exported": true,
-          "start_line": 155,
-          "end_line": 155
+          "start_line": 197,
+          "end_line": 197
         },
         {
           "kind": "method",
           "name": "PLATFORM_LABELS.facebook",
           "signature": "PLATFORM_LABELS.facebook()",
           "exported": true,
-          "start_line": 156,
-          "end_line": 156
+          "start_line": 198,
+          "end_line": 198
         },
         {
           "kind": "method",
           "name": "PLATFORM_LABELS.youtube",
           "signature": "PLATFORM_LABELS.youtube()",
           "exported": true,
-          "start_line": 157,
-          "end_line": 157
+          "start_line": 199,
+          "end_line": 199
         },
         {
           "kind": "method",
           "name": "PLATFORM_LABELS.tiktok",
           "signature": "PLATFORM_LABELS.tiktok()",
           "exported": true,
-          "start_line": 158,
-          "end_line": 158
+          "start_line": 200,
+          "end_line": 200
         },
         {
           "kind": "method",
           "name": "PLATFORM_LABELS.x",
           "signature": "PLATFORM_LABELS.x()",
           "exported": true,
-          "start_line": 159,
-          "end_line": 159
+          "start_line": 201,
+          "end_line": 201
         },
         {
           "kind": "const_object",
           "name": "PLATFORM_CHAR_LIMITS",
           "signature": "const PLATFORM_CHAR_LIMITS",
           "exported": true,
-          "start_line": 162,
-          "end_line": 169
+          "start_line": 204,
+          "end_line": 211
         },
         {
           "kind": "method",
           "name": "PLATFORM_CHAR_LIMITS.linkedin",
           "signature": "PLATFORM_CHAR_LIMITS.linkedin()",
           "exported": true,
-          "start_line": 163,
-          "end_line": 163
+          "start_line": 205,
+          "end_line": 205
         },
         {
           "kind": "method",
           "name": "PLATFORM_CHAR_LIMITS.instagram",
           "signature": "PLATFORM_CHAR_LIMITS.instagram()",
           "exported": true,
-          "start_line": 164,
-          "end_line": 164
+          "start_line": 206,
+          "end_line": 206
         },
         {
           "kind": "method",
           "name": "PLATFORM_CHAR_LIMITS.facebook",
           "signature": "PLATFORM_CHAR_LIMITS.facebook()",
           "exported": true,
-          "start_line": 165,
-          "end_line": 165
+          "start_line": 207,
+          "end_line": 207
         },
         {
           "kind": "method",
           "name": "PLATFORM_CHAR_LIMITS.youtube",
           "signature": "PLATFORM_CHAR_LIMITS.youtube()",
           "exported": true,
-          "start_line": 166,
-          "end_line": 166
+          "start_line": 208,
+          "end_line": 208
         },
         {
           "kind": "method",
           "name": "PLATFORM_CHAR_LIMITS.tiktok",
           "signature": "PLATFORM_CHAR_LIMITS.tiktok()",
           "exported": true,
-          "start_line": 167,
-          "end_line": 167
+          "start_line": 209,
+          "end_line": 209
         },
         {
           "kind": "method",
           "name": "PLATFORM_CHAR_LIMITS.x",
           "signature": "PLATFORM_CHAR_LIMITS.x()",
           "exported": true,
-          "start_line": 168,
-          "end_line": 168
+          "start_line": 210,
+          "end_line": 210
+        }
+      ]
+    },
+    {
+      "path": "apps/web/src/lib/videoPackaging.ts",
+      "language": "typescript",
+      "lines": 230,
+      "next_route": null,
+      "imports": [],
+      "symbols": [
+        {
+          "kind": "interface",
+          "name": "ProbedVideoMetadata",
+          "signature": "interface ProbedVideoMetadata",
+          "exported": true,
+          "start_line": 1,
+          "end_line": 5
+        },
+        {
+          "kind": "interface",
+          "name": "ShortFormReadinessBadge",
+          "signature": "interface ShortFormReadinessBadge",
+          "exported": true,
+          "start_line": 7,
+          "end_line": 12
+        },
+        {
+          "kind": "function",
+          "name": "gcd",
+          "signature": "gcd(a, b)",
+          "exported": false,
+          "start_line": 14,
+          "end_line": 23
+        },
+        {
+          "kind": "function",
+          "name": "formatAspectRatio",
+          "signature": "formatAspectRatio(width, height)",
+          "exported": true,
+          "start_line": 25,
+          "end_line": 34
+        },
+        {
+          "kind": "function",
+          "name": "formatDurationClock",
+          "signature": "formatDurationClock(durationSec)",
+          "exported": true,
+          "start_line": 36,
+          "end_line": 44
+        },
+        {
+          "kind": "function",
+          "name": "assessShortFormReadiness",
+          "signature": "assessShortFormReadiness(meta)",
+          "exported": true,
+          "start_line": 46,
+          "end_line": 81
+        },
+        {
+          "kind": "function",
+          "name": "probeVideoMetadata",
+          "signature": "probeVideoMetadata(file)",
+          "exported": true,
+          "start_line": 83,
+          "end_line": 126
+        },
+        {
+          "kind": "function",
+          "name": "captureVideoFrameAsJpeg",
+          "signature": "captureVideoFrameAsJpeg(file, offsetMs)",
+          "exported": true,
+          "start_line": 128,
+          "end_line": 229
         }
       ]
     }
@@ -5373,20 +7121,44 @@
       "end_line": 200
     },
     {
+      "method": "GET",
+      "path": "/v1/workspaces/api-keys",
+      "handler": "list_workspace_api_keys",
+      "file": "apps/api/src/sre/api/routes/api_keys.py",
+      "start_line": 68,
+      "end_line": 82
+    },
+    {
+      "method": "POST",
+      "path": "/v1/workspaces/api-keys",
+      "handler": "create_workspace_api_key",
+      "file": "apps/api/src/sre/api/routes/api_keys.py",
+      "start_line": 86,
+      "end_line": 113
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/workspaces/api-keys/{key_id}",
+      "handler": "revoke_workspace_api_key",
+      "file": "apps/api/src/sre/api/routes/api_keys.py",
+      "start_line": 117,
+      "end_line": 134
+    },
+    {
       "method": "POST",
       "path": "/v1/billing/webhooks/lemonsqueezy",
       "handler": "lemonsqueezy_webhook",
       "file": "apps/api/src/sre/api/routes/billing.py",
-      "start_line": 271,
-      "end_line": 328
+      "start_line": 272,
+      "end_line": 329
     },
     {
       "method": "POST",
       "path": "/v1/billing/webhooks/razorpay",
       "handler": "razorpay_webhook",
       "file": "apps/api/src/sre/api/routes/billing.py",
-      "start_line": 332,
-      "end_line": 394
+      "start_line": 333,
+      "end_line": 407
     },
     {
       "method": "GET",
@@ -5465,40 +7237,40 @@
       "path": "/v1/media/presign",
       "handler": "presign_media_upload",
       "file": "apps/api/src/sre/api/routes/media.py",
-      "start_line": 41,
-      "end_line": 70
+      "start_line": 42,
+      "end_line": 71
     },
     {
       "method": "POST",
       "path": "/v1/media/{asset_id}/complete",
       "handler": "complete_media_upload",
       "file": "apps/api/src/sre/api/routes/media.py",
-      "start_line": 74,
-      "end_line": 101
+      "start_line": 75,
+      "end_line": 111
     },
     {
       "method": "POST",
       "path": "/v1/media/{asset_id}/transcribe",
       "handler": "transcribe_media_asset",
       "file": "apps/api/src/sre/api/routes/media.py",
-      "start_line": 105,
-      "end_line": 146
+      "start_line": 115,
+      "end_line": 156
     },
     {
       "method": "PUT",
       "path": "/v1/media/local/{object_key:path}",
       "handler": "put_local_media_object",
       "file": "apps/api/src/sre/api/routes/media.py",
-      "start_line": 159,
-      "end_line": 185
+      "start_line": 169,
+      "end_line": 195
     },
     {
       "method": "GET",
       "path": "/v1/media/local/{object_key:path}",
       "handler": "get_local_media_object",
       "file": "apps/api/src/sre/api/routes/media.py",
-      "start_line": 189,
-      "end_line": 206
+      "start_line": 199,
+      "end_line": 216
     },
     {
       "method": "GET",
@@ -5545,64 +7317,88 @@
       "path": "/v1/posts",
       "handler": "list_posts",
       "file": "apps/api/src/sre/api/routes/posts.py",
-      "start_line": 77,
-      "end_line": 85
+      "start_line": 90,
+      "end_line": 106
+    },
+    {
+      "method": "POST",
+      "path": "/v1/posts/batch-schedule",
+      "handler": "batch_schedule_posts",
+      "file": "apps/api/src/sre/api/routes/posts.py",
+      "start_line": 110,
+      "end_line": 135
     },
     {
       "method": "POST",
       "path": "/v1/posts/prepare",
       "handler": "prepare_post",
       "file": "apps/api/src/sre/api/routes/posts.py",
-      "start_line": 89,
-      "end_line": 124
+      "start_line": 139,
+      "end_line": 174
     },
     {
       "method": "GET",
       "path": "/v1/posts/{post_id}",
       "handler": "get_post",
       "file": "apps/api/src/sre/api/routes/posts.py",
-      "start_line": 128,
-      "end_line": 139
+      "start_line": 178,
+      "end_line": 189
     },
     {
       "method": "PATCH",
       "path": "/v1/posts/{post_id}/variants/{platform}",
       "handler": "update_variant",
       "file": "apps/api/src/sre/api/routes/posts.py",
-      "start_line": 143,
-      "end_line": 170
+      "start_line": 193,
+      "end_line": 224
     },
     {
       "method": "PATCH",
       "path": "/v1/posts/{post_id}/variants/id/{variant_id}",
       "handler": "update_variant_by_id",
       "file": "apps/api/src/sre/api/routes/posts.py",
-      "start_line": 174,
-      "end_line": 201
+      "start_line": 228,
+      "end_line": 259
     },
     {
       "method": "POST",
       "path": "/v1/posts/{post_id}/publish",
       "handler": "publish_post",
       "file": "apps/api/src/sre/api/routes/posts.py",
-      "start_line": 205,
-      "end_line": 238
+      "start_line": 263,
+      "end_line": 298
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/posts/{post_id}/schedule",
+      "handler": "reschedule_post",
+      "file": "apps/api/src/sre/api/routes/posts.py",
+      "start_line": 302,
+      "end_line": 325
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/posts/{post_id}/schedule",
+      "handler": "unschedule_post",
+      "file": "apps/api/src/sre/api/routes/posts.py",
+      "start_line": 329,
+      "end_line": 346
     },
     {
       "method": "POST",
       "path": "/v1/posts/variants/{variant_id}/step",
       "handler": "step_variant_execution",
       "file": "apps/api/src/sre/api/routes/posts.py",
-      "start_line": 242,
-      "end_line": 255
+      "start_line": 350,
+      "end_line": 363
     },
     {
       "method": "POST",
       "path": "/v1/posts/variants/{variant_id}/retry",
       "handler": "retry_variant_execution",
       "file": "apps/api/src/sre/api/routes/posts.py",
-      "start_line": 259,
-      "end_line": 280
+      "start_line": 367,
+      "end_line": 388
     },
     {
       "method": "POST",
@@ -5755,6 +7551,8 @@
         "adapted_text",
         "title",
         "alt_text",
+        "cover_asset_id",
+        "thumb_offset_ms",
         "structure_tags",
         "compatibility",
         "scheduled_for",
@@ -5773,7 +7571,7 @@
       ],
       "path": "apps/api/src/sre/db/models.py",
       "start_line": 206,
-      "end_line": 261
+      "end_line": 270
     },
     {
       "table": "post_metrics",
@@ -5795,8 +7593,8 @@
         "normalized_score"
       ],
       "path": "apps/api/src/sre/db/models.py",
-      "start_line": 264,
-      "end_line": 299
+      "start_line": 273,
+      "end_line": 308
     },
     {
       "table": "style_memory",
@@ -5811,8 +7609,8 @@
         "created_at"
       ],
       "path": "apps/api/src/sre/db/models.py",
-      "start_line": 302,
-      "end_line": 332
+      "start_line": 311,
+      "end_line": 341
     },
     {
       "table": "trend_signals",
@@ -5828,15 +7626,33 @@
         "captured_at"
       ],
       "path": "apps/api/src/sre/db/models.py",
-      "start_line": 335,
-      "end_line": 352
+      "start_line": 344,
+      "end_line": 361
+    },
+    {
+      "table": "workspace_api_keys",
+      "class": "WorkspaceApiKey",
+      "columns": [
+        "id",
+        "workspace_id",
+        "name",
+        "key_prefix",
+        "key_hash",
+        "last_used_at",
+        "expires_at",
+        "revoked_at",
+        "created_at"
+      ],
+      "path": "apps/api/src/sre/db/models.py",
+      "start_line": 364,
+      "end_line": 383
     }
   ],
   "next_routes": [
     {
       "route": "/data-deletion",
       "file": "apps/web/src/app/data-deletion/page.tsx",
-      "lines": 105
+      "lines": 112
     },
     {
       "route": "/integrations/social/[platform]",
@@ -5846,29 +7662,38 @@
     {
       "route": "/",
       "file": "apps/web/src/app/page.tsx",
-      "lines": 890
+      "lines": 19
     },
     {
       "route": "/privacy",
       "file": "apps/web/src/app/privacy/page.tsx",
-      "lines": 115
+      "lines": 120
+    },
+    {
+      "route": "/studio",
+      "file": "apps/web/src/app/studio/page.tsx",
+      "lines": 24
     },
     {
       "route": "/terms",
       "file": "apps/web/src/app/terms/page.tsx",
-      "lines": 94
+      "lines": 97
     }
   ],
   "tests": [
     "apps/api/tests/integration/test_adversarial_flows.py",
     "apps/api/tests/integration/test_api_and_vault.py",
+    "apps/api/tests/integration/test_api_keys.py",
     "apps/api/tests/integration/test_billing_webhooks.py",
     "apps/api/tests/integration/test_byok_and_quotas.py",
+    "apps/api/tests/integration/test_calendar_batch_schedule.py",
+    "apps/api/tests/integration/test_mcp_server.py",
     "apps/api/tests/integration/test_milestone3_e2e.py",
     "apps/api/tests/integration/test_milestone5_readiness.py",
     "apps/api/tests/integration/test_oauth_multipage.py",
     "apps/api/tests/integration/test_posts_and_publish.py",
     "apps/api/tests/integration/test_prr_guardrails.py",
+    "apps/api/tests/integration/test_tiktok_and_short_form.py",
     "apps/api/tests/integration/test_workspace_bootstrap.py",
     "apps/api/tests/unit/test_adversarial_edge_cases.py",
     "apps/api/tests/unit/test_compatibility.py",
@@ -5876,6 +7701,10 @@
     "apps/api/tests/unit/test_logging.py",
     "apps/api/tests/unit/test_security.py",
     "apps/api/tests/unit/test_social_adapters.py",
+    "apps/web/tests/e2e/calendar-batch-queue.spec.ts",
+    "apps/web/tests/e2e/landing-pricing.spec.ts",
+    "apps/web/tests/e2e/mcp-keys.spec.ts",
+    "apps/web/tests/e2e/short-form-packaging.spec.ts",
     "apps/web/tests/e2e/studio.spec.ts"
   ]
 }

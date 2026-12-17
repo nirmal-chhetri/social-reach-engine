@@ -54,6 +54,7 @@ _RZP_UPGRADE_EVENTS: frozenset[str] = frozenset(
         "subscription.updated",
         "subscription.resumed",
         "payment.captured",
+        "payment_link.paid",
     }
 )
 _RZP_DOWNGRADE_EVENTS: frozenset[str] = frozenset(
@@ -366,22 +367,34 @@ async def razorpay_webhook(
     event_payload = _as_dict(payload.get("payload"))
     sub_entity = _as_dict(_as_dict(event_payload.get("subscription")).get("entity"))
     pay_entity = _as_dict(_as_dict(event_payload.get("payment")).get("entity"))
+    paylink_entity = _as_dict(_as_dict(event_payload.get("payment_link")).get("entity"))
 
     # Razorpay emits `notes: []` when unset; `_as_dict` safely coerces non-dict values to {}.
     sub_notes = _as_dict(sub_entity.get("notes"))
     pay_notes = _as_dict(pay_entity.get("notes"))
+    paylink_notes = _as_dict(paylink_entity.get("notes"))
 
-    raw_workspace_id = sub_notes.get("workspace_id") or pay_notes.get("workspace_id")
+    raw_workspace_id = (
+        sub_notes.get("workspace_id")
+        or pay_notes.get("workspace_id")
+        or paylink_notes.get("workspace_id")
+    )
     sub_status = str(sub_entity.get("status") or "").strip().lower()
 
     if event_name in _RZP_DOWNGRADE_EVENTS or sub_status in _RZP_INACTIVE_STATUSES:
         target_tier = "free"
     else:
         target_tier = _normalize_plan_tier(
-            explicit_tier=sub_notes.get("plan_tier") or pay_notes.get("plan_tier"),
+            explicit_tier=(
+                sub_notes.get("plan_tier")
+                or pay_notes.get("plan_tier")
+                or paylink_notes.get("plan_tier")
+            ),
             fallback_hints=(
                 sub_entity.get("plan_id"),
                 pay_notes.get("plan_name"),
+                paylink_notes.get("plan_name"),
+                paylink_entity.get("description"),
             ),
         )
 

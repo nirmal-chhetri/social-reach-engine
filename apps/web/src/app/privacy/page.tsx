@@ -20,7 +20,7 @@ export default function PrivacyPolicyPage() {
             </p>
           </div>
           <Link
-            href="/"
+            href="/studio"
             className="inline-flex items-center rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
           >
             Back to Studio
@@ -39,7 +39,8 @@ export default function PrivacyPolicyPage() {
               <li>Workspace account details (email address and display name).</li>
               <li>
                 OAuth 2.0 access tokens, refresh tokens, and channel identifiers (LinkedIn,
-                Instagram Business, Facebook Pages, and YouTube channels) you explicitly authorize.
+                Instagram Business, Facebook Pages, YouTube channels, and TikTok accounts) you
+                explicitly authorize.
               </li>
               <li>
                 Post drafts, platform overrides, scheduling metadata, uploaded media assets, and
@@ -76,10 +77,11 @@ export default function PrivacyPolicyPage() {
             <h2 className="text-base font-semibold">4. Third-Party Platform APIs</h2>
             <p className="text-[var(--muted)]">
               Connecting third-party platforms relies on their official APIs, including Meta Graph
-              API (Facebook Pages and Instagram Business), LinkedIn API, and YouTube API Services.
-              Use of YouTube integrations is also governed by the Google Privacy Policy and YouTube
-              Terms of Service. You can revoke API access at any time directly inside Social Reach
-              Engine or via each platform&apos;s security settings.
+              API (Facebook Pages and Instagram Business), LinkedIn API, YouTube API Services, and
+              the TikTok Content Posting API (Draft Inbox). Use of YouTube integrations is also
+              governed by the Google Privacy Policy and YouTube Terms of Service. You can revoke API
+              access at any time directly inside Social Reach Engine or via each platform&apos;s
+              security settings.
             </p>
           </section>
 
@@ -101,6 +103,9 @@ export default function PrivacyPolicyPage() {
         </div>
 
         <footer className="mt-8 flex flex-wrap items-center gap-4 border-t border-[var(--border)] pt-4 text-xs text-[var(--muted)]">
+          <Link href="/" className="hover:text-[var(--ink)] hover:underline">
+            Home
+          </Link>
           <Link href="/terms" className="hover:text-[var(--ink)] hover:underline">
             Terms of Service
           </Link>

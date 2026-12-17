@@ -4,7 +4,7 @@ test.describe("Social Reach Studio critical & adversarial flows", () => {
   test("Exact Mode lock, IG compatibility skip fix, X Intent publish, and Analytics view", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/studio");
 
     await expect(page.getByRole("heading", { name: "Social Reach Engine" })).toBeVisible();
     await expect(page.getByText("Assisted Web Intent ($0)")).toBeVisible();
@@ -64,7 +64,7 @@ test.describe("Social Reach Studio critical & adversarial flows", () => {
   test("Optimize Mode single-platform override, fresh post state reset, and static OAuth route", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/studio");
 
     // Default Optimize Mode
     await page.getByLabel("Post Copy").fill("First technical benchmark post");
@@ -98,6 +98,7 @@ test.describe("Social Reach Studio critical & adversarial flows", () => {
       page.getByText("Missing authorization code or security state parameter.")
     ).toBeVisible();
     await page.getByRole("link", { name: "Return to Workbench" }).click();
+    await expect(page).toHaveURL(/\/studio$/);
     await expect(page.getByRole("heading", { name: "Social Reach Engine" })).toBeVisible();
   });
 });
