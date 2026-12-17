@@ -21,7 +21,7 @@
 | `PUT` | `/v1/workspaces/byok` | `update_workspace_byok_keys` | `apps/api/src/sre/api/routes/byok.py#L66-L103` |
 | `DELETE` | `/v1/workspaces/byok` | `delete_workspace_byok_keys` | `apps/api/src/sre/api/routes/byok.py#L107-L121` |
 | `GET` | `/healthz` | `healthz` | `apps/api/src/sre/api/routes/health.py#L21-L23` |
-| `GET` | `/readyz` | `readyz` | `apps/api/src/sre/api/routes/health.py#L27-L80` |
+| `GET` | `/readyz` | `readyz` | `apps/api/src/sre/api/routes/health.py#L27-L84` |
 | `POST` | `/v1/internal/cron/refresh-tokens` | `run_token_refresh_cron` | `apps/api/src/sre/api/routes/internal.py#L80-L101` |
 | `POST` | `/v1/internal/cron/dispatch-scheduled` | `run_scheduled_dispatch_cron` | `apps/api/src/sre/api/routes/internal.py#L105-L121` |
 | `POST` | `/v1/internal/cron/sync-metrics` | `run_metrics_sync_cron` | `apps/api/src/sre/api/routes/internal.py#L125-L138` |
@@ -81,13 +81,13 @@
 - `apps/api/src/sre/adapters/storage/r2.py` (226L): `PresignedUpload` (L38-L43), `StoredObjectInfo` (L47-L53), `StorageClientProtocol` (L56-L77), `sanitize_filename` (L80-L84), `StorageNotConfiguredError` (L87-L88), `R2StorageClient` (L91-L226)
 - `apps/api/src/sre/api/deps.py` (348L): `get_app_settings` (L41-L44), `get_db_session` (L47-L56), `get_storage_client` (L59-L62), `get_media_service` (L65-L70), `get_llm_client` (L73-L76), `get_trend_service` (L79-L87)
 - `apps/api/src/sre/api/schemas.py` (301L): `HealthResponse` (L14-L17), `ReadinessResponse` (L20-L24), `PresignMediaRequest` (L27-L32), `PresignMediaResponse` (L35-L41), `CompleteMediaRequest` (L44-L49), `CompleteMediaResponse` (L52-L63)
-- `apps/api/src/sre/core/config.py` (128L): `Settings` (L14-L122), `get_settings` (L126-L128)
+- `apps/api/src/sre/core/config.py` (170L): `Settings` (L15-L124), `validate_production_settings` (L127-L164), `get_settings` (L168-L170)
 - `apps/api/src/sre/core/logging.py` (85L): `redact_value` (L33-L49), `JsonFormatter` (L52-L75), `configure_logging` (L78-L85)
 - `apps/api/src/sre/core/security.py` (252L): `VaultError` (L23-L24), `MediaUrlRejectedError` (L27-L28), `TokenVault` (L47-L104), `validate_media_url` (L107-L130), `SessionTokenError` (L133-L134), `SessionClaims` (L138-L144)
 - `apps/api/src/sre/db/base.py` (54L): `Base` (L14-L15), `StringArray` (L18-L35), `EmbeddingVector` (L38-L51)
 - `apps/api/src/sre/db/models.py` (383L): `UserMode` (L34-L39), `PlatformKind` (L42-L50), `PublishStatus` (L53-L64), `User` (L67-L78), `Workspace` (L81-L96), `SocialAccount` (L99-L135)
-- `apps/api/src/sre/db/session.py` (29L): `create_engine_and_sessionmaker` (L14-L23), `check_db_ready` (L26-L29)
-- `apps/api/src/sre/main.py` (246L): `create_app` (L42-L243)
+- `apps/api/src/sre/db/session.py` (48L): `uses_transaction_pooler` (L15-L24), `create_engine_and_sessionmaker` (L27-L42), `check_db_ready` (L45-L48)
+- `apps/api/src/sre/main.py` (254L): `create_app` (L42-L251)
 - `apps/api/src/sre/mcp/cli.py` (165L): `run_stdio_server` (L70-L156), `main` (L159-L161)
 - `apps/api/src/sre/mcp/security.py` (356L): `McpAuthorizationError` (L28-L34), `McpAuthContext` (L38-L45), `require_mcp_auth` (L53-L63), `build_api_key_service` (L66-L74), `build_transport_security_settings` (L95-L151), `McpSecurityMiddleware` (L195-L349)
 - `apps/api/src/sre/mcp/server.py` (995L): `McpRuntime` (L61-L70), `build_mcp_server` (L325-L995)
@@ -110,6 +110,5 @@
 - `apps/web/src/app/data-deletion/page.tsx` (112L) **[Route `/data-deletion`]**: `metadata` (L4-L7), `DataDeletionPage` (L9-L111)
 - `apps/web/src/app/integrations/social/[platform]/page.tsx` (33L) **[Route `/integrations/social/[platform]`]**: `generateStaticParams` (L7-L9), `SocialOAuthCallbackPage` (L11-L32)
 - `apps/web/src/app/layout.tsx` (19L): `metadata` (L6-L10), `RootLayout` (L12-L18)
-- `apps/web/src/app/page.tsx` (19L) **[Route `/`]**: `metadata` (L4-L14), `HomePage` (L16-L18)
 
 *(Truncated at 14KB cap — use `scripts/code_query.py` for full index.)*

@@ -1516,7 +1516,7 @@
     {
       "path": "apps/api/src/sre/api/routes/health.py",
       "language": "python",
-      "lines": 80,
+      "lines": 84,
       "doc": "Liveness (/healthz) and dependency readiness (/readyz) routes.",
       "routes": [
         {
@@ -1533,7 +1533,7 @@
           "handler": "readyz",
           "file": "apps/api/src/sre/api/routes/health.py",
           "start_line": 27,
-          "end_line": 80
+          "end_line": 84
         }
       ],
       "models": [],
@@ -1552,7 +1552,7 @@
           "signature": "async def readyz(request, response, session, storage, settings) -> ReadinessResponse",
           "doc": "Verify database, Cloudflare R2, and optional Redis connectivity.",
           "start_line": 27,
-          "end_line": 80
+          "end_line": 84
         }
       ]
     },
@@ -2440,7 +2440,7 @@
     {
       "path": "apps/api/src/sre/core/config.py",
       "language": "python",
-      "lines": 128,
+      "lines": 170,
       "doc": "Application configuration loaded from environment variables.",
       "routes": [],
       "models": [],
@@ -2450,32 +2450,40 @@
           "name": "Settings",
           "signature": "class Settings(BaseSettings)",
           "doc": "Typed runtime settings with strict defaults for zero-cost Phase 1.",
-          "start_line": 14,
-          "end_line": 122
+          "start_line": 15,
+          "end_line": 124
         },
         {
           "kind": "method",
           "name": "Settings._split_hosts",
           "signature": "def _split_hosts(value: str | list[str]) -> list[str]",
           "doc": "",
-          "start_line": 98,
-          "end_line": 108
+          "start_line": 100,
+          "end_line": 110
         },
         {
           "kind": "method",
           "name": "Settings._split_origins",
           "signature": "def _split_origins(value: str | list[str]) -> list[str]",
           "doc": "",
-          "start_line": 112,
-          "end_line": 122
+          "start_line": 114,
+          "end_line": 124
+        },
+        {
+          "kind": "function",
+          "name": "validate_production_settings",
+          "signature": "def validate_production_settings(settings: Settings, *, allow_test_overrides: bool) -> None",
+          "doc": "Fail closed at startup when production runs with insecure dev defaults.",
+          "start_line": 127,
+          "end_line": 164
         },
         {
           "kind": "function",
           "name": "get_settings",
           "signature": "def get_settings() -> Settings",
           "doc": "Return cached Settings instance.",
-          "start_line": 126,
-          "end_line": 128
+          "start_line": 168,
+          "end_line": 170
         }
       ]
     },
@@ -3088,33 +3096,41 @@
     {
       "path": "apps/api/src/sre/db/session.py",
       "language": "python",
-      "lines": 29,
+      "lines": 48,
       "doc": "Async database engine, session factory, and health probe.",
       "routes": [],
       "models": [],
       "symbols": [
         {
           "kind": "function",
+          "name": "uses_transaction_pooler",
+          "signature": "def uses_transaction_pooler(database_url: str) -> bool",
+          "doc": "Return True when the URL targets PostgreSQL via a transaction pooler (port 6543).",
+          "start_line": 15,
+          "end_line": 24
+        },
+        {
+          "kind": "function",
           "name": "create_engine_and_sessionmaker",
           "signature": "def create_engine_and_sessionmaker(database_url: str) -> tuple[AsyncEngine, async_sessionmaker[AsyncSession]]",
           "doc": "Build an async engine tuned for serverless PostgreSQL or test SQLite.",
-          "start_line": 14,
-          "end_line": 23
+          "start_line": 27,
+          "end_line": 42
         },
         {
           "kind": "function",
           "name": "check_db_ready",
           "signature": "async def check_db_ready(session: AsyncSession) -> bool",
           "doc": "Verify database connectivity with a minimal SELECT 1 probe.",
-          "start_line": 26,
-          "end_line": 29
+          "start_line": 45,
+          "end_line": 48
         }
       ]
     },
     {
       "path": "apps/api/src/sre/main.py",
       "language": "python",
-      "lines": 246,
+      "lines": 254,
       "doc": "FastAPI application factory with structured logging, lifespan, and routers.",
       "routes": [],
       "models": [],
@@ -3125,7 +3141,7 @@
           "signature": "def create_app(*, settings, storage_override, redis_override, social_http_client_override, external_http_client_override, enforce_r2_readiness) -> FastAPI",
           "doc": "Build and configure the FastAPI application instance.",
           "start_line": 42,
-          "end_line": 243
+          "end_line": 251
         }
       ]
     },
@@ -7198,7 +7214,7 @@
       "handler": "readyz",
       "file": "apps/api/src/sre/api/routes/health.py",
       "start_line": 27,
-      "end_line": 80
+      "end_line": 84
     },
     {
       "method": "POST",
@@ -7692,6 +7708,7 @@
     "apps/api/tests/integration/test_milestone5_readiness.py",
     "apps/api/tests/integration/test_oauth_multipage.py",
     "apps/api/tests/integration/test_posts_and_publish.py",
+    "apps/api/tests/integration/test_production_hardening.py",
     "apps/api/tests/integration/test_prr_guardrails.py",
     "apps/api/tests/integration/test_tiktok_and_short_form.py",
     "apps/api/tests/integration/test_workspace_bootstrap.py",

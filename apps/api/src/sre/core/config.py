@@ -9,6 +9,7 @@ from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 _API_ENV_FILE = Path(__file__).resolve().parents[3] / ".env"
+DEFAULT_DEV_TOKEN_ENCRYPTION_KEY = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 
 
 class Settings(BaseSettings):
@@ -34,7 +35,7 @@ class Settings(BaseSettings):
     # Token Vault (base64-encoded 32-byte key for AES-256-GCM)
     token_encryption_key_id: str = "k1"
     token_encryption_key: SecretStr = Field(
-        default=SecretStr("AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="),
+        default=SecretStr(DEFAULT_DEV_TOKEN_ENCRYPTION_KEY),
     )
     token_encryption_legacy_keys: dict[str, str] = Field(default_factory=dict)
 
@@ -64,8 +65,9 @@ class Settings(BaseSettings):
     groq_whisper_model: str = "whisper-large-v3-turbo"
     youtube_api_key: SecretStr = Field(default=SecretStr(""))
 
-    # OAuth Client Credentials
+    # OAuth Client Credentials & Public Origins
     frontend_url: str = "http://localhost:3000"
+    cors_allowed_origins: Annotated[list[str], NoDecode] = Field(default_factory=list)
     linkedin_client_id: str = ""
     linkedin_client_secret: SecretStr = Field(default=SecretStr(""))
     meta_app_id: str = ""
@@ -107,7 +109,7 @@ class Settings(BaseSettings):
             return [h.strip().lower() for h in stripped.split(",") if h.strip()]
         return [h.strip().lower() for h in value if h.strip()]
 
-    @field_validator("mcp_allowed_origins", mode="before")
+    @field_validator("mcp_allowed_origins", "cors_allowed_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: str | list[str]) -> list[str]:
         if isinstance(value, str):
@@ -120,6 +122,46 @@ class Settings(BaseSettings):
                     return [str(o).strip().rstrip("/").lower() for o in parsed if str(o).strip()]
             return [o.strip().rstrip("/").lower() for o in stripped.split(",") if o.strip()]
         return [o.strip().rstrip("/").lower() for o in value if o.strip()]
+
+
+def validate_production_settings(settings: Settings, *, allow_test_overrides: bool = False) -> None:
+    """Fail closed at startup when production runs with insecure dev defaults."""
+    if settings.app_env != "production":
+        return
+
+    if not allow_test_overrides and settings.storage_backend == "local":
+        raise RuntimeError("STORAGE_BACKEND=local is forbidden in production")
+
+    if settings.token_encryption_key.get_secret_value().strip() in (
+        "",
+        DEFAULT_DEV_TOKEN_ENCRYPTION_KEY,
+    ):
+        raise RuntimeError(
+            "TOKEN_ENCRYPTION_KEY must be set to a unique 32-byte base64 key in production"
+        )
+
+    if allow_test_overrides:
+        return
+
+    if settings.database_url.strip().lower().startswith("sqlite"):
+        raise RuntimeError("SQLite DATABASE_URL is forbidden in production; configure PostgreSQL")
+
+    if not settings.auth_require_login:
+        raise RuntimeError("AUTH_REQUIRE_LOGIN must be true in production")
+
+    if not settings.auth_secret_key.get_secret_value().strip():
+        raise RuntimeError("AUTH_SECRET_KEY must be configured in production")
+
+    if not settings.cron_secret.get_secret_value().strip():
+        raise RuntimeError("CRON_SECRET must be configured in production")
+
+    if "media.example.invalid" in settings.r2_public_base_url.lower() or any(
+        "media.example.invalid" in host.lower() for host in settings.allowed_media_hosts
+    ):
+        raise RuntimeError(
+            "R2_PUBLIC_BASE_URL and ALLOWED_MEDIA_HOSTS must not use "
+            "media.example.invalid in production"
+        )
 
 
 @lru_cache(maxsize=1)

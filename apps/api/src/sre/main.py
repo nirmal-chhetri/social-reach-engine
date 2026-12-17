@@ -28,7 +28,7 @@ from sre.api.routes import (
     posts,
     workspaces,
 )
-from sre.core.config import Settings, get_settings
+from sre.core.config import Settings, get_settings, validate_production_settings
 from sre.core.logging import configure_logging, request_id_ctx, workspace_id_ctx
 from sre.core.security import resolve_auth_secret
 from sre.db.base import Base
@@ -77,6 +77,9 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app_instance: FastAPI) -> AsyncIterator[None]:
+        validate_production_settings(
+            resolved_settings, allow_test_overrides=(storage_override is not None)
+        )
         engine, session_factory = create_engine_and_sessionmaker(resolved_settings.database_url)
         app_instance.state.settings = resolved_settings
         app_instance.state.engine = engine
@@ -169,22 +172,24 @@ def create_app(
                 await owned_redis.aclose()
             await engine.dispose()
 
+    is_prod = resolved_settings.app_env == "production"
     app = FastAPI(
         title="Social Reach Engine API",
         version="0.1.0",
+        docs_url=None if is_prod else "/docs",
+        redoc_url=None if is_prod else "/redoc",
+        openapi_url=None if is_prod else "/openapi.json",
         lifespan=lifespan,
     )
     app_ref["app"] = app
 
-    allowed_origins = list(
-        dict.fromkeys(
-            [
-                resolved_settings.frontend_url.rstrip("/"),
-                "http://localhost:3000",
-                "http://127.0.0.1:3000",
-            ]
-        )
-    )
+    origin_candidates: list[str] = []
+    if resolved_settings.frontend_url.strip():
+        origin_candidates.append(resolved_settings.frontend_url.strip().rstrip("/"))
+    origin_candidates.extend(resolved_settings.cors_allowed_origins)
+    if not is_prod:
+        origin_candidates.extend(["http://localhost:3000", "http://127.0.0.1:3000"])
+    allowed_origins = list(dict.fromkeys(origin_candidates))
     app.add_middleware(
         CORSMiddleware,
         allow_origins=allowed_origins,
@@ -211,6 +216,9 @@ def create_app(
         try:
             response = await call_next(request)
             response.headers["X-Request-Id"] = req_id
+            response.headers.setdefault("X-Content-Type-Options", "nosniff")
+            response.headers.setdefault("X-Frame-Options", "DENY")
+            response.headers.setdefault("Referrer-Policy", "no-referrer")
             return response
         finally:
             request_id_ctx.reset(req_token)

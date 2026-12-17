@@ -61,7 +61,11 @@ async def readyz(
     else:
         checks["redis"] = "not_configured"
 
-    if settings.r2_account_id or getattr(request.app.state, "enforce_r2_readiness", False):
+    if (
+        settings.r2_account_id
+        or settings.s3_endpoint_url
+        or getattr(request.app.state, "enforce_r2_readiness", False)
+    ):
         try:
             r2_ok = await asyncio.to_thread(storage.check_bucket_accessible)
             checks["r2"] = "ok" if r2_ok else "error"

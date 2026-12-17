@@ -58,6 +58,9 @@ jobs:
             echo "apps/api/tests not initialized yet; skipping pytest."
           fi
 
+      - name: Verify AST codemap freshness
+        run: uv run python scripts/build_codemap.py --check
+
   web-quality:
     name: Frontend Typecheck & Lint
     runs-on: ubuntu-latest
@@ -82,14 +85,11 @@ jobs:
           cache: "npm"
           cache-dependency-path: apps/web/package-lock.json
 
-      - name: Install, typecheck & lint frontend
+      - name: Install, typecheck, lint & static export frontend
         if: steps.check-web.outputs.exists == 'true'
         working-directory: apps/web
         run: |
           npm ci
           npm run typecheck
           npm run lint
-
-      - name: Verify AST codemap freshness
-        if: steps.check-web.outputs.exists == 'true'
-        run: uv run python scripts/build_codemap.py --check
+          npm run build
