@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { NativePreviewMockup } from "@/components/NativePreviewMockup";
 import { PlatformIcon } from "@/components/PlatformIcon";
+import { VariantPackagingControls } from "@/components/ShortFormPackagingPanel";
 import {
   PLATFORM_CHAR_LIMITS,
   PLATFORM_LABELS,
@@ -27,7 +28,9 @@ interface PreFlightReviewCardProps {
   workspaceName: string;
   accounts?: SocialAccountSummary[];
   uploadedMedia: UploadedMediaSummary[];
+  localVideoFile?: File | null;
   isBusy: boolean;
+  onUploadCoverImage?: (file: File) => Promise<string | null>;
   onUpdateVariant: (
     variantId: string,
     patch: {
@@ -36,6 +39,10 @@ interface PreFlightReviewCardProps {
       title?: string;
       seo_keywords?: string[];
       alt_text?: string;
+      cover_asset_id?: string | null;
+      clear_cover?: boolean;
+      thumb_offset_ms?: number | null;
+      clear_thumb_offset?: boolean;
     }
   ) => Promise<boolean>;
   onPublish: (options: { scheduledFor?: string; executeNow: boolean }) => Promise<void>;
@@ -94,7 +101,9 @@ export function PreFlightReviewCard({
   workspaceName,
   accounts = [],
   uploadedMedia,
+  localVideoFile = null,
   isBusy,
+  onUploadCoverImage,
   onUpdateVariant,
   onPublish,
 }: PreFlightReviewCardProps) {
@@ -598,6 +607,17 @@ export function PreFlightReviewCard({
                 />
               </div>
             </div>
+
+            {onUploadCoverImage ? (
+              <VariantPackagingControls
+                variant={selectedVariant}
+                videoMedia={uploadedMedia.find((m) => m.mime_type.startsWith("video/")) ?? null}
+                localVideoFile={localVideoFile}
+                isBusy={isBusy}
+                onUploadCoverImage={onUploadCoverImage}
+                onUpdateVariant={onUpdateVariant}
+              />
+            ) : null}
 
             <div className="flex justify-end">
               <button

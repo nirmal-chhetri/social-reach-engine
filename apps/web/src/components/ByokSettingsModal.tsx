@@ -1,62 +1,37 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ExternalLink, KeyRound, Lock, ShieldCheck, Trash2, X } from "lucide-react";
+import { Check, Copy, ExternalLink, KeyRound, Lock, ShieldCheck, Trash2, X } from "lucide-react";
 import { ApiError, apiClient } from "@/lib/api";
+import {
+  buildCheckoutUrl,
+  getPricingTierSpec,
+  PRICING_TIERS,
+  type UpgradeTierId,
+} from "@/lib/checkout";
 import type { ByokStatusResponse, ByokUpdatePayload } from "@/lib/types";
 
 interface ByokSettingsModalProps {
   isOpen: boolean;
   workspaceId: string | null;
   workspaceName: string;
+  initialUpgradeTier?: UpgradeTierId | null;
+  userEmail?: string | null;
   onClose: () => void;
   onUpdated?: (message: string) => void;
 }
 
-const PLAN_TIER_META: Record<
-  string,
-  { label: string; accountsLimit: string; aiLimit: string; note: string }
-> = {
-  free: {
-    label: "Free Plan",
-    accountsLimit: "3 accounts",
-    aiLimit: "20 AI runs/day",
-    note: "Adding your own Gemini or Groq key bypasses the shared Free daily AI prepare cap.",
-  },
-  pro: {
-    label: "Pro Plan",
-    accountsLimit: "25 accounts",
-    aiLimit: "500 AI runs/day",
-    note: "Optionally override workspace inference with your own encrypted provider keys.",
-  },
-  agency: {
-    label: "Agency Plan",
-    accountsLimit: "100 accounts",
-    aiLimit: "5,000 AI runs/day",
-    note: "Optionally route workspace generation and transcription through dedicated keys.",
-  },
-};
-
-const CHECKOUT_BASE_URL = process.env.NEXT_PUBLIC_CHECKOUT_URL?.trim() || "";
-
-function buildProCheckoutUrl(baseUrl: string, workspaceId: string): string {
-  const paramKey = baseUrl.toLowerCase().includes("lemonsqueezy")
-    ? "checkout[custom][workspace_id]"
-    : "workspace_id";
-  try {
-    const url = new URL(baseUrl);
-    url.searchParams.set(paramKey, workspaceId);
-    return url.toString();
-  } catch {
-    const sep = baseUrl.includes("?") ? "&" : "?";
-    return `${baseUrl}${sep}${encodeURIComponent(paramKey)}=${encodeURIComponent(workspaceId)}`;
-  }
-}
-
 function getPlanTierMeta(planTier: string | undefined) {
   const normalized = (planTier ?? "free").toLowerCase();
-  const known = PLAN_TIER_META[normalized];
-  if (known) return known;
+  const spec = getPricingTierSpec(normalized);
+  if (spec) {
+    return {
+      label: `${spec.name} Plan`,
+      accountsLimit: spec.accountsLimit,
+      aiLimit: spec.aiRunsLimit,
+      note: spec.byokNote,
+    };
+  }
   const formatted = normalized.charAt(0).toUpperCase() + normalized.slice(1);
   return {
     label: `${formatted} Plan`,
@@ -70,6 +45,8 @@ export function ByokSettingsModal({
   isOpen,
   workspaceId,
   workspaceName,
+  initialUpgradeTier = null,
+  userEmail = null,
   onClose,
   onUpdated,
 }: ByokSettingsModalProps) {
@@ -82,6 +59,7 @@ export function ByokSettingsModal({
   const [groqInput, setGroqInput] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
+  const [copiedWorkspaceId, setCopiedWorkspaceId] = useState(false);
 
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
 
@@ -155,13 +133,35 @@ export function ByokSettingsModal({
   if (!isOpen) return null;
 
   const planMeta = getPlanTierMeta(status?.plan_tier);
-  const isFreePlan = (status?.plan_tier ?? "").toLowerCase() === "free";
-  const proCheckoutUrl =
-    isFreePlan && CHECKOUT_BASE_URL && workspaceId
-      ? buildProCheckoutUrl(CHECKOUT_BASE_URL, workspaceId)
-      : null;
+  const currentTier = (status?.plan_tier ?? "free").toLowerCase();
+  const upgradeableTiers = PRICING_TIERS.filter((tier): tier is typeof tier & { id: UpgradeTierId } => {
+    if (tier.id === "free") return false;
+    if (currentTier === "agency") return false;
+    if (currentTier === "pro") return tier.id === "agency";
+    return true;
+  });
+  const hasUnconfiguredCheckout = upgradeableTiers.some(
+    (tier) =>
+      !workspaceId ||
+      !buildCheckoutUrl({
+        tier: tier.id,
+        workspaceId,
+        email: userEmail,
+      })
+  );
   const hasAnyConfiguredKey = Boolean(status?.has_gemini_key || status?.has_groq_key);
   const hasPendingInput = geminiInput.trim().length > 0 || groqInput.trim().length > 0;
+
+  async function handleCopyWorkspaceId() {
+    if (!workspaceId || typeof navigator === "undefined" || !navigator.clipboard) return;
+    try {
+      await navigator.clipboard.writeText(workspaceId);
+      setCopiedWorkspaceId(true);
+      window.setTimeout(() => setCopiedWorkspaceId(false), 2000);
+    } catch {
+      // Ignore clipboard failures in restricted browsers
+    }
+  }
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
@@ -257,7 +257,7 @@ export function ByokSettingsModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="byok-modal-title"
-        className="w-full max-w-lg rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-[0_12px_32px_rgba(15,23,42,0.16)]"
+        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-[0_12px_32px_rgba(15,23,42,0.16)]"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-4 border-b border-[var(--border)] px-5 py-4">
@@ -302,20 +302,122 @@ export function ByokSettingsModal({
               </span>
             </div>
             <p className="mt-1.5 text-xs text-[var(--muted)]">{planMeta.note}</p>
-            {proCheckoutUrl ? (
-              <div className="mt-2.5 flex items-center justify-between gap-3 border-t border-[var(--border)] pt-2.5">
-                <span className="text-xs text-[var(--muted)]">
-                  Need 25 connected channels and 500 AI runs/day?
-                </span>
-                <a
-                  href={proCheckoutUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[var(--accent)] px-2.5 py-1 text-xs font-medium text-white transition-[background-color] hover:bg-[var(--accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-                >
-                  Upgrade to Pro
-                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                </a>
+
+            {upgradeableTiers.length > 0 ? (
+              <div className="mt-3 space-y-2 border-t border-[var(--border)] pt-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-[var(--muted)]">
+                    Upgrade Plan
+                  </span>
+                  <span className="text-[11px] text-[var(--muted)]">
+                    Verified via signed billing webhook
+                  </span>
+                </div>
+
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {upgradeableTiers.map((tier) => {
+                    const isHighlighted = initialUpgradeTier === tier.id;
+                    const checkoutUrl = workspaceId
+                      ? buildCheckoutUrl({
+                          tier: tier.id,
+                          workspaceId,
+                          email: userEmail,
+                        })
+                      : null;
+
+                    return (
+                      <div
+                        key={tier.id}
+                        data-testid={`upgrade-plan-card-${tier.id}`}
+                        className={`flex flex-col justify-between gap-2 rounded-lg border p-3 ${
+                          isHighlighted
+                            ? "border-[var(--accent)] bg-[var(--surface)] ring-1 ring-[var(--accent)]/20"
+                            : "border-[var(--border)] bg-[var(--surface)]"
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-semibold text-[var(--ink)]">
+                              {tier.name}
+                            </span>
+                            {isHighlighted ? (
+                              <span className="rounded bg-[var(--accent)]/10 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent)]">
+                                Selected
+                              </span>
+                            ) : tier.badge ? (
+                              <span className="rounded bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--muted)]">
+                                {tier.badge}
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="mt-1 flex items-baseline gap-1">
+                            <span className="font-mono-metrics tabular-nums text-base font-semibold text-[var(--ink)]">
+                              {tier.priceMonthly}
+                            </span>
+                            <span className="text-[11px] text-[var(--muted)]">{tier.cadence}</span>
+                          </div>
+                          <p className="mt-1 font-mono-metrics tabular-nums text-[11px] text-[var(--muted)]">
+                            {tier.accountsLimit} · {tier.aiRunsLimit}
+                          </p>
+                        </div>
+
+                        {checkoutUrl ? (
+                          <a
+                            href={checkoutUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex w-full items-center justify-center gap-1 rounded-md bg-[var(--accent)] px-2.5 py-1.5 text-xs font-medium text-white transition-[background-color] hover:bg-[var(--accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                          >
+                            {tier.ctaLabel}
+                            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                          </a>
+                        ) : (
+                          <span className="inline-flex w-full items-center justify-center rounded-md border border-[var(--border)] bg-[var(--surface-subtle)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--muted)]">
+                            Checkout not configured yet
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {hasUnconfiguredCheckout && workspaceId ? (
+                  <div className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-[11px] text-[var(--muted)]">
+                    <p>
+                      Checkout links are not configured for this environment yet. Set{" "}
+                      <code className="font-mono-metrics text-[var(--ink)]">
+                        NEXT_PUBLIC_PRO_CHECKOUT_URL
+                      </code>{" "}
+                      or{" "}
+                      <code className="font-mono-metrics text-[var(--ink)]">
+                        NEXT_PUBLIC_AGENCY_CHECKOUT_URL
+                      </code>{" "}
+                      to enable one-click upgrades.
+                    </p>
+                    <div className="mt-1.5 flex items-center justify-between gap-2">
+                      <span className="truncate font-mono-metrics text-[11px] text-[var(--ink)]">
+                        Workspace ID: {workspaceId}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyWorkspaceId()}
+                        className="inline-flex shrink-0 items-center gap-1 rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                      >
+                        {copiedWorkspaceId ? (
+                          <>
+                            <Check className="h-3 w-3 text-[var(--ok)]" aria-hidden="true" />
+                            Copied
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3 w-3" aria-hidden="true" />
+                            Copy ID
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
               </div>
             ) : null}
           </div>

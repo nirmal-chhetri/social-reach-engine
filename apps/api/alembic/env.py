@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 from sre.core.config import get_settings
 from sre.db import models  # noqa: F401
 from sre.db.base import Base
+from sre.db.session import uses_transaction_pooler
 
 config = context.config
 if config.config_file_name is not None:
@@ -50,11 +51,14 @@ def do_run_migrations(connection: Connection) -> None:
 async def run_async_migrations() -> None:
     """Run migrations via SQLAlchemy async engine."""
     section = config.get_section(config.config_ini_section, {})
-    section["sqlalchemy.url"] = _resolve_url()
+    resolved_url = _resolve_url()
+    section["sqlalchemy.url"] = resolved_url
+    connect_args = {"statement_cache_size": 0} if uses_transaction_pooler(resolved_url) else {}
     connectable = async_engine_from_config(
         section,
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        connect_args=connect_args,
     )
     async with connectable.connect() as connection:
         await connection.run_sync(do_run_migrations)

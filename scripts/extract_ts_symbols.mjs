@@ -153,5 +153,7 @@ function extractFile(filePath) {
   };
 }
 
-const files = walk(webSrc).map(extractFile);
+const files = walk(webSrc)
+  .map(extractFile)
+  .sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 process.stdout.write(JSON.stringify({ files }, null, 2));

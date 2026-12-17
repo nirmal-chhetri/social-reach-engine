@@ -456,6 +456,7 @@ class OAuthService:
                 "state": state,
                 "scope": (
                     "https://www.googleapis.com/auth/youtube.upload "
+                    "https://www.googleapis.com/auth/youtube.force-ssl "
                     "https://www.googleapis.com/auth/youtube.readonly "
                     "https://www.googleapis.com/auth/userinfo.profile"
                 ),
@@ -463,6 +464,21 @@ class OAuthService:
                 "code_challenge_method": "S256",
             }
             url = f"https://accounts.google.com/o/oauth2/v2/auth?{urlencode(params)}"
+        elif platform == PlatformKind.TIKTOK:
+            if not self._settings.tiktok_client_key.strip():
+                raise OAuthFlowError(
+                    "TikTok OAuth is not configured: set TIKTOK_CLIENT_KEY and TIKTOK_CLIENT_SECRET in apps/api/.env and restart the backend."
+                )
+            params = {
+                "client_key": self._settings.tiktok_client_key,
+                "redirect_uri": redirect_uri,
+                "response_type": "code",
+                "scope": "user.info.basic,video.upload",
+                "state": state,
+                "code_challenge": challenge,
+                "code_challenge_method": "S256",
+            }
+            url = f"https://www.tiktok.com/v2/auth/authorize/?{urlencode(params)}"
         else:
             raise OAuthFlowError(f"OAuth flow not implemented for {platform.value}")
 
@@ -497,6 +513,8 @@ class OAuthService:
             return await self._finish_meta(session, record=record, code=code)
         if platform == PlatformKind.YOUTUBE:
             return await self._finish_youtube(session, record=record, code=code)
+        if platform == PlatformKind.TIKTOK:
+            return await self._finish_tiktok(session, record=record, code=code)
         raise OAuthFlowError(f"OAuth callback not supported for {platform.value}")
 
     async def _finish_linkedin(
@@ -890,4 +908,68 @@ class OAuthService:
             access_token=access_token,
             refresh_token=refresh_token,
             token_expires_at=expires_at,
+        )
+
+    async def _finish_tiktok(
+        self, session: AsyncSession, *, record: OAuthStateRecord, code: str
+    ) -> SocialAccount:
+        tok_resp = await self._http.post(
+            "https://open.tiktokapis.com/v2/oauth/token/",
+            data={
+                "client_key": self._settings.tiktok_client_key,
+                "client_secret": self._settings.tiktok_client_secret.get_secret_value(),
+                "code": code,
+                "grant_type": "authorization_code",
+                "redirect_uri": record.redirect_uri,
+                "code_verifier": record.code_verifier,
+            },
+            timeout=15.0,
+        )
+        if tok_resp.status_code >= 400:
+            raise OAuthFlowError(f"TikTok token exchange failed: {tok_resp.status_code}")
+        tok = tok_resp.json()
+        if tok.get("error") or "access_token" not in tok:
+            raise OAuthFlowError(
+                str(
+                    tok.get("error_description")
+                    or tok.get("error")
+                    or "TikTok missing access_token"
+                )
+            )
+        access_token = str(tok["access_token"])
+        refresh_token = str(tok["refresh_token"]) if tok.get("refresh_token") else None
+        expires_at = datetime.now(UTC) + timedelta(seconds=int(tok.get("expires_in", 86400)))
+        open_id = str(tok.get("open_id") or "").strip()
+        raw_scope = str(tok.get("scope") or "user.info.basic,video.upload")
+        scopes = [s.strip() for s in raw_scope.split(",") if s.strip()]
+
+        display_name = "TikTok Creator"
+        profile_resp = await self._http.get(
+            "https://open.tiktokapis.com/v2/user/info/",
+            headers={"Authorization": f"Bearer {access_token}"},
+            params={"fields": "open_id,display_name"},
+            timeout=15.0,
+        )
+        if profile_resp.status_code < 400:
+            profile_data = profile_resp.json().get("data", {}).get("user", {})
+            if isinstance(profile_data, dict):
+                if not open_id and profile_data.get("open_id"):
+                    open_id = str(profile_data["open_id"]).strip()
+                if profile_data.get("display_name"):
+                    display_name = str(profile_data["display_name"]).strip()
+
+        if not open_id:
+            raise OAuthFlowError("TikTok OAuth response missing open_id")
+
+        return await self._vault_service.upsert_account(
+            session,
+            workspace_id=record.workspace_id,
+            platform=PlatformKind.TIKTOK,
+            external_account_id=open_id,
+            display_name=display_name,
+            account_handle=None,
+            access_token=access_token,
+            refresh_token=refresh_token,
+            token_expires_at=expires_at,
+            scopes=scopes,
         )

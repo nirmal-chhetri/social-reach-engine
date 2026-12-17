@@ -20,7 +20,7 @@ export default function DataDeletionPage() {
             </p>
           </div>
           <Link
-            href="/"
+            href="/studio"
             className="inline-flex items-center rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
           >
             Back to Studio
@@ -32,7 +32,7 @@ export default function DataDeletionPage() {
             <h2 className="text-base font-semibold">1. Disconnect a Social Channel Immediately</h2>
             <p className="text-[var(--muted)]">
               To stop Social Reach Engine from accessing any connected Facebook Page, Instagram
-              Business account, LinkedIn profile, or YouTube channel:
+              Business account, LinkedIn profile, YouTube channel, or TikTok account:
             </p>
             <ol className="list-decimal space-y-1 pl-5 text-[var(--muted)]">
               <li>Open the Social Reach Engine workbench.</li>
@@ -73,6 +73,10 @@ export default function DataDeletionPage() {
                 <strong>LinkedIn:</strong> Open LinkedIn Settings &rarr; Data Privacy &rarr;
                 Permitted Services and remove <em>Social Reach Engine</em>.
               </li>
+              <li>
+                <strong>TikTok:</strong> Open TikTok Settings &rarr; Security and permissions &rarr;
+                Manage app permissions and remove <em>Social Reach Engine</em>.
+              </li>
             </ul>
           </section>
 
@@ -91,6 +95,9 @@ export default function DataDeletionPage() {
         </div>
 
         <footer className="mt-8 flex flex-wrap items-center gap-4 border-t border-[var(--border)] pt-4 text-xs text-[var(--muted)]">
+          <Link href="/" className="hover:text-[var(--ink)] hover:underline">
+            Home
+          </Link>
           <Link href="/privacy" className="hover:text-[var(--ink)] hover:underline">
             Privacy Policy
           </Link>

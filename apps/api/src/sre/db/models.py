@@ -209,8 +209,13 @@ class PostVariant(Base):
     __tablename__ = "post_variants"
     __table_args__ = (
         UniqueConstraint("post_id", "target_key", name="uq_post_variant_post_target"),
+        CheckConstraint(
+            "thumb_offset_ms IS NULL OR thumb_offset_ms >= 0",
+            name="ck_post_variants_thumb_offset_nonneg",
+        ),
         Index("idx_post_variants_schedule", "publish_status", "scheduled_for"),
         Index("idx_post_variants_workspace_created", "workspace_id", "created_at"),
+        Index("idx_post_variants_cover_asset_id", "cover_asset_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -233,6 +238,10 @@ class PostVariant(Base):
     title: Mapped[str | None] = mapped_column(Text, nullable=True)
     seo_keywords: Mapped[list[str]] = mapped_column(StringArray, default=list, nullable=False)
     alt_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    cover_asset_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("media_assets.id", ondelete="SET NULL"), nullable=True
+    )
+    thumb_offset_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
     structure_tags: Mapped[dict[str, Any]] = mapped_column(
         JSONVariant, default=dict, nullable=False
     )
@@ -348,5 +357,27 @@ class TrendSignal(Base):
     hook_pattern: Mapped[str | None] = mapped_column(Text, nullable=True)
     outlier_score: Mapped[float] = mapped_column(Float, default=1.0, nullable=False)
     captured_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, nullable=False
+    )
+
+
+class WorkspaceApiKey(Base):
+    """Scoped workspace API key for MCP and agent automation (HMAC-SHA256 hashed at rest)."""
+
+    __tablename__ = "workspace_api_keys"
+    __table_args__ = (Index("idx_workspace_api_keys_workspace_id", "workspace_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    key_prefix: Mapped[str] = mapped_column(Text, nullable=False)
+    key_hash: Mapped[str] = mapped_column(Text, unique=True, nullable=False)
+    scopes: Mapped[list[str]] = mapped_column(StringArray(), default=list, nullable=False)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False
     )

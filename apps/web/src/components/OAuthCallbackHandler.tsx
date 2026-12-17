@@ -70,7 +70,7 @@ export function OAuthCallbackHandler({ platform }: { platform: PlatformKind }) {
             ]);
             if (!active) return;
             setStatusText(`Connected ${PLATFORM_LABELS[platform]}. Redirecting…`);
-            router.replace(`/?connected=${platform}`);
+            router.replace(`/studio?connected=${platform}`);
             return;
           }
 
@@ -90,7 +90,7 @@ export function OAuthCallbackHandler({ platform }: { platform: PlatformKind }) {
         await apiClient.completeOAuthCallback(ws.workspace_id, platform, code, state);
         if (!active) return;
         setStatusText(`Connected ${PLATFORM_LABELS[platform]}. Redirecting…`);
-        router.replace(`/?connected=${platform}`);
+        router.replace(`/studio?connected=${platform}`);
       } catch (err: unknown) {
         if (!active) return;
         setErrorMsg(
@@ -123,7 +123,7 @@ export function OAuthCallbackHandler({ platform }: { platform: PlatformKind }) {
         selectedIds
       );
       setStatusText(`Connected ${selectedIds.length} ${PLATFORM_LABELS[platform]} channels. Redirecting…`);
-      router.replace(`/?connected=${platform}`);
+      router.replace(`/studio?connected=${platform}`);
     } catch (err: unknown) {
       setErrorMsg(
         err instanceof Error ? err.message : "Could not connect selected channels."
@@ -217,7 +217,7 @@ export function OAuthCallbackHandler({ platform }: { platform: PlatformKind }) {
                 {submitting ? "Connecting…" : "Connect Selected Channels"}
               </button>
               <Link
-                href="/"
+                href="/studio"
                 className="inline-flex items-center justify-center rounded-md border border-[var(--border)] bg-[var(--surface)] px-4 py-2 text-sm font-medium text-[var(--ink)] hover:bg-[var(--bg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
               >
                 Cancel
@@ -233,7 +233,7 @@ export function OAuthCallbackHandler({ platform }: { platform: PlatformKind }) {
               {errorMsg}
             </p>
             <Link
-              href="/"
+              href="/studio"
               className="inline-flex rounded-md bg-[var(--ink)] px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
             >
               Return to Workbench

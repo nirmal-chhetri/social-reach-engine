@@ -3,7 +3,7 @@ name: Background Workers
 on:
   workflow_dispatch:
   schedule:
-    # Runs scheduled publish dispatcher + metrics sync + token refresh when repository secrets are set
+    # Runs scheduled publish dispatcher + metrics sync + token refresh + media cleanup when repository secrets are set
     - cron: "*/15 * * * *"
 
 jobs:
@@ -21,6 +21,23 @@ jobs:
             exit 0
           fi
           base="${SRE_API_URL%/}"
-          curl -fsS -X POST "$base/v1/internal/cron/dispatch-scheduled" -H "X-Cron-Secret: $SRE_CRON_SECRET"
-          curl -fsS -X POST "$base/v1/internal/cron/sync-metrics" -H "X-Cron-Secret: $SRE_CRON_SECRET"
-          curl -fsS -X POST "$base/v1/internal/cron/refresh-tokens?within_days=7" -H "X-Cron-Secret: $SRE_CRON_SECRET"
+
+          # Render Free sleeps after 15m idle and can take 30-60s to wake; warm up /healthz first.
+          warmed="false"
+          for attempt in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 30 "$base/healthz" > /dev/null; then
+              warmed="true"
+              break
+            fi
+            echo "Warmup attempt $attempt failed; waiting 10s for Render Free cold start..."
+            sleep 10
+          done
+          if [ "$warmed" != "true" ]; then
+            echo "Backend /healthz failed to respond after 6 warmup attempts."
+            exit 1
+          fi
+
+          curl -fsS --max-time 60 -X POST "$base/v1/internal/cron/dispatch-scheduled" -H "X-Cron-Secret: $SRE_CRON_SECRET"
+          curl -fsS --max-time 60 -X POST "$base/v1/internal/cron/sync-metrics" -H "X-Cron-Secret: $SRE_CRON_SECRET"
+          curl -fsS --max-time 60 -X POST "$base/v1/internal/cron/refresh-tokens?within_days=7" -H "X-Cron-Secret: $SRE_CRON_SECRET"
+          curl -fsS --max-time 60 -X POST "$base/v1/internal/cron/cleanup-media" -H "X-Cron-Secret: $SRE_CRON_SECRET"

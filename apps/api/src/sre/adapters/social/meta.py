@@ -65,6 +65,14 @@ class InstagramAdapter(SocialPlatformAdapter):
             if is_video:
                 params["video_url"] = public_url
                 params["media_type"] = "VIDEO" if is_carousel else "REELS"
+                if not is_carousel:
+                    if variant.cover_public_url:
+                        safe_cover_url = validate_media_url(
+                            variant.cover_public_url, self._allowed_media_hosts
+                        )
+                        params["cover_url"] = safe_cover_url
+                    elif variant.thumb_offset_ms is not None:
+                        params["thumb_offset"] = str(variant.thumb_offset_ms)
             else:
                 params["image_url"] = public_url
                 alt = item.alt_text or variant.alt_text

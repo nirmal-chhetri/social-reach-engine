@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { FileAudio, Sparkles, Upload } from "lucide-react";
 import { PlatformIcon } from "@/components/PlatformIcon";
+import { ShortFormVideoReadout } from "@/components/ShortFormPackagingPanel";
 import {
   PLATFORM_CHAR_LIMITS,
   PLATFORM_LABELS,
@@ -17,6 +18,7 @@ const AVAILABLE_PLATFORMS: PlatformKind[] = [
   "instagram",
   "facebook",
   "youtube",
+  "tiktok",
   "x",
 ];
 
@@ -342,6 +344,17 @@ export function ComposeWorkbench({
             ))}
           </ul>
         ) : null}
+
+        {uploadedMedia
+          .filter((media) => media.mime_type.startsWith("video/"))
+          .map((video) => (
+            <ShortFormVideoReadout
+              key={`packaging-${video.asset_id}`}
+              media={video}
+              isTranscribing={isTranscribingId === video.asset_id}
+              onTranscribe={onTranscribeAsset}
+            />
+          ))}
       </div>
 
       {/* Main Copy Input + Live Counter */}

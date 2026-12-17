@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import uuid
-from dataclasses import asdict
-from datetime import UTC, datetime
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -44,6 +44,51 @@ class PostValidationError(ValueError):
 
 class PostNotFoundError(LookupError):
     """Raised when a post or variant does not exist in the requested workspace."""
+
+
+_INFLIGHT_STATUSES: frozenset[PublishStatus] = frozenset(
+    {
+        PublishStatus.PENDING_MEDIA,
+        PublishStatus.READY_TO_PUBLISH,
+        PublishStatus.ARMING_FINALIZE,
+    }
+)
+_TERMINAL_STATUSES: frozenset[PublishStatus] = frozenset(
+    {
+        PublishStatus.PUBLISHED,
+        PublishStatus.ASSISTED_READY,
+        PublishStatus.UNKNOWN_OUTCOME,
+    }
+)
+_SCHEDULABLE_STATUSES: frozenset[PublishStatus] = frozenset(
+    {
+        PublishStatus.DRAFT,
+        PublishStatus.SCHEDULED,
+        PublishStatus.FAILED,
+    }
+)
+_SCHEDULE_PAST_GRACE_SECONDS = 60
+_MAX_BATCH_SCHEDULE_ITEMS = 50
+
+
+@dataclass(frozen=True)
+class BatchScheduleEntry:
+    """Validated post_id + target UTC timestamp for atomic batch scheduling."""
+
+    post_id: uuid.UUID
+    scheduled_for: datetime
+
+
+def _normalize_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
+def _validate_future_schedule(target_time: datetime) -> None:
+    floor = datetime.now(UTC) - timedelta(seconds=_SCHEDULE_PAST_GRACE_SECONDS)
+    if target_time < floor:
+        raise PostValidationError("scheduled_for cannot be in the past")
 
 
 def compute_idempotency_key(*, variant_id: uuid.UUID, scheduled_for: datetime) -> str:
@@ -198,14 +243,7 @@ class PostService:
             assert_exact_mode_invariant(
                 mode=mode, raw_text=raw_text, adapted_text=draft.adapted_text
             )
-            variant_specs = [
-                MediaSpec(
-                    mime_type=a.mime_type,
-                    duration_sec=a.duration_sec,
-                    alt_text=draft.alt_text or a.generated_alt,
-                )
-                for a in media_assets
-            ]
+            variant_specs = self._build_media_specs(media_assets, alt_override=draft.alt_text)
             issues = check_platform_compatibility(
                 platform=platform,
                 text=draft.adapted_text,
@@ -250,6 +288,44 @@ class PostService:
             raise PostNotFoundError("Post not found in workspace")
         return post
 
+    def _build_media_specs(
+        self, media_assets: list[MediaAsset], *, alt_override: str | None
+    ) -> list[MediaSpec]:
+        return [
+            MediaSpec(
+                mime_type=a.mime_type,
+                duration_sec=a.duration_sec,
+                alt_text=alt_override or a.generated_alt,
+                width=a.width,
+                height=a.height,
+                byte_size=a.byte_size,
+                has_subtitles=bool(a.subtitle_r2_key),
+            )
+            for a in media_assets
+        ]
+
+    async def _load_verified_cover(
+        self,
+        session: AsyncSession,
+        *,
+        workspace_id: uuid.UUID,
+        cover_asset_id: uuid.UUID,
+    ) -> MediaAsset:
+        stmt = select(MediaAsset).where(
+            MediaAsset.id == cover_asset_id,
+            MediaAsset.workspace_id == workspace_id,
+        )
+        cover = (await session.execute(stmt)).scalar_one_or_none()
+        if cover is None:
+            raise PostValidationError(f"Cover media asset {cover_asset_id} not found in workspace")
+        if not cover.upload_verified:
+            raise PostValidationError(
+                f"Cover media asset {cover_asset_id} has not completed storage verification"
+            )
+        if not cover.mime_type.startswith("image/"):
+            raise PostValidationError("Cover media asset must be an image (JPEG or PNG)")
+        return cover
+
     async def update_variant(
         self,
         session: AsyncSession,
@@ -263,6 +339,10 @@ class PostService:
         title: str | None = None,
         seo_keywords: list[str] | None = None,
         alt_text: str | None = None,
+        cover_asset_id: uuid.UUID | None = None,
+        clear_cover: bool = False,
+        thumb_offset_ms: int | None = None,
+        clear_thumb_offset: bool = False,
     ) -> PostVariant:
         """Apply single-variant edits from the Pre-Flight Review Card and re-validate rules."""
         post = await self.get_post(session, workspace_id=workspace_id, post_id=post_id)
@@ -299,39 +379,58 @@ class PostService:
         if alt_text is not None:
             variant.alt_text = alt_text
 
-        media_assets = await self._get_post_media(session, post_id=post.id)
-        specs = [
-            MediaSpec(
-                mime_type=a.mime_type,
-                duration_sec=a.duration_sec,
-                alt_text=variant.alt_text or a.generated_alt,
+        if clear_cover:
+            variant.cover_asset_id = None
+        elif cover_asset_id is not None:
+            await self._load_verified_cover(
+                session, workspace_id=workspace_id, cover_asset_id=cover_asset_id
             )
-            for a in media_assets
-        ]
+            variant.cover_asset_id = cover_asset_id
+
+        if clear_thumb_offset:
+            variant.thumb_offset_ms = None
+        elif thumb_offset_ms is not None:
+            if thumb_offset_ms < 0:
+                raise PostValidationError("thumb_offset_ms must be non-negative")
+            variant.thumb_offset_ms = thumb_offset_ms
+
+        cover_mime_type: str | None = None
+        cover_byte_size: int | None = None
+        if variant.cover_asset_id is not None:
+            active_cover = await self._load_verified_cover(
+                session, workspace_id=workspace_id, cover_asset_id=variant.cover_asset_id
+            )
+            cover_mime_type = active_cover.mime_type
+            cover_byte_size = active_cover.byte_size
+
+        media_assets = await self._get_post_media(session, post_id=post.id)
+        specs = self._build_media_specs(media_assets, alt_override=variant.alt_text)
         issues = check_platform_compatibility(
             platform=resolved_platform,
             text=variant.adapted_text,
             title=variant.title,
             media=specs,
             tags=variant.seo_keywords,
+            cover_mime_type=cover_mime_type,
+            cover_byte_size=cover_byte_size,
+            thumb_offset_ms=variant.thumb_offset_ms,
         )
         variant.compatibility = _serialize_compatibility(issues)
         await session.flush()
         return variant
 
-    async def schedule_post(
-        self,
-        session: AsyncSession,
-        *,
-        workspace_id: uuid.UUID,
-        post_id: uuid.UUID,
-        scheduled_for: datetime | None = None,
-    ) -> Post:
-        """Verify zero compatibility errors on enabled variants and assign idempotency keys."""
-        post = await self.get_post(session, workspace_id=workspace_id, post_id=post_id)
+    def _validate_post_for_scheduling(self, post: Post) -> list[PostVariant]:
+        """Validate mode invariants, compatibility, and in-flight state guards before scheduling."""
         enabled_variants = [v for v in post.variants if v.is_enabled]
         if not enabled_variants:
             raise PostValidationError("At least one platform variant must be enabled to publish")
+
+        inflight = [v for v in enabled_variants if v.publish_status in _INFLIGHT_STATUSES]
+        if inflight:
+            platforms = ", ".join(v.platform.value for v in inflight)
+            raise PostConflictError(
+                f"Cannot modify schedule while variant(s) are actively processing: {platforms}"
+            )
 
         blocking_errors: list[str] = []
         for variant in enabled_variants:
@@ -348,17 +447,16 @@ class PostService:
                 f"Resolve compatibility errors before publishing: {'; '.join(blocking_errors)}"
             )
 
-        raw_target = scheduled_for or datetime.now(UTC)
-        if raw_target.tzinfo is None:
-            raw_target = raw_target.replace(tzinfo=UTC)
-        target_time = raw_target.astimezone(UTC)
-        for variant in enabled_variants:
-            if variant.publish_status in (
-                PublishStatus.PUBLISHED,
-                PublishStatus.UNKNOWN_OUTCOME,
-                PublishStatus.ASSISTED_READY,
-            ):
-                continue
+        return [v for v in enabled_variants if v.publish_status in _SCHEDULABLE_STATUSES]
+
+    def _apply_schedule(
+        self,
+        post: Post,
+        schedulable_variants: list[PostVariant],
+        *,
+        target_time: datetime,
+    ) -> None:
+        for variant in schedulable_variants:
             variant.scheduled_for = target_time
             variant.idempotency_key = compute_idempotency_key(
                 variant_id=variant.id, scheduled_for=target_time
@@ -366,22 +464,170 @@ class PostService:
             variant.publish_status = PublishStatus.SCHEDULED
             variant.error_code = None
             variant.error_message = None
-
         post.status = "scheduled"
+
+    async def schedule_post(
+        self,
+        session: AsyncSession,
+        *,
+        workspace_id: uuid.UUID,
+        post_id: uuid.UUID,
+        scheduled_for: datetime | None = None,
+    ) -> Post:
+        """Verify zero compatibility errors on enabled variants and assign idempotency keys."""
+        post = await self.get_post(session, workspace_id=workspace_id, post_id=post_id)
+        schedulable_variants = self._validate_post_for_scheduling(post)
+        target_time = _normalize_utc(scheduled_for or datetime.now(UTC))
+        self._apply_schedule(post, schedulable_variants, target_time=target_time)
         await session.flush()
         return post
 
-    async def list_posts(
-        self, session: AsyncSession, *, workspace_id: uuid.UUID, limit: int = 25
+    async def reschedule_post(
+        self,
+        session: AsyncSession,
+        *,
+        workspace_id: uuid.UUID,
+        post_id: uuid.UUID,
+        scheduled_for: datetime,
+    ) -> Post:
+        """Move a draft, scheduled, or failed post to a new future UTC slot safely."""
+        target_time = _normalize_utc(scheduled_for)
+        _validate_future_schedule(target_time)
+
+        post = await self.get_post(session, workspace_id=workspace_id, post_id=post_id)
+        schedulable_variants = self._validate_post_for_scheduling(post)
+        if not schedulable_variants:
+            raise PostConflictError(
+                "No schedulable variants remain on this post; enabled variants are already completed."
+            )
+        self._apply_schedule(post, schedulable_variants, target_time=target_time)
+        await session.flush()
+        return post
+
+    async def unschedule_post(
+        self,
+        session: AsyncSession,
+        *,
+        workspace_id: uuid.UUID,
+        post_id: uuid.UUID,
+    ) -> Post:
+        """Move SCHEDULED variants cleanly back to DRAFT while protecting in-flight runs."""
+        post = await self.get_post(session, workspace_id=workspace_id, post_id=post_id)
+        enabled_variants = [v for v in post.variants if v.is_enabled]
+        inflight = [v for v in enabled_variants if v.publish_status in _INFLIGHT_STATUSES]
+        if inflight:
+            platforms = ", ".join(v.platform.value for v in inflight)
+            raise PostConflictError(
+                f"Cannot unschedule while variant(s) are actively processing: {platforms}"
+            )
+
+        scheduled_variants = [
+            v for v in enabled_variants if v.publish_status == PublishStatus.SCHEDULED
+        ]
+        if not scheduled_variants:
+            raise PostConflictError("Post has no scheduled variants to move back to draft")
+
+        for variant in scheduled_variants:
+            variant.publish_status = PublishStatus.DRAFT
+            variant.scheduled_for = None
+            variant.idempotency_key = f"draft:{variant.id}:{uuid.uuid4().hex[:12]}"
+            variant.error_code = None
+            variant.error_message = None
+
+        has_terminal = any(v.publish_status in _TERMINAL_STATUSES for v in enabled_variants)
+        post.status = "partial" if has_terminal else "draft"
+        await session.flush()
+        return post
+
+    async def batch_schedule_posts(
+        self,
+        session: AsyncSession,
+        *,
+        workspace_id: uuid.UUID,
+        entries: list[BatchScheduleEntry],
     ) -> list[Post]:
-        """Return workspace posts ordered newest-first with variant summaries."""
+        """Atomically validate and schedule 1..50 posts (all-or-nothing, zero partial commits)."""
+        if not entries:
+            raise PostValidationError("At least one post is required for batch scheduling")
+        if len(entries) > _MAX_BATCH_SCHEDULE_ITEMS:
+            raise PostValidationError(
+                f"Batch schedule supports at most {_MAX_BATCH_SCHEDULE_ITEMS} posts per request"
+            )
+
+        seen_ids: set[uuid.UUID] = set()
+        for entry in entries:
+            if entry.post_id in seen_ids:
+                raise PostValidationError(f"Duplicate post_id in batch request: {entry.post_id}")
+            seen_ids.add(entry.post_id)
+
+        prepared: list[tuple[Post, list[PostVariant], datetime]] = []
+        conflict_errors: list[str] = []
+        validation_errors: list[str] = []
+
+        # Pass 1: Read-only validation across the entire batch before mutating any row.
+        for entry in entries:
+            target_time = _normalize_utc(entry.scheduled_for)
+            try:
+                _validate_future_schedule(target_time)
+            except PostValidationError as exc:
+                validation_errors.append(f"{entry.post_id}: {exc}")
+                continue
+
+            post = await self.get_post(session, workspace_id=workspace_id, post_id=entry.post_id)
+            try:
+                schedulable_variants = self._validate_post_for_scheduling(post)
+                if not schedulable_variants:
+                    conflict_errors.append(
+                        f"{entry.post_id}: No schedulable variants remain on this post"
+                    )
+                    continue
+            except PostConflictError as exc:
+                conflict_errors.append(f"{entry.post_id}: {exc}")
+                continue
+            except PostValidationError as exc:
+                validation_errors.append(f"{entry.post_id}: {exc}")
+                continue
+
+            prepared.append((post, schedulable_variants, target_time))
+
+        if conflict_errors:
+            raise PostConflictError(f"Batch schedule aborted: {'; '.join(conflict_errors)}")
+        if validation_errors:
+            raise PostValidationError(f"Batch schedule aborted: {'; '.join(validation_errors)}")
+
+        # Pass 2: Apply validated schedule mutations atomically.
+        scheduled_posts: list[Post] = []
+        for post, schedulable_variants, target_time in prepared:
+            self._apply_schedule(post, schedulable_variants, target_time=target_time)
+            scheduled_posts.append(post)
+
+        await session.flush()
+        return scheduled_posts
+
+    async def list_posts(
+        self,
+        session: AsyncSession,
+        *,
+        workspace_id: uuid.UUID,
+        limit: int = 25,
+        scheduled_from: datetime | None = None,
+        scheduled_to: datetime | None = None,
+    ) -> list[Post]:
+        """Return workspace posts ordered newest-first with optional UTC schedule window."""
         stmt = (
             select(Post)
             .options(selectinload(Post.variants))
             .where(Post.workspace_id == workspace_id)
-            .order_by(Post.created_at.desc())
-            .limit(limit)
         )
+        range_filters = []
+        if scheduled_from is not None:
+            range_filters.append(PostVariant.scheduled_for >= _normalize_utc(scheduled_from))
+        if scheduled_to is not None:
+            range_filters.append(PostVariant.scheduled_for <= _normalize_utc(scheduled_to))
+        if range_filters:
+            stmt = stmt.where(Post.variants.any(and_(*range_filters)))
+
+        stmt = stmt.order_by(Post.created_at.desc()).limit(limit)
         return list((await session.execute(stmt)).scalars())
 
     async def retry_variant(

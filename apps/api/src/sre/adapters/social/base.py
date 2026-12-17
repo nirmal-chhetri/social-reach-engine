@@ -25,9 +25,12 @@ class MediaAssetPayload:
     public_url: str
     mime_type: str
     byte_size: int
+    width: int | None = None
+    height: int | None = None
     duration_sec: float | None = None
     alt_text: str | None = None
     subtitle_r2_key: str | None = None
+    subtitle_srt: str | None = None
 
 
 @dataclass(frozen=True)
@@ -44,6 +47,10 @@ class VariantPayload:
     alt_text: str | None = None
     made_with_ai: bool = False
     account_handle: str | None = None
+    cover_public_url: str | None = None
+    cover_mime_type: str | None = None
+    cover_byte_size: int | None = None
+    thumb_offset_ms: int | None = None
 
 
 @dataclass(frozen=True)

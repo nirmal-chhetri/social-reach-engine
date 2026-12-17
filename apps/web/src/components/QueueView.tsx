@@ -1,21 +1,43 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowUpRight, Clock, ExternalLink, RefreshCw, RotateCcw } from "lucide-react";
+import { useMemo, useState } from "react";
+import {
+  ArrowUpRight,
+  Calendar,
+  CalendarClock,
+  Clock,
+  ExternalLink,
+  List,
+  RefreshCw,
+  RotateCcw,
+} from "lucide-react";
+import { BatchScheduleModal } from "@/components/BatchScheduleModal";
 import { PlatformIcon } from "@/components/PlatformIcon";
-import { PLATFORM_LABELS, type PostReviewResponse, type PublishStatus } from "@/lib/types";
+import { ScheduleCalendarView } from "@/components/ScheduleCalendarView";
+import { getPostCalendarMeta } from "@/lib/calendar";
+import {
+  PLATFORM_LABELS,
+  type BatchScheduleItemPayload,
+  type PostReviewResponse,
+  type PublishStatus,
+} from "@/lib/types";
 
 interface QueueViewProps {
   posts: PostReviewResponse[];
   isLoading: boolean;
   retryingVariantId: string | null;
+  isMutatingSchedule: boolean;
   onRefresh: () => Promise<void>;
   onOpenInReview: (post: PostReviewResponse) => void;
   onRetryVariant: (variantId: string) => Promise<void>;
+  onReschedulePost: (postId: string, scheduledForIso: string) => Promise<void>;
+  onUnschedulePost: (postId: string) => Promise<void>;
+  onBatchSchedulePosts: (items: BatchScheduleItemPayload[]) => Promise<void>;
   onGoCompose: () => void;
 }
 
 type FilterMode = "all" | "scheduled" | "published" | "attention";
+type QueueViewMode = "calendar" | "list";
 
 function statusTone(status: PublishStatus): { label: string; dot: string; badge: string } {
   switch (status) {
@@ -70,12 +92,23 @@ export function QueueView({
   posts,
   isLoading,
   retryingVariantId,
+  isMutatingSchedule,
   onRefresh,
   onOpenInReview,
   onRetryVariant,
+  onReschedulePost,
+  onUnschedulePost,
+  onBatchSchedulePosts,
   onGoCompose,
 }: QueueViewProps) {
+  const [viewMode, setViewMode] = useState<QueueViewMode>("calendar");
+  const [isBatchModalOpen, setIsBatchModalOpen] = useState(false);
   const [filter, setFilter] = useState<FilterMode>("all");
+
+  const readyDraftCount = useMemo(
+    () => posts.filter((post) => getPostCalendarMeta(post).state === "ready_draft").length,
+    [posts]
+  );
 
   const filteredPosts = posts.filter((post) => {
     if (filter === "all") return true;
@@ -102,23 +135,80 @@ export function QueueView({
             Distribution Queue & History
           </h2>
           <p className="mt-0.5 text-sm text-[var(--muted)]">
-            Track scheduled releases, inspect live per-platform outcomes, and retry failed channels safely.
+            Plan releases on your local calendar, batch-schedule ready drafts, and retry failed channels safely.
           </p>
         </div>
 
-        <button
-          type="button"
-          disabled={isLoading}
-          onClick={onRefresh}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-sm font-medium text-[var(--ink)] transition-[background-color] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-        >
-          <RefreshCw className="h-4 w-4" aria-hidden="true" />
-          {isLoading ? "Refreshing…" : "Refresh Queue"}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label="Queue layout view"
+            className="inline-flex rounded-lg border border-[var(--border)] bg-[var(--bg)] p-0.5 text-xs"
+          >
+            <button
+              type="button"
+              onClick={() => setViewMode("calendar")}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                viewMode === "calendar"
+                  ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
+                  : "text-[var(--muted)] hover:text-[var(--ink)]"
+              }`}
+            >
+              <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+              Calendar
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("list")}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition-[color,background-color] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
+                viewMode === "list"
+                  ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_1px_2px_rgba(15,23,42,0.06)]"
+                  : "text-[var(--muted)] hover:text-[var(--ink)]"
+              }`}
+            >
+              <List className="h-3.5 w-3.5" aria-hidden="true" />
+              List
+            </button>
+          </div>
+
+          <button
+            type="button"
+            disabled={isLoading || isMutatingSchedule}
+            onClick={() => setIsBatchModalOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3.5 py-2 text-xs font-medium text-white transition-[background-color] hover:bg-[var(--accent-hover)] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+          >
+            <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
+            Batch Schedule{readyDraftCount > 0 ? ` (${readyDraftCount})` : ""}
+          </button>
+
+          <button
+            type="button"
+            disabled={isLoading}
+            onClick={onRefresh}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs font-medium text-[var(--ink)] transition-[background-color] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+          >
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            {isLoading ? "Refreshing…" : "Refresh Queue"}
+          </button>
+        </div>
       </div>
 
-      {/* Filter Pills */}
-      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Queue filter">
+      {viewMode === "calendar" ? (
+        <ScheduleCalendarView
+          posts={posts}
+          retryingVariantId={retryingVariantId}
+          isMutatingSchedule={isMutatingSchedule}
+          onReschedulePost={onReschedulePost}
+          onUnschedulePost={onUnschedulePost}
+          onOpenInReview={onOpenInReview}
+          onRetryVariant={onRetryVariant}
+          onOpenBatchModal={() => setIsBatchModalOpen(true)}
+          onGoCompose={onGoCompose}
+        />
+      ) : (
+        <>
+          {/* Filter Pills */}
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Queue filter">
         {(
           [
             { id: "all", label: `All (${posts.length})` },
@@ -275,6 +365,17 @@ export function QueueView({
           })}
         </div>
       )}
+        </>
+      )}
+
+      <BatchScheduleModal
+        isOpen={isBatchModalOpen}
+        posts={posts}
+        isSubmitting={isMutatingSchedule}
+        onClose={() => setIsBatchModalOpen(false)}
+        onSubmitBatch={onBatchSchedulePosts}
+        onOpenInReview={onOpenInReview}
+      />
     </div>
   );
 }

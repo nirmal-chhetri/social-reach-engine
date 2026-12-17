@@ -41,6 +41,14 @@ class PresignMediaResponse(BaseModel):
     expires_in_sec: int
 
 
+class CompleteMediaRequest(BaseModel):
+    """Optional client-probed video/image dimensions and duration recorded on upload completion."""
+
+    width: int | None = Field(default=None, ge=1, le=16384)
+    height: int | None = Field(default=None, ge=1, le=16384)
+    duration_sec: float | None = Field(default=None, gt=0.0, le=86400.0)
+
+
 class CompleteMediaResponse(BaseModel):
     """Confirmed R2 media asset metadata."""
 
@@ -50,6 +58,9 @@ class CompleteMediaResponse(BaseModel):
     mime_type: str
     public_url: str
     upload_verified: bool
+    width: int | None = None
+    height: int | None = None
+    duration_sec: float | None = None
 
 
 class PreparePostRequest(BaseModel):
@@ -73,6 +84,10 @@ class UpdateVariantRequest(BaseModel):
     title: str | None = None
     seo_keywords: list[str] | None = None
     alt_text: str | None = None
+    cover_asset_id: uuid.UUID | None = None
+    clear_cover: bool = False
+    thumb_offset_ms: int | None = Field(default=None, ge=0)
+    clear_thumb_offset: bool = False
 
 
 class PublishPostRequest(BaseModel):
@@ -80,6 +95,25 @@ class PublishPostRequest(BaseModel):
 
     scheduled_for: datetime | None = None
     execute_now: bool = False
+
+
+class ReschedulePostRequest(BaseModel):
+    """Move a draft, scheduled, or failed post to a new future UTC slot."""
+
+    scheduled_for: datetime
+
+
+class BatchScheduleItem(BaseModel):
+    """Single post-to-slot assignment inside an atomic batch schedule request."""
+
+    post_id: uuid.UUID
+    scheduled_for: datetime
+
+
+class BatchScheduleRequest(BaseModel):
+    """Atomic batch scheduling payload for 1..50 posts."""
+
+    items: list[BatchScheduleItem] = Field(min_length=1, max_length=50)
 
 
 class RetryVariantRequest(BaseModel):
@@ -100,6 +134,8 @@ class VariantResponse(BaseModel):
     title: str | None
     seo_keywords: list[str]
     alt_text: str | None
+    cover_asset_id: uuid.UUID | None = None
+    thumb_offset_ms: int | None = None
     structure_tags: dict[str, Any] = Field(default_factory=dict)
     compatibility: dict[str, Any]
     publish_status: PublishStatus
@@ -109,6 +145,8 @@ class VariantResponse(BaseModel):
     release_url: str | None
     error_code: str | None
     error_message: str | None
+    packaging_warnings: list[str] = Field(default_factory=list)
+    delivery_note: str | None = None
 
 
 class PostReviewResponse(BaseModel):

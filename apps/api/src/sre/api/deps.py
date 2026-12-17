@@ -25,6 +25,7 @@ from sre.core.security import (
 )
 from sre.db.models import User, Workspace
 from sre.services.analytics import AnalyticsService
+from sre.services.api_keys import WorkspaceApiKeyService
 from sre.services.byok import PlanQuotaService, WorkspaceByokService, WorkspaceNotFoundError
 from sre.services.maintenance import QuotaGuard
 from sre.services.media import MediaService
@@ -108,6 +109,25 @@ def get_plan_quota_service(request: Request) -> PlanQuotaService:
     """Construct PlanQuotaService backed by the application QuotaGuard."""
     quota_guard: QuotaGuard = request.app.state.quota_guard
     return PlanQuotaService(quota_guard)
+
+
+def get_api_key_service(
+    settings: Annotated[Settings, Depends(get_app_settings)],
+) -> WorkspaceApiKeyService:
+    """Construct WorkspaceApiKeyService keyed with server auth secret pepper."""
+    strict_auth = settings.auth_require_login or settings.app_env == "production"
+    try:
+        pepper = resolve_auth_secret(
+            settings.auth_secret_key.get_secret_value(),
+            fallback_seed=settings.token_encryption_key.get_secret_value(),
+            require_explicit=strict_auth,
+        )
+    except SessionTokenError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Server authentication secret is not configured",
+        ) from exc
+    return WorkspaceApiKeyService(pepper=pepper)
 
 
 def get_vault_service(
