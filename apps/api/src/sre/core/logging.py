@@ -20,12 +20,14 @@ _SENSITIVE_KEY_PARTS = (
     "password",
     "authorization",
     "api_key",
+    "key_hash",
     "signature",
 )
 _QUERY_SECRET_RE = re.compile(
     r"(X-Amz-Signature|access_token|refresh_token)=([^&\s]+)",
     re.IGNORECASE,
 )
+_MCP_KEY_RE = re.compile(r"sre_mcp_[A-Za-z0-9_-]+")
 
 
 def redact_value(value: Any) -> Any:
@@ -42,7 +44,8 @@ def redact_value(value: Any) -> Any:
     if isinstance(value, list):
         return [redact_value(item) for item in value]
     if isinstance(value, str):
-        return _QUERY_SECRET_RE.sub(r"\1=[REDACTED]", value)
+        scrubbed = _QUERY_SECRET_RE.sub(r"\1=[REDACTED]", value)
+        return _MCP_KEY_RE.sub("sre_mcp_[REDACTED]", scrubbed)
     return value
 
 

@@ -73,6 +73,8 @@ class Settings(BaseSettings):
     google_client_id: str = ""
     google_client_secret: SecretStr = Field(default=SecretStr(""))
     youtube_force_private_draft: bool = True
+    tiktok_client_key: str = ""
+    tiktok_client_secret: SecretStr = Field(default=SecretStr(""))
 
     # Dependency probe timeout in seconds
     readiness_timeout_seconds: float = Field(default=3.0, gt=0.1, le=15.0)
@@ -86,17 +88,38 @@ class Settings(BaseSettings):
     supabase_url: str = ""
     supabase_jwt_secret: SecretStr = Field(default=SecretStr(""))
 
-    @field_validator("allowed_media_hosts", mode="before")
+    # MCP Server Security & Rate Limiting
+    mcp_rate_limit_daily: int = Field(default=2000, gt=0)
+    mcp_allowed_hosts: Annotated[list[str], NoDecode] = Field(default_factory=list)
+    mcp_allowed_origins: Annotated[list[str], NoDecode] = Field(default_factory=list)
+
+    @field_validator("allowed_media_hosts", "mcp_allowed_hosts", mode="before")
     @classmethod
     def _split_hosts(cls, value: str | list[str]) -> list[str]:
         if isinstance(value, str):
             stripped = value.strip()
+            if not stripped:
+                return []
             if stripped.startswith("["):
                 parsed = json.loads(stripped)
                 if isinstance(parsed, list):
                     return [str(h).strip().lower() for h in parsed if str(h).strip()]
             return [h.strip().lower() for h in stripped.split(",") if h.strip()]
         return [h.strip().lower() for h in value if h.strip()]
+
+    @field_validator("mcp_allowed_origins", mode="before")
+    @classmethod
+    def _split_origins(cls, value: str | list[str]) -> list[str]:
+        if isinstance(value, str):
+            stripped = value.strip()
+            if not stripped:
+                return []
+            if stripped.startswith("["):
+                parsed = json.loads(stripped)
+                if isinstance(parsed, list):
+                    return [str(o).strip().rstrip("/").lower() for o in parsed if str(o).strip()]
+            return [o.strip().rstrip("/").lower() for o in stripped.split(",") if o.strip()]
+        return [o.strip().rstrip("/").lower() for o in value if o.strip()]
 
 
 @lru_cache(maxsize=1)

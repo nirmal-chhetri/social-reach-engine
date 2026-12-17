@@ -88,6 +88,11 @@ class PublishOrchestrator:
                     f"{self._r2_public_base_url}/{asset.r2_key.lstrip('/')}",
                     self._allowed_media_hosts,
                 )
+            subtitle_srt: str | None = None
+            if asset.subtitle_r2_key and self._storage is not None:
+                raw_srt = self._storage.read_object_bytes(r2_key=asset.subtitle_r2_key)
+                if raw_srt:
+                    subtitle_srt = raw_srt.decode("utf-8", errors="replace")
             payloads.append(
                 MediaAssetPayload(
                     asset_id=asset.id,
@@ -95,12 +100,41 @@ class PublishOrchestrator:
                     public_url=url,
                     mime_type=asset.mime_type,
                     byte_size=asset.byte_size,
+                    width=asset.width,
+                    height=asset.height,
                     duration_sec=asset.duration_sec,
                     alt_text=asset.generated_alt,
                     subtitle_r2_key=asset.subtitle_r2_key,
+                    subtitle_srt=subtitle_srt,
                 )
             )
         return payloads
+
+    async def _load_cover_metadata(
+        self,
+        session: AsyncSession,
+        *,
+        workspace_id: uuid.UUID,
+        cover_asset_id: uuid.UUID | None,
+    ) -> tuple[str | None, str | None, int | None]:
+        if cover_asset_id is None:
+            return None, None, None
+        stmt = select(MediaAsset).where(
+            MediaAsset.id == cover_asset_id,
+            MediaAsset.workspace_id == workspace_id,
+            MediaAsset.upload_verified.is_(True),
+        )
+        cover = (await session.execute(stmt)).scalar_one_or_none()
+        if cover is None:
+            return None, None, None
+        if isinstance(self._storage, LocalDiskStorageClient):
+            cover_url = self._storage.build_public_url(cover.r2_key)
+        else:
+            cover_url = validate_media_url(
+                f"{self._r2_public_base_url}/{cover.r2_key.lstrip('/')}",
+                self._allowed_media_hosts,
+            )
+        return cover_url, cover.mime_type, cover.byte_size
 
     def _apply_result(self, variant: PostVariant, result: PublishStepResult) -> None:
         variant.publish_status = result.state
@@ -169,6 +203,9 @@ class PublishOrchestrator:
             account_handle = creds.account_handle
 
         media_payloads = await self._load_media_payloads(session, post_id=variant.post_id)
+        cover_url, cover_mime, cover_size = await self._load_cover_metadata(
+            session, workspace_id=workspace_id, cover_asset_id=variant.cover_asset_id
+        )
         variant_payload = VariantPayload(
             variant_id=variant.id,
             workspace_id=variant.workspace_id,
@@ -180,6 +217,10 @@ class PublishOrchestrator:
             alt_text=variant.alt_text,
             made_with_ai=variant.post.made_with_ai,
             account_handle=account_handle,
+            cover_public_url=cover_url,
+            cover_mime_type=cover_mime,
+            cover_byte_size=cover_size,
+            thumb_offset_ms=variant.thumb_offset_ms,
         )
 
         for _ in range(max_steps):

@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { OAuthCallbackHandler } from "@/components/OAuthCallbackHandler";
 import type { PlatformKind } from "@/lib/types";
 
-const OAUTH_PLATFORMS: PlatformKind[] = ["linkedin", "instagram", "facebook", "youtube"];
+const OAUTH_PLATFORMS: PlatformKind[] = ["linkedin", "instagram", "facebook", "youtube", "tiktok"];
 
 export function generateStaticParams() {
   return OAUTH_PLATFORMS.map((platform) => ({ platform }));

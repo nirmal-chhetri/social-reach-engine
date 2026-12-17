@@ -1,7 +1,11 @@
 import type {
   AnalyticsOverviewResponse,
+  BatchScheduleItemPayload,
   ByokStatusResponse,
   ByokUpdatePayload,
+  CreateApiKeyPayload,
+  CreateApiKeyResponse,
+  ListPostsOptions,
   MetaDiscoveryResponse,
   PlatformKind,
   PostReviewResponse,
@@ -9,11 +13,16 @@ import type {
   TrendSignalItem,
   UserMode,
   VariantResponse,
+  WorkspaceApiKeyItem,
   WorkspaceSummaryResponse,
 } from "./types";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") || "http://127.0.0.1:8000";
+
+export function getApiBaseUrl(): string {
+  return API_BASE;
+}
 
 const AUTH_TOKEN_KEY = "sre_auth_token";
 
@@ -189,13 +198,17 @@ export const apiClient = {
 
   async uploadMediaDirect(
     workspaceId: string,
-    file: File
+    file: File,
+    metadata?: { width?: number | null; height?: number | null; duration_sec?: number | null }
   ): Promise<{
     asset_id: string;
     r2_key: string;
     byte_size: number;
     mime_type: string;
     public_url: string;
+    width?: number | null;
+    height?: number | null;
+    duration_sec?: number | null;
   }> {
     const presign = await requestJson<{
       asset_id: string;
@@ -221,9 +234,17 @@ export const apiClient = {
       throw new ApiError(putRes.status, "Direct upload to Cloudflare R2 failed.");
     }
 
+    const completeBody: Record<string, number> = {};
+    if (metadata?.width && metadata.width > 0) completeBody.width = Math.round(metadata.width);
+    if (metadata?.height && metadata.height > 0) completeBody.height = Math.round(metadata.height);
+    if (metadata?.duration_sec && metadata.duration_sec > 0) {
+      completeBody.duration_sec = metadata.duration_sec;
+    }
+
     return requestJson(`/v1/media/${presign.asset_id}/complete`, {
       method: "POST",
       workspaceId,
+      ...(Object.keys(completeBody).length > 0 ? { body: JSON.stringify(completeBody) } : {}),
     });
   },
 
@@ -274,6 +295,10 @@ export const apiClient = {
       title?: string;
       seo_keywords?: string[];
       alt_text?: string;
+      cover_asset_id?: string | null;
+      clear_cover?: boolean;
+      thumb_offset_ms?: number | null;
+      clear_thumb_offset?: boolean;
     }
   ): Promise<VariantResponse> {
     return requestJson<VariantResponse>(`/v1/posts/${postId}/variants/${platform}`, {
@@ -293,6 +318,10 @@ export const apiClient = {
       title?: string;
       seo_keywords?: string[];
       alt_text?: string;
+      cover_asset_id?: string | null;
+      clear_cover?: boolean;
+      thumb_offset_ms?: number | null;
+      clear_thumb_offset?: boolean;
     }
   ): Promise<VariantResponse> {
     return requestJson<VariantResponse>(`/v1/posts/${postId}/variants/id/${variantId}`, {
@@ -347,9 +376,48 @@ export const apiClient = {
     });
   },
 
-  listPosts(workspaceId: string, limit = 25): Promise<PostReviewResponse[]> {
-    return requestJson<PostReviewResponse[]>(`/v1/posts?limit=${limit}`, {
+  listPosts(
+    workspaceId: string,
+    limitOrOptions: number | ListPostsOptions = 25
+  ): Promise<PostReviewResponse[]> {
+    const opts: ListPostsOptions =
+      typeof limitOrOptions === "number" ? { limit: limitOrOptions } : limitOrOptions;
+    const params = new URLSearchParams();
+    params.set("limit", String(opts.limit ?? 25));
+    if (opts.scheduledFrom) params.set("scheduled_from", opts.scheduledFrom);
+    if (opts.scheduledTo) params.set("scheduled_to", opts.scheduledTo);
+    return requestJson<PostReviewResponse[]>(`/v1/posts?${params.toString()}`, {
       workspaceId,
+    });
+  },
+
+  reschedulePost(
+    workspaceId: string,
+    postId: string,
+    scheduledForIso: string
+  ): Promise<PostReviewResponse> {
+    return requestJson<PostReviewResponse>(`/v1/posts/${postId}/schedule`, {
+      method: "PATCH",
+      workspaceId,
+      body: JSON.stringify({ scheduled_for: scheduledForIso }),
+    });
+  },
+
+  unschedulePost(workspaceId: string, postId: string): Promise<PostReviewResponse> {
+    return requestJson<PostReviewResponse>(`/v1/posts/${postId}/schedule`, {
+      method: "DELETE",
+      workspaceId,
+    });
+  },
+
+  batchSchedulePosts(
+    workspaceId: string,
+    items: BatchScheduleItemPayload[]
+  ): Promise<PostReviewResponse[]> {
+    return requestJson<PostReviewResponse[]>("/v1/posts/batch-schedule", {
+      method: "POST",
+      workspaceId,
+      body: JSON.stringify({ items }),
     });
   },
 
@@ -362,6 +430,30 @@ export const apiClient = {
       method: "POST",
       workspaceId,
       body: JSON.stringify({ allow_unknown_override: allowUnknownOverride }),
+    });
+  },
+
+  listApiKeys(workspaceId: string): Promise<WorkspaceApiKeyItem[]> {
+    return requestJson<WorkspaceApiKeyItem[]>("/v1/workspaces/api-keys", {
+      workspaceId,
+    });
+  },
+
+  createApiKey(
+    workspaceId: string,
+    payload: CreateApiKeyPayload
+  ): Promise<CreateApiKeyResponse> {
+    return requestJson<CreateApiKeyResponse>("/v1/workspaces/api-keys", {
+      method: "POST",
+      workspaceId,
+      body: JSON.stringify(payload),
+    });
+  },
+
+  revokeApiKey(workspaceId: string, keyId: string): Promise<WorkspaceApiKeyItem> {
+    return requestJson<WorkspaceApiKeyItem>(`/v1/workspaces/api-keys/${keyId}`, {
+      method: "DELETE",
+      workspaceId,
     });
   },
 };

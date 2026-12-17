@@ -9,6 +9,7 @@ import httpx
 from sre.adapters.social.base import SocialPlatformAdapter
 from sre.adapters.social.linkedin import LinkedInAdapter
 from sre.adapters.social.meta import FacebookAdapter, InstagramAdapter
+from sre.adapters.social.tiktok import TikTokAdapter
 from sre.adapters.social.youtube_and_x import XAssistedIntentAdapter, YouTubeAdapter
 from sre.db.models import PlatformKind
 
@@ -44,6 +45,8 @@ class SocialAdapterRegistry:
         google_cid = settings.google_client_id if settings else ""
         google_csec = settings.google_client_secret.get_secret_value() if settings else ""
         yt_private = settings.youtube_force_private_draft if settings else True
+        tiktok_ckey = settings.tiktok_client_key if settings else ""
+        tiktok_csec = settings.tiktok_client_secret.get_secret_value() if settings else ""
 
         adapters: dict[PlatformKind, SocialPlatformAdapter] = {
             PlatformKind.LINKEDIN: LinkedInAdapter(
@@ -67,6 +70,12 @@ class SocialAdapterRegistry:
                 client_id=google_cid,
                 client_secret=google_csec,
                 force_private_draft=yt_private,
+            ),
+            PlatformKind.TIKTOK: TikTokAdapter(
+                http_client,
+                allowed_media_hosts=allowed_media_hosts,
+                client_key=tiktok_ckey,
+                client_secret=tiktok_csec,
             ),
             PlatformKind.X: XAssistedIntentAdapter(),
         }

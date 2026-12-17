@@ -2,7 +2,7 @@
 -- Social Reach Engine — Production Supabase Row-Level Security (RLS) Policies
 -- =============================================================================
 -- Security guarantees (aligned with Supabase Security Checklist & Postgres Best Practices):
---   1. RLS enabled on ALL 10 tables in schema `public`.
+--   1. RLS enabled on ALL 11 tables in schema `public`.
 --   2. Every policy uses `TO authenticated` (never deprecated `auth.role()`).
 --   3. Every auth check wraps `auth.uid()` in `(select auth.uid())` for single-eval initPlan.
 --   4. Ownership flows strictly through `public.users.auth_subject = (select auth.uid())::text`
@@ -13,7 +13,7 @@
 --   6. Every table with an `UPDATE` policy also has a matching `SELECT` policy.
 --   7. Zero `SECURITY DEFINER` functions in `public`; zero `anon` access to tenant tables.
 --   8. Least-privilege column grants protect `workspaces.plan_tier`, encrypted BYOK keys,
---      and encrypted OAuth token ciphertexts from direct PostgREST tamper/exfiltration.
+--      encrypted OAuth token ciphertexts, and API key hashes from direct PostgREST tamper/exfiltration.
 --   9. Supporting B-tree indexes on RLS filter/join columns prevent sequential scans.
 --
 -- Idempotent: safe to re-run in Supabase SQL Editor or via psql after Alembic migrations.
@@ -50,11 +50,18 @@ CREATE INDEX IF NOT EXISTS idx_post_variants_social_account_id
     ON public.post_variants (social_account_id)
     WHERE social_account_id IS NOT NULL;
 
+CREATE INDEX IF NOT EXISTS idx_post_variants_cover_asset_id
+    ON public.post_variants (cover_asset_id)
+    WHERE cover_asset_id IS NOT NULL;
+
 CREATE INDEX IF NOT EXISTS idx_style_memory_workspace_id
     ON public.style_memory (workspace_id);
 
+CREATE INDEX IF NOT EXISTS idx_workspace_api_keys_workspace_id
+    ON public.workspace_api_keys (workspace_id);
+
 -- -----------------------------------------------------------------------------
--- 2. Enable Row-Level Security on All 10 Tables in `public`
+-- 2. Enable Row-Level Security on All 11 Tables in `public`
 -- -----------------------------------------------------------------------------
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.workspaces ENABLE ROW LEVEL SECURITY;
@@ -66,6 +73,7 @@ ALTER TABLE public.post_variants ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.post_metrics ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.style_memory ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.trend_signals ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.workspace_api_keys ENABLE ROW LEVEL SECURITY;
 
 -- -----------------------------------------------------------------------------
 -- 3. Least-Privilege Role Grants (Zero `anon` Access; Column Hardening)
@@ -80,7 +88,8 @@ REVOKE ALL ON TABLE
     public.post_variants,
     public.post_metrics,
     public.style_memory,
-    public.trend_signals
+    public.trend_signals,
+    public.workspace_api_keys
 FROM anon;
 
 -- `users`: authenticated users may view/create their own row and edit profile fields only.
@@ -137,6 +146,23 @@ TO authenticated;
 -- `trend_signals`: global read-only catalog for registered authenticated users; writes are server-only.
 REVOKE ALL ON TABLE public.trend_signals FROM authenticated;
 GRANT SELECT ON TABLE public.trend_signals TO authenticated;
+
+-- `workspace_api_keys`: never expose `key_hash` or permit client-side hash minting over PostgREST.
+-- Key minting happens exclusively through trusted server-side FastAPI (`service_role`).
+REVOKE ALL ON TABLE public.workspace_api_keys FROM authenticated;
+GRANT SELECT (
+    id,
+    workspace_id,
+    name,
+    key_prefix,
+    scopes,
+    last_used_at,
+    expires_at,
+    revoked_at,
+    created_at
+) ON TABLE public.workspace_api_keys TO authenticated;
+GRANT UPDATE (revoked_at) ON TABLE public.workspace_api_keys TO authenticated;
+GRANT DELETE ON TABLE public.workspace_api_keys TO authenticated;
 
 -- -----------------------------------------------------------------------------
 -- 4. Table 1/10: `public.users`
@@ -550,6 +576,15 @@ CREATE POLICY "post_variants_insert_own"
                   AND sa.workspace_id = post_variants.workspace_id
             )
         )
+        AND (
+            post_variants.cover_asset_id IS NULL
+            OR EXISTS (
+                SELECT 1
+                FROM public.media_assets ma
+                WHERE ma.id = post_variants.cover_asset_id
+                  AND ma.workspace_id = post_variants.workspace_id
+            )
+        )
     );
 
 DROP POLICY IF EXISTS "post_variants_update_own" ON public.post_variants;
@@ -585,6 +620,15 @@ CREATE POLICY "post_variants_update_own"
                 FROM public.social_accounts sa
                 WHERE sa.id = post_variants.social_account_id
                   AND sa.workspace_id = post_variants.workspace_id
+            )
+        )
+        AND (
+            post_variants.cover_asset_id IS NULL
+            OR EXISTS (
+                SELECT 1
+                FROM public.media_assets ma
+                WHERE ma.id = post_variants.cover_asset_id
+                  AND ma.workspace_id = post_variants.workspace_id
             )
         )
     );
@@ -765,6 +809,61 @@ CREATE POLICY "trend_signals_select_registered_users"
         EXISTS (
             SELECT 1
             FROM public.users u
+            WHERE u.auth_subject = (select auth.uid())::text
+        )
+    );
+
+-- -----------------------------------------------------------------------------
+-- 14. Table 11/11: `public.workspace_api_keys`
+--     Scoped MCP / agent API keys. `key_hash` is excluded from authenticated
+--     column grants; owners may view metadata and revoke/delete their own keys.
+-- -----------------------------------------------------------------------------
+DROP POLICY IF EXISTS "workspace_api_keys_select_own" ON public.workspace_api_keys;
+CREATE POLICY "workspace_api_keys_select_own"
+    ON public.workspace_api_keys
+    FOR SELECT
+    TO authenticated
+    USING (
+        workspace_id IN (
+            SELECT w.id
+            FROM public.workspaces w
+            INNER JOIN public.users u ON u.id = w.owner_user_id
+            WHERE u.auth_subject = (select auth.uid())::text
+        )
+    );
+
+DROP POLICY IF EXISTS "workspace_api_keys_update_own" ON public.workspace_api_keys;
+CREATE POLICY "workspace_api_keys_update_own"
+    ON public.workspace_api_keys
+    FOR UPDATE
+    TO authenticated
+    USING (
+        workspace_id IN (
+            SELECT w.id
+            FROM public.workspaces w
+            INNER JOIN public.users u ON u.id = w.owner_user_id
+            WHERE u.auth_subject = (select auth.uid())::text
+        )
+    )
+    WITH CHECK (
+        workspace_id IN (
+            SELECT w.id
+            FROM public.workspaces w
+            INNER JOIN public.users u ON u.id = w.owner_user_id
+            WHERE u.auth_subject = (select auth.uid())::text
+        )
+    );
+
+DROP POLICY IF EXISTS "workspace_api_keys_delete_own" ON public.workspace_api_keys;
+CREATE POLICY "workspace_api_keys_delete_own"
+    ON public.workspace_api_keys
+    FOR DELETE
+    TO authenticated
+    USING (
+        workspace_id IN (
+            SELECT w.id
+            FROM public.workspaces w
+            INNER JOIN public.users u ON u.id = w.owner_user_id
             WHERE u.auth_subject = (select auth.uid())::text
         )
     );

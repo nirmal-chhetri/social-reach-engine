@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import uuid
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -16,9 +17,11 @@ from sre.api.deps import (
     get_publish_orchestrator,
 )
 from sre.api.schemas import (
+    BatchScheduleRequest,
     PostReviewResponse,
     PreparePostRequest,
     PublishPostRequest,
+    ReschedulePostRequest,
     RetryVariantRequest,
     UpdateVariantRequest,
     VariantResponse,
@@ -27,6 +30,7 @@ from sre.db.models import PlatformKind, Post, PostVariant, UserMode
 from sre.services.byok import PlanQuotaService, WorkspaceNotFoundError
 from sre.services.maintenance import QuotaExceededError
 from sre.services.posts import (
+    BatchScheduleEntry,
     PostConflictError,
     PostNotFoundError,
     PostService,
@@ -38,6 +42,11 @@ router = APIRouter(prefix="/v1/posts", tags=["posts"])
 
 
 def _to_variant_response(variant: PostVariant) -> VariantResponse:
+    pending = variant.pending_data or {}
+    raw_warnings = pending.get("packaging_warnings")
+    packaging_warnings = [str(w) for w in raw_warnings] if isinstance(raw_warnings, list) else []
+    raw_note = pending.get("delivery_note")
+    delivery_note = str(raw_note) if isinstance(raw_note, str) and raw_note.strip() else None
     return VariantResponse(
         id=variant.id,
         platform=variant.platform,
@@ -47,6 +56,8 @@ def _to_variant_response(variant: PostVariant) -> VariantResponse:
         title=variant.title,
         seo_keywords=list(variant.seo_keywords),
         alt_text=variant.alt_text,
+        cover_asset_id=variant.cover_asset_id,
+        thumb_offset_ms=variant.thumb_offset_ms,
         structure_tags=dict(variant.structure_tags),
         compatibility=dict(variant.compatibility),
         publish_status=variant.publish_status,
@@ -56,6 +67,8 @@ def _to_variant_response(variant: PostVariant) -> VariantResponse:
         release_url=variant.release_url,
         error_code=variant.error_code,
         error_message=variant.error_message,
+        packaging_warnings=packaging_warnings,
+        delivery_note=delivery_note,
     )
 
 
@@ -78,10 +91,47 @@ async def list_posts(
     workspace_id: Annotated[uuid.UUID, Depends(get_current_workspace_id)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
     post_service: Annotated[PostService, Depends(get_post_service)],
-    limit: int = Query(default=25, ge=1, le=100),
+    limit: Annotated[int, Query(ge=1, le=100)] = 25,
+    scheduled_from: Annotated[datetime | None, Query()] = None,
+    scheduled_to: Annotated[datetime | None, Query()] = None,
 ) -> list[PostReviewResponse]:
     """List workspace posts and per-platform states ordered newest-first."""
-    posts = await post_service.list_posts(session, workspace_id=workspace_id, limit=limit)
+    posts = await post_service.list_posts(
+        session,
+        workspace_id=workspace_id,
+        limit=limit,
+        scheduled_from=scheduled_from,
+        scheduled_to=scheduled_to,
+    )
+    return [_to_post_response(p) for p in posts]
+
+
+@router.post("/batch-schedule", response_model=list[PostReviewResponse])
+async def batch_schedule_posts(
+    payload: BatchScheduleRequest,
+    workspace_id: Annotated[uuid.UUID, Depends(get_current_workspace_id)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    post_service: Annotated[PostService, Depends(get_post_service)],
+) -> list[PostReviewResponse]:
+    """Atomically validate and schedule 1..50 posts (all-or-nothing)."""
+    entries = [
+        BatchScheduleEntry(post_id=item.post_id, scheduled_for=item.scheduled_for)
+        for item in payload.items
+    ]
+    try:
+        posts = await post_service.batch_schedule_posts(
+            session,
+            workspace_id=workspace_id,
+            entries=entries,
+        )
+    except PostNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except PostConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except PostValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
     return [_to_post_response(p) for p in posts]
 
 
@@ -160,6 +210,10 @@ async def update_variant(
             title=payload.title,
             seo_keywords=payload.seo_keywords,
             alt_text=payload.alt_text,
+            cover_asset_id=payload.cover_asset_id,
+            clear_cover=payload.clear_cover,
+            thumb_offset_ms=payload.thumb_offset_ms,
+            clear_thumb_offset=payload.clear_thumb_offset,
         )
     except PostNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
@@ -191,6 +245,10 @@ async def update_variant_by_id(
             title=payload.title,
             seo_keywords=payload.seo_keywords,
             alt_text=payload.alt_text,
+            cover_asset_id=payload.cover_asset_id,
+            clear_cover=payload.clear_cover,
+            thumb_offset_ms=payload.thumb_offset_ms,
+            clear_thumb_offset=payload.clear_thumb_offset,
         )
     except PostNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
@@ -220,6 +278,8 @@ async def publish_post(
         )
     except PostNotFoundError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except PostConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     except PostValidationError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
@@ -235,6 +295,54 @@ async def publish_post(
                 )
         post = await post_service.get_post(session, workspace_id=workspace_id, post_id=post.id)
 
+    return _to_post_response(post)
+
+
+@router.patch("/{post_id}/schedule", response_model=PostReviewResponse)
+async def reschedule_post(
+    post_id: uuid.UUID,
+    payload: ReschedulePostRequest,
+    workspace_id: Annotated[uuid.UUID, Depends(get_current_workspace_id)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    post_service: Annotated[PostService, Depends(get_post_service)],
+) -> PostReviewResponse:
+    """Reschedule a draft, scheduled, or failed post to a future UTC timestamp."""
+    try:
+        post = await post_service.reschedule_post(
+            session,
+            workspace_id=workspace_id,
+            post_id=post_id,
+            scheduled_for=payload.scheduled_for,
+        )
+    except PostNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except PostConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except PostValidationError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=str(exc)
+        ) from exc
+    return _to_post_response(post)
+
+
+@router.delete("/{post_id}/schedule", response_model=PostReviewResponse)
+async def unschedule_post(
+    post_id: uuid.UUID,
+    workspace_id: Annotated[uuid.UUID, Depends(get_current_workspace_id)],
+    session: Annotated[AsyncSession, Depends(get_db_session)],
+    post_service: Annotated[PostService, Depends(get_post_service)],
+) -> PostReviewResponse:
+    """Move SCHEDULED variants cleanly back to DRAFT while protecting in-flight runs."""
+    try:
+        post = await post_service.unschedule_post(
+            session,
+            workspace_id=workspace_id,
+            post_id=post_id,
+        )
+    except PostNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except PostConflictError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     return _to_post_response(post)
 
 

@@ -20,6 +20,11 @@ PLATFORM_MAX_LENGTHS: dict[PlatformKind, int] = {
 }
 
 
+_TIKTOK_ALLOWED_VIDEO_MIMES = frozenset({"video/mp4", "video/quicktime", "video/webm"})
+_IG_MAX_COVER_BYTES = 8 * 1024 * 1024
+_YT_MAX_COVER_BYTES = 2 * 1024 * 1024
+
+
 @dataclass(frozen=True)
 class MediaSpec:
     """Lightweight media summary passed to deterministic compatibility rules."""
@@ -27,6 +32,10 @@ class MediaSpec:
     mime_type: str
     duration_sec: float | None = None
     alt_text: str | None = None
+    width: int | None = None
+    height: int | None = None
+    byte_size: int | None = None
+    has_subtitles: bool = False
 
     @property
     def is_video(self) -> bool:
@@ -54,6 +63,9 @@ def check_platform_compatibility(
     title: str | None = None,
     media: list[MediaSpec] | None = None,
     tags: list[str] | None = None,
+    cover_mime_type: str | None = None,
+    cover_byte_size: int | None = None,
+    thumb_offset_ms: int | None = None,
 ) -> list[CompatibilityIssue]:
     """Run zero-I/O deterministic platform validation rules."""
     issues: list[CompatibilityIssue] = []
@@ -109,6 +121,72 @@ def check_platform_compatibility(
                     message="Instagram alt text cannot exceed 1000 characters.",
                 )
             )
+        if len(media_items) == 1 and media_items[0].is_video:
+            reel = media_items[0]
+            if reel.duration_sec is not None and reel.duration_sec < 3.0:
+                issues.append(
+                    CompatibilityIssue(
+                        severity="error",
+                        code="IG_REELS_TOO_SHORT",
+                        message="Instagram Reels require a minimum duration of 3 seconds.",
+                    )
+                )
+            elif reel.duration_sec is not None and reel.duration_sec > 900.0:
+                issues.append(
+                    CompatibilityIssue(
+                        severity="error",
+                        code="IG_REELS_TOO_LONG",
+                        message="Instagram Reels API supports videos up to 15 minutes (900s).",
+                    )
+                )
+            elif reel.duration_sec is not None and reel.duration_sec > 90.0:
+                issues.append(
+                    CompatibilityIssue(
+                        severity="warning",
+                        code="IG_REELS_OPTIMAL_DURATION",
+                        message="Reels over 90 seconds may receive reduced recommendation reach.",
+                        suggested_action="Trim to 90 seconds or less for peak Reels discovery.",
+                    )
+                )
+            if reel.width and reel.height and reel.width > reel.height:
+                issues.append(
+                    CompatibilityIssue(
+                        severity="warning",
+                        code="IG_REELS_LANDSCAPE",
+                        message=f"Landscape video ({reel.width}x{reel.height}) will be letterboxed in Reels.",
+                        suggested_action="Export vertical 9:16 video for full-screen Reels playback.",
+                    )
+                )
+            if cover_mime_type is not None and cover_mime_type.strip().lower() != "image/jpeg":
+                issues.append(
+                    CompatibilityIssue(
+                        severity="error",
+                        code="IG_COVER_JPEG_ONLY",
+                        message="Instagram Reels custom cover images must be JPEG (image/jpeg).",
+                        suggested_action="Capture a JPEG frame or upload a .jpg cover image.",
+                    )
+                )
+            if cover_byte_size is not None and cover_byte_size > _IG_MAX_COVER_BYTES:
+                issues.append(
+                    CompatibilityIssue(
+                        severity="error",
+                        code="IG_COVER_TOO_LARGE",
+                        message="Instagram Reels cover image cannot exceed 8 MB.",
+                    )
+                )
+            if (
+                thumb_offset_ms is not None
+                and reel.duration_sec is not None
+                and (thumb_offset_ms / 1000.0) > reel.duration_sec
+            ):
+                issues.append(
+                    CompatibilityIssue(
+                        severity="error",
+                        code="IG_THUMB_OFFSET_OUT_OF_RANGE",
+                        message="Instagram cover frame offset exceeds the video's duration.",
+                        suggested_action="Choose a frame offset within the video length.",
+                    )
+                )
 
     elif platform == PlatformKind.LINKEDIN:
         if video_count > 0 and len(media_items) > 1:
@@ -162,6 +240,51 @@ def check_platform_compatibility(
                     message="YouTube tags cannot exceed 500 characters total.",
                 )
             )
+        if len(media_items) == 1 and media_items[0].is_video:
+            yt_video = media_items[0]
+            if (
+                yt_video.width
+                and yt_video.height
+                and yt_video.height >= yt_video.width
+                and yt_video.duration_sec is not None
+                and yt_video.duration_sec > 180.0
+            ):
+                issues.append(
+                    CompatibilityIssue(
+                        severity="warning",
+                        code="YT_SHORTS_OVER_180S",
+                        message="Vertical/square videos over 3 minutes (180s) publish as standard videos, not Shorts.",
+                        suggested_action="Trim to 180s or under to qualify for the YouTube Shorts shelf.",
+                    )
+                )
+            if not yt_video.has_subtitles:
+                issues.append(
+                    CompatibilityIssue(
+                        severity="warning",
+                        code="YT_SUBTITLES_MISSING",
+                        message="No .srt captions attached yet for YouTube search & retention.",
+                        suggested_action="Click Generate .srt with Whisper before publishing.",
+                    )
+                )
+        if cover_mime_type is not None and cover_mime_type.strip().lower() not in (
+            "image/jpeg",
+            "image/png",
+        ):
+            issues.append(
+                CompatibilityIssue(
+                    severity="error",
+                    code="YT_COVER_INVALID_TYPE",
+                    message="YouTube custom thumbnails must be JPEG or PNG.",
+                )
+            )
+        if cover_byte_size is not None and cover_byte_size > _YT_MAX_COVER_BYTES:
+            issues.append(
+                CompatibilityIssue(
+                    severity="error",
+                    code="YT_COVER_TOO_LARGE",
+                    message="YouTube custom thumbnails cannot exceed 2 MB.",
+                )
+            )
         issues.append(
             CompatibilityIssue(
                 severity="warning",
@@ -178,6 +301,42 @@ def check_platform_compatibility(
                     severity="error",
                     code="TIKTOK_VIDEO_REQUIRED",
                     message="TikTok Draft upload requires one vertical video.",
+                    suggested_action="Attach a video or skip TikTok for text/image posts.",
+                )
+            )
+        else:
+            tt_video = media_items[0]
+            if tt_video.mime_type.strip().lower() not in _TIKTOK_ALLOWED_VIDEO_MIMES:
+                issues.append(
+                    CompatibilityIssue(
+                        severity="error",
+                        code="TIKTOK_UNSUPPORTED_VIDEO_MIME",
+                        message=f"TikTok supports MP4, MOV, or WebM videos (got {tt_video.mime_type}).",
+                    )
+                )
+            if tt_video.duration_sec is not None and tt_video.duration_sec > 600.0:
+                issues.append(
+                    CompatibilityIssue(
+                        severity="error",
+                        code="TIKTOK_VIDEO_TOO_LONG",
+                        message="TikTok Draft Inbox videos cannot exceed 10 minutes (600s).",
+                    )
+                )
+            if tt_video.width and tt_video.height and tt_video.width > tt_video.height:
+                issues.append(
+                    CompatibilityIssue(
+                        severity="warning",
+                        code="TIKTOK_LANDSCAPE_VIDEO",
+                        message=f"Landscape video ({tt_video.width}x{tt_video.height}) underperforms on TikTok.",
+                        suggested_action="Use vertical 9:16 framing for full-screen TikTok feed reach.",
+                    )
+                )
+            issues.append(
+                CompatibilityIssue(
+                    severity="warning",
+                    code="TIKTOK_DRAFT_INBOX_WORKFLOW",
+                    message="Delivers directly to your TikTok Draft Inbox via chunked upload.",
+                    suggested_action="Finish audio, confirm the AI-generated label, and tap Post in the TikTok app.",
                 )
             )
 

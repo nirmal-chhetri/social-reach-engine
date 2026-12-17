@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import quote_plus
@@ -16,7 +18,7 @@ from sre.adapters.social.base import (
     SocialPlatformAdapter,
     VariantPayload,
 )
-from sre.core.security import validate_media_url
+from sre.core.security import MediaUrlRejectedError, validate_media_url
 from sre.db.models import PlatformKind, PublishStatus
 
 _YT_UPLOAD_URL = (
@@ -24,6 +26,11 @@ _YT_UPLOAD_URL = (
     "?uploadType=resumable&part=id,snippet,status&notifySubscribers=true"
 )
 _YT_VIDEOS_URL = "https://www.googleapis.com/youtube/v3/videos"
+_YT_CAPTIONS_UPLOAD_URL = (
+    "https://www.googleapis.com/upload/youtube/v3/captions?uploadType=multipart&part=snippet"
+)
+_YT_THUMBNAIL_SET_URL = "https://www.googleapis.com/upload/youtube/v3/thumbnails/set"
+_YT_MAX_THUMBNAIL_BYTES = 2 * 1024 * 1024
 _GOOGLE_OAUTH_ENDPOINT = "https://oauth2.googleapis.com/token"
 
 
@@ -104,14 +111,24 @@ class YouTubeAdapter(SocialPlatformAdapter):
                 error_code="YT_MISSING_UPLOAD_URI",
                 error_message="YouTube did not return a resumable upload Location header.",
             )
+        pending: dict[str, Any] = {
+            "upload_uri": upload_uri,
+            "video_url": public_url,
+            "mime_type": video.mime_type,
+            "byte_size": video.byte_size,
+        }
+        if video.subtitle_srt:
+            pending["subtitle_srt"] = video.subtitle_srt
+        if variant.cover_public_url:
+            pending["cover_url"] = validate_media_url(
+                variant.cover_public_url, self._allowed_media_hosts
+            )
+            pending["cover_mime_type"] = variant.cover_mime_type or "image/jpeg"
+            if variant.cover_byte_size is not None:
+                pending["cover_byte_size"] = variant.cover_byte_size
         return PublishStepResult(
             state=PublishStatus.READY_TO_PUBLISH,
-            pending_data={
-                "upload_uri": upload_uri,
-                "video_url": public_url,
-                "mime_type": video.mime_type,
-                "byte_size": video.byte_size,
-            },
+            pending_data=pending,
         )
 
     async def check_status(
@@ -144,11 +161,103 @@ class YouTubeAdapter(SocialPlatformAdapter):
             error_message=probe.text[:300],
         )
 
+    async def _attach_captions_best_effort(
+        self,
+        *,
+        video_id: str,
+        srt_content: str,
+        access_token: str,
+    ) -> str | None:
+        boundary = f"sre_yt_cap_{uuid.uuid4().hex}"
+        metadata_json = json.dumps(
+            {
+                "snippet": {
+                    "videoId": video_id,
+                    "language": "en",
+                    "name": "English",
+                    "isDraft": False,
+                }
+            }
+        )
+        body_bytes = (
+            f"--{boundary}\r\n"
+            "Content-Type: application/json; charset=UTF-8\r\n\r\n"
+            f"{metadata_json}\r\n"
+            f"--{boundary}\r\n"
+            "Content-Type: application/octet-stream\r\n\r\n"
+            f"{srt_content}\r\n"
+            f"--{boundary}--\r\n"
+        ).encode()
+        try:
+            resp = await self._http.post(
+                _YT_CAPTIONS_UPLOAD_URL,
+                headers={
+                    "Authorization": f"Bearer {access_token}",
+                    "Content-Type": f"multipart/related; boundary={boundary}",
+                },
+                content=body_bytes,
+                timeout=15.0,
+            )
+        except httpx.HTTPError:
+            return "YouTube .srt caption upload skipped due to a transient network error."
+        if resp.status_code >= 400:
+            if resp.status_code == 403:
+                return (
+                    "YouTube .srt caption upload skipped (HTTP 403 — reconnect YouTube "
+                    "to grant youtube.force-ssl scope)."
+                )
+            return f"YouTube .srt caption upload skipped (HTTP {resp.status_code})."
+        return None
+
+    async def _attach_thumbnail_best_effort(
+        self,
+        *,
+        video_id: str,
+        cover_url: str,
+        cover_mime_type: str,
+        access_token: str,
+    ) -> str | None:
+        normalized_mime = cover_mime_type.strip().lower()
+        if normalized_mime not in ("image/jpeg", "image/png"):
+            return f"YouTube custom thumbnail skipped (unsupported MIME '{normalized_mime}')."
+        try:
+            safe_cover_url = validate_media_url(cover_url, self._allowed_media_hosts)
+            img_resp = await self._http.get(safe_cover_url, timeout=15.0)
+            img_resp.raise_for_status()
+        except (MediaUrlRejectedError, httpx.HTTPError):
+            return "YouTube custom thumbnail skipped (could not fetch verified cover image)."
+
+        cover_bytes = img_resp.content
+        if len(cover_bytes) > _YT_MAX_THUMBNAIL_BYTES:
+            return "YouTube custom thumbnail skipped (image exceeds YouTube's 2 MB limit)."
+
+        try:
+            thumb_resp = await self._http.post(
+                _YT_THUMBNAIL_SET_URL,
+                params={"videoId": video_id},
+                headers={
+                    "Authorization": f"Bearer {access_token}",
+                    "Content-Type": normalized_mime,
+                },
+                content=cover_bytes,
+                timeout=15.0,
+            )
+        except httpx.HTTPError:
+            return "YouTube custom thumbnail skipped due to a transient network error."
+        if thumb_resp.status_code >= 400:
+            if thumb_resp.status_code == 403:
+                return (
+                    "YouTube custom thumbnail skipped (HTTP 403 — verify channel phone "
+                    "number in YouTube Studio or reconnect YouTube)."
+                )
+            return f"YouTube custom thumbnail skipped (HTTP {thumb_resp.status_code})."
+        return None
+
     async def finalize_publish(
         self, pending_data: dict[str, Any], access_token: str
     ) -> PublishStepResult:
         video_url = validate_media_url(str(pending_data["video_url"]), self._allowed_media_hosts)
-        media_resp = await self._http.get(video_url)
+        media_resp = await self._http.get(video_url, timeout=30.0)
         media_resp.raise_for_status()
 
         upload_resp = await self._http.put(
@@ -158,6 +267,7 @@ class YouTubeAdapter(SocialPlatformAdapter):
                 "Content-Type": str(pending_data["mime_type"]),
             },
             content=media_resp.content,
+            timeout=30.0,
         )
         if upload_resp.status_code >= 400:
             return PublishStepResult(
@@ -166,8 +276,38 @@ class YouTubeAdapter(SocialPlatformAdapter):
                 error_message=upload_resp.text[:300],
             )
         video_id = str(upload_resp.json().get("id", ""))
+        packaging_warnings: list[str] = []
+
+        subtitle_srt = pending_data.get("subtitle_srt")
+        if isinstance(subtitle_srt, str) and subtitle_srt.strip():
+            cap_warn = await self._attach_captions_best_effort(
+                video_id=video_id,
+                srt_content=subtitle_srt,
+                access_token=access_token,
+            )
+            if cap_warn:
+                packaging_warnings.append(cap_warn)
+
+        cover_url = pending_data.get("cover_url")
+        if isinstance(cover_url, str) and cover_url.strip():
+            cover_mime = str(pending_data.get("cover_mime_type") or "image/jpeg")
+            thumb_warn = await self._attach_thumbnail_best_effort(
+                video_id=video_id,
+                cover_url=cover_url,
+                cover_mime_type=cover_mime,
+                access_token=access_token,
+            )
+            if thumb_warn:
+                packaging_warnings.append(thumb_warn)
+
+        updated_pending: dict[str, Any] | None = (
+            {**pending_data, "packaging_warnings": packaging_warnings}
+            if packaging_warnings
+            else None
+        )
         return PublishStepResult(
             state=PublishStatus.PUBLISHED,
+            pending_data=updated_pending,
             external_post_id=video_id,
             release_url=f"https://www.youtube.com/watch?v={video_id}",
         )

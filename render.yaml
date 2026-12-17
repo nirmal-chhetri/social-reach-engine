@@ -99,6 +99,10 @@ services:
         sync: false
       - key: GOOGLE_CLIENT_SECRET
         sync: false
+      - key: TIKTOK_CLIENT_KEY
+        sync: false
+      - key: TIKTOK_CLIENT_SECRET
+        sync: false
 
       # Subscription Billing Webhooks (LemonSqueezy & Razorpay HMAC-SHA256)
       - key: LEMONSQUEEZY_WEBHOOK_SECRET

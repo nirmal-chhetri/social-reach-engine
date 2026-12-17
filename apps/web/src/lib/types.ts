@@ -35,6 +35,8 @@ export interface VariantResponse {
   title: string | null;
   seo_keywords: string[];
   alt_text: string | null;
+  cover_asset_id?: string | null;
+  thumb_offset_ms?: number | null;
   structure_tags: Record<string, string | number | boolean>;
   compatibility: VariantCompatibility;
   publish_status: PublishStatus;
@@ -44,6 +46,8 @@ export interface VariantResponse {
   release_url: string | null;
   error_code: string | null;
   error_message: string | null;
+  packaging_warnings?: string[];
+  delivery_note?: string | null;
 }
 
 export interface PostReviewResponse {
@@ -109,6 +113,9 @@ export interface UploadedMediaSummary {
   byte_size: number;
   public_url: string;
   preview_url?: string;
+  width?: number | null;
+  height?: number | null;
+  duration_sec?: number | null;
   transcript_text?: string;
   srt_content?: string;
   subtitle_r2_key?: string;
@@ -148,6 +155,41 @@ export interface TrendSignalItem {
   title_or_hook: string;
   hook_pattern: string | null;
   outlier_score: number;
+}
+
+export type ApiKeyScope = "read" | "draft" | "publish";
+
+export interface WorkspaceApiKeyItem {
+  id: string;
+  workspace_id: string;
+  name: string;
+  key_prefix: string;
+  scopes: ApiKeyScope[];
+  last_used_at: string | null;
+  expires_at: string | null;
+  revoked_at: string | null;
+  created_at: string;
+}
+
+export interface CreateApiKeyPayload {
+  name: string;
+  scopes: ApiKeyScope[];
+  expires_in_days?: number | null;
+}
+
+export interface CreateApiKeyResponse extends WorkspaceApiKeyItem {
+  api_key: string;
+}
+
+export interface BatchScheduleItemPayload {
+  post_id: string;
+  scheduled_for: string;
+}
+
+export interface ListPostsOptions {
+  limit?: number;
+  scheduledFrom?: string;
+  scheduledTo?: string;
 }
 
 export const PLATFORM_LABELS: Record<PlatformKind, string> = {

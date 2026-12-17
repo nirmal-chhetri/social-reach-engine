@@ -10,6 +10,7 @@ import httpx
 import redis.asyncio as redis_async
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.routing import Route
 
 from sre.adapters.llm.client import DualLLMClient
 from sre.adapters.social.registry import SocialAdapterRegistry
@@ -17,6 +18,7 @@ from sre.adapters.storage.local import LocalDiskStorageClient
 from sre.adapters.storage.r2 import R2StorageClient, StorageClientProtocol
 from sre.api.routes import (
     analytics,
+    api_keys,
     billing,
     byok,
     health,
@@ -31,6 +33,8 @@ from sre.core.logging import configure_logging, request_id_ctx, workspace_id_ctx
 from sre.core.security import resolve_auth_secret
 from sre.db.base import Base
 from sre.db.session import create_engine_and_sessionmaker
+from sre.mcp.security import McpSecurityMiddleware, build_transport_security_settings
+from sre.mcp.server import McpRuntime, build_mcp_server
 from sre.services.maintenance import QuotaGuard
 from sre.services.oauth import OAuthStateStore
 
@@ -47,6 +51,29 @@ def create_app(
     """Build and configure the FastAPI application instance."""
     resolved_settings = settings or get_settings()
     configure_logging(resolved_settings.log_level)
+
+    app_ref: dict[str, FastAPI] = {}
+
+    def _get_mcp_runtime() -> McpRuntime:
+        active_app = app_ref["app"]
+        return McpRuntime(
+            settings=active_app.state.settings,
+            session_factory=active_app.state.session_factory,
+            storage=active_app.state.storage,
+            social_registry=active_app.state.social_registry,
+            external_http=active_app.state.external_http,
+            llm_client=active_app.state.llm_client,
+            quota_guard=active_app.state.quota_guard,
+        )
+
+    mcp_server = build_mcp_server(runtime_provider=_get_mcp_runtime)
+    mcp_transport_security = build_transport_security_settings(resolved_settings)
+    mcp_sub_app = mcp_server.streamable_http_app(
+        streamable_http_path="/mcp",
+        json_response=True,
+        stateless_http=True,
+        transport_security=mcp_transport_security,
+    )
 
     @asynccontextmanager
     async def lifespan(app_instance: FastAPI) -> AsyncIterator[None]:
@@ -133,7 +160,8 @@ def create_app(
         app_instance.state.quota_guard = QuotaGuard(app_instance.state.redis)
 
         try:
-            yield
+            async with mcp_server.session_manager.run():
+                yield
         finally:
             if owned_http_client is not None:
                 await owned_http_client.aclose()
@@ -146,6 +174,7 @@ def create_app(
         version="0.1.0",
         lifespan=lifespan,
     )
+    app_ref["app"] = app
 
     allowed_origins = list(
         dict.fromkeys(
@@ -161,7 +190,14 @@ def create_app(
         allow_origins=allowed_origins,
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type", "X-Workspace-Id", "X-Request-Id", "Authorization"],
+        allow_headers=[
+            "Content-Type",
+            "X-Workspace-Id",
+            "X-Request-Id",
+            "Authorization",
+            "Mcp-Session-Id",
+            "MCP-Protocol-Version",
+        ],
     )
 
     @app.middleware("http")
@@ -182,6 +218,7 @@ def create_app(
 
     app.include_router(health.router)
     app.include_router(workspaces.router)
+    app.include_router(api_keys.router)
     app.include_router(byok.router)
     app.include_router(billing.router)
     app.include_router(media.router)
@@ -189,6 +226,20 @@ def create_app(
     app.include_router(oauth.router)
     app.include_router(analytics.router)
     app.include_router(internal.router)
+
+    secured_mcp_app = McpSecurityMiddleware(
+        mcp_sub_app,
+        settings=resolved_settings,
+        transport_security=mcp_transport_security,
+        session_factory_provider=lambda: app.state.session_factory,
+        quota_guard_provider=lambda: app.state.quota_guard,
+    )
+    app.router.routes.append(
+        Route("/mcp", endpoint=secured_mcp_app, methods=["GET", "POST", "DELETE"])
+    )
+    app.router.routes.append(
+        Route("/mcp/", endpoint=secured_mcp_app, methods=["GET", "POST", "DELETE"])
+    )
     return app
 
 

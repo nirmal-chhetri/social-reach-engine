@@ -20,6 +20,7 @@ from sre.api.deps import (
     get_storage_client,
 )
 from sre.api.schemas import (
+    CompleteMediaRequest,
     CompleteMediaResponse,
     PresignMediaRequest,
     PresignMediaResponse,
@@ -76,11 +77,17 @@ async def complete_media_upload(
     workspace_id: Annotated[uuid.UUID, Depends(get_current_workspace_id)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
     media_service: Annotated[MediaService, Depends(get_media_service)],
+    payload: CompleteMediaRequest | None = None,
 ) -> CompleteMediaResponse:
     """Verify object existence in Cloudflare R2 and mark asset ready for publishing."""
     try:
         verified = await media_service.complete_upload(
-            session, workspace_id=workspace_id, asset_id=asset_id
+            session,
+            workspace_id=workspace_id,
+            asset_id=asset_id,
+            width=payload.width if payload else None,
+            height=payload.height if payload else None,
+            duration_sec=payload.duration_sec if payload else None,
         )
     except QuotaExceededError as exc:
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc)) from exc
@@ -98,6 +105,9 @@ async def complete_media_upload(
         mime_type=verified.mime_type,
         public_url=verified.public_url,
         upload_verified=verified.upload_verified,
+        width=verified.width,
+        height=verified.height,
+        duration_sec=verified.duration_sec,
     )
 
 

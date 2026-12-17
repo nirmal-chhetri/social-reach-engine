@@ -40,6 +40,9 @@ class VerifiedMediaResult:
     mime_type: str
     public_url: str
     upload_verified: bool
+    width: int | None = None
+    height: int | None = None
+    duration_sec: float | None = None
 
 
 class MediaService:
@@ -97,6 +100,9 @@ class MediaService:
         *,
         workspace_id: uuid.UUID,
         asset_id: uuid.UUID,
+        width: int | None = None,
+        height: int | None = None,
+        duration_sec: float | None = None,
     ) -> VerifiedMediaResult:
         """Verify R2 object existence via HeadObject and mark MediaAsset verified."""
         stmt = select(MediaAsset).where(
@@ -113,6 +119,12 @@ class MediaService:
 
         asset.byte_size = stored.byte_size
         asset.upload_verified = True
+        if width is not None:
+            asset.width = width
+        if height is not None:
+            asset.height = height
+        if duration_sec is not None:
+            asset.duration_sec = duration_sec
         await session.flush()
 
         return VerifiedMediaResult(
@@ -122,6 +134,9 @@ class MediaService:
             mime_type=asset.mime_type,
             public_url=stored.public_url,
             upload_verified=True,
+            width=asset.width,
+            height=asset.height,
+            duration_sec=asset.duration_sec,
         )
 
     async def transcribe_asset(
