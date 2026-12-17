@@ -812,7 +812,7 @@
     {
       "path": "apps/api/src/sre/adapters/storage/r2.py",
       "language": "python",
-      "lines": 226,
+      "lines": 228,
       "doc": "Cloudflare R2 S3-compatible presigned upload & verification adapter.",
       "routes": [],
       "models": [],
@@ -822,160 +822,160 @@
           "name": "PresignedUpload",
           "signature": "class PresignedUpload",
           "doc": "Short-lived direct-to-R2 PUT presigned URL payload.",
-          "start_line": 38,
-          "end_line": 43
+          "start_line": 40,
+          "end_line": 45
         },
         {
           "kind": "class",
           "name": "StoredObjectInfo",
           "signature": "class StoredObjectInfo",
           "doc": "Metadata confirmed via R2 HeadObject.",
-          "start_line": 47,
-          "end_line": 53
+          "start_line": 49,
+          "end_line": 55
         },
         {
           "kind": "class",
           "name": "StorageClientProtocol",
           "signature": "class StorageClientProtocol(Protocol)",
           "doc": "Typed storage contract allowing deterministic fakes in tests.",
-          "start_line": 56,
-          "end_line": 77
+          "start_line": 58,
+          "end_line": 79
         },
         {
           "kind": "method",
           "name": "StorageClientProtocol.create_presigned_upload",
           "signature": "def create_presigned_upload(*, workspace_id, asset_id, filename, mime_type, byte_size) -> PresignedUpload",
           "doc": "",
-          "start_line": 59,
-          "end_line": 67
+          "start_line": 61,
+          "end_line": 69
         },
         {
           "kind": "method",
           "name": "StorageClientProtocol.verify_uploaded_object",
           "signature": "def verify_uploaded_object(*, r2_key: str) -> StoredObjectInfo | None",
           "doc": "",
-          "start_line": 69,
-          "end_line": 69
+          "start_line": 71,
+          "end_line": 71
         },
         {
           "kind": "method",
           "name": "StorageClientProtocol.read_object_bytes",
           "signature": "def read_object_bytes(*, r2_key: str) -> bytes | None",
           "doc": "",
-          "start_line": 71,
-          "end_line": 71
+          "start_line": 73,
+          "end_line": 73
         },
         {
           "kind": "method",
           "name": "StorageClientProtocol.put_text_object",
           "signature": "def put_text_object(*, r2_key: str, content: str, content_type: str) -> str",
           "doc": "",
-          "start_line": 73,
-          "end_line": 75
+          "start_line": 75,
+          "end_line": 77
         },
         {
           "kind": "method",
           "name": "StorageClientProtocol.check_bucket_accessible",
           "signature": "def check_bucket_accessible() -> bool",
           "doc": "",
-          "start_line": 77,
-          "end_line": 77
+          "start_line": 79,
+          "end_line": 79
         },
         {
           "kind": "function",
           "name": "sanitize_filename",
           "signature": "def sanitize_filename(filename: str) -> str",
           "doc": "Normalize a user filename for safe S3/R2 object key construction.",
-          "start_line": 80,
-          "end_line": 84
+          "start_line": 82,
+          "end_line": 86
         },
         {
           "kind": "class",
           "name": "StorageNotConfiguredError",
           "signature": "class StorageNotConfiguredError(RuntimeError)",
           "doc": "Raised when object storage operations run without Cloudflare R2 credentials.",
-          "start_line": 87,
-          "end_line": 88
+          "start_line": 89,
+          "end_line": 90
         },
         {
           "kind": "class",
           "name": "R2StorageClient",
           "signature": "class R2StorageClient",
           "doc": "S3v4 storage client for Cloudflare R2, Backblaze B2, and compatible buckets.",
-          "start_line": 91,
-          "end_line": 226
+          "start_line": 93,
+          "end_line": 228
         },
         {
           "kind": "method",
           "name": "R2StorageClient.__init__",
           "signature": "def __init__(*, account_id, access_key_id, secret_access_key, bucket_name, public_base_url, allowed_media_hosts, presign_expiry_seconds, endpoint_url, region_name, s3_client) -> None",
           "doc": "",
-          "start_line": 94,
-          "end_line": 130
+          "start_line": 96,
+          "end_line": 132
         },
         {
           "kind": "method",
           "name": "R2StorageClient._require_s3",
           "signature": "def _require_s3() -> S3Client",
           "doc": "",
-          "start_line": 132,
-          "end_line": 137
+          "start_line": 134,
+          "end_line": 139
         },
         {
           "kind": "method",
           "name": "R2StorageClient.build_object_key",
           "signature": "def build_object_key(*, workspace_id: uuid.UUID, asset_id: uuid.UUID, filename: str) -> str",
           "doc": "Build a tenant-scoped R2 object key.",
-          "start_line": 139,
-          "end_line": 144
+          "start_line": 141,
+          "end_line": 146
         },
         {
           "kind": "method",
           "name": "R2StorageClient.build_public_url",
           "signature": "def build_public_url(r2_key: str) -> str",
           "doc": "Build and SSRF-validate the public CDN URL for platform ingestion.",
-          "start_line": 146,
-          "end_line": 149
+          "start_line": 148,
+          "end_line": 151
         },
         {
           "kind": "method",
           "name": "R2StorageClient.create_presigned_upload",
           "signature": "def create_presigned_upload(*, workspace_id, asset_id, filename, mime_type, byte_size) -> PresignedUpload",
           "doc": "Generate a short-lived presigned PUT URL bounded by size and MIME type.",
-          "start_line": 151,
-          "end_line": 179
+          "start_line": 153,
+          "end_line": 181
         },
         {
           "kind": "method",
           "name": "R2StorageClient.verify_uploaded_object",
           "signature": "def verify_uploaded_object(*, r2_key: str) -> StoredObjectInfo | None",
           "doc": "Confirm uploaded object existence and metadata via R2 HeadObject.",
-          "start_line": 181,
-          "end_line": 193
+          "start_line": 183,
+          "end_line": 195
         },
         {
           "kind": "method",
           "name": "R2StorageClient.read_object_bytes",
           "signature": "def read_object_bytes(*, r2_key: str) -> bytes | None",
           "doc": "Download raw object bytes directly from private R2 bucket.",
-          "start_line": 195,
-          "end_line": 203
+          "start_line": 197,
+          "end_line": 205
         },
         {
           "kind": "method",
           "name": "R2StorageClient.put_text_object",
           "signature": "def put_text_object(*, r2_key: str, content: str, content_type: str) -> str",
           "doc": "Upload generated text artifacts (such as .srt captions) into R2.",
-          "start_line": 205,
-          "end_line": 216
+          "start_line": 207,
+          "end_line": 218
         },
         {
           "kind": "method",
           "name": "R2StorageClient.check_bucket_accessible",
           "signature": "def check_bucket_accessible() -> bool",
           "doc": "Verify R2 bucket credentials and reachability.",
-          "start_line": 218,
-          "end_line": 226
+          "start_line": 220,
+          "end_line": 228
         }
       ]
     },
