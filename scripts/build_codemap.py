@@ -224,7 +224,10 @@ def _collect_ts_index() -> list[dict[str, Any]]:
 
 
 def _build_index() -> dict[str, Any]:
-    py_paths = sorted(p for p in API_SRC_DIR.rglob("*.py") if p.name != "__init__.py")
+    py_paths = sorted(
+        (p for p in API_SRC_DIR.rglob("*.py") if p.name != "__init__.py"),
+        key=lambda p: p.relative_to(REPO_ROOT).as_posix(),
+    )
     py_files = [_parse_python_file(p) for p in py_paths]
     ts_files = _collect_ts_index()
 
