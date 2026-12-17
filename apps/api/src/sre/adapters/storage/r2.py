@@ -5,14 +5,16 @@ from __future__ import annotations
 import re
 import uuid
 from dataclasses import dataclass
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
 
 import boto3
 from botocore.client import Config
 from botocore.exceptions import BotoCoreError, ClientError
-from mypy_boto3_s3 import S3Client
 
 from sre.core.security import validate_media_url
+
+if TYPE_CHECKING:
+    from mypy_boto3_s3 import S3Client
 
 _FILENAME_CLEAN_RE = re.compile(r"[^a-zA-Z0-9._-]+")
 

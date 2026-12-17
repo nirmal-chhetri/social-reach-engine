@@ -78,7 +78,7 @@
 - `apps/api/src/sre/adapters/social/tiktok.py` (378L): `compute_tiktok_chunk_plan` (L41-L59), `validate_tiktok_upload_url` (L62-L74), `TikTokAdapter` (L77-L378)
 - `apps/api/src/sre/adapters/social/youtube_and_x.py` (399L): `YouTubeAdapter` (L37-L352), `XAssistedIntentAdapter` (L355-L399)
 - `apps/api/src/sre/adapters/storage/local.py` (137L): `LocalStorageError` (L17-L18), `LocalDiskStorageClient` (L21-L137)
-- `apps/api/src/sre/adapters/storage/r2.py` (226L): `PresignedUpload` (L38-L43), `StoredObjectInfo` (L47-L53), `StorageClientProtocol` (L56-L77), `sanitize_filename` (L80-L84), `StorageNotConfiguredError` (L87-L88), `R2StorageClient` (L91-L226)
+- `apps/api/src/sre/adapters/storage/r2.py` (228L): `PresignedUpload` (L40-L45), `StoredObjectInfo` (L49-L55), `StorageClientProtocol` (L58-L79), `sanitize_filename` (L82-L86), `StorageNotConfiguredError` (L89-L90), `R2StorageClient` (L93-L228)
 - `apps/api/src/sre/api/deps.py` (348L): `get_app_settings` (L41-L44), `get_db_session` (L47-L56), `get_storage_client` (L59-L62), `get_media_service` (L65-L70), `get_llm_client` (L73-L76), `get_trend_service` (L79-L87)
 - `apps/api/src/sre/api/schemas.py` (301L): `HealthResponse` (L14-L17), `ReadinessResponse` (L20-L24), `PresignMediaRequest` (L27-L32), `PresignMediaResponse` (L35-L41), `CompleteMediaRequest` (L44-L49), `CompleteMediaResponse` (L52-L63)
 - `apps/api/src/sre/core/config.py` (170L): `Settings` (L15-L124), `validate_production_settings` (L127-L164), `get_settings` (L168-L170)
