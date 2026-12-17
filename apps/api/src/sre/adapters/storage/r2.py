@@ -124,7 +124,7 @@ class R2StorageClient:
                 aws_access_key_id=access_key_id,
                 aws_secret_access_key=secret_access_key,
                 region_name=region_name.strip() or "auto",
-                config=Config(signature_version="s3v4"),
+                config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
             )
         else:
             self._s3 = None
