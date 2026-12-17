@@ -6,11 +6,16 @@ import hmac
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from sre.api.deps import get_app_settings, get_current_workspace_id, get_db_session
+from sre.api.deps import (
+    get_app_settings,
+    get_current_workspace_id,
+    get_db_session,
+    resolve_authenticated_identity,
+)
 from sre.api.schemas import (
     BootstrapWorkspaceRequest,
     SocialAccountResponse,
@@ -21,7 +26,6 @@ from sre.core.security import (
     SessionTokenError,
     create_session_token,
     resolve_auth_secret,
-    verify_session_token,
 )
 from sre.db.models import SocialAccount, User, Workspace
 
@@ -130,6 +134,7 @@ async def create_authenticated_session(
 
 @router.post("/bootstrap", response_model=WorkspaceSummaryResponse)
 async def bootstrap_workspace(
+    request: Request,
     session: Annotated[AsyncSession, Depends(get_db_session)],
     settings: Annotated[Settings, Depends(get_app_settings)],
     payload: BootstrapWorkspaceRequest | None = None,
@@ -149,21 +154,19 @@ async def bootstrap_workspace(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid Authorization header",
             )
-        try:
-            secret = resolve_auth_secret(
-                settings.auth_secret_key.get_secret_value(),
-                fallback_seed=settings.token_encryption_key.get_secret_value(),
-                require_explicit=True,
-            )
-            claims = verify_session_token(raw_token, secret=secret)
-        except SessionTokenError as exc:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=str(exc)) from exc
+        user_id, workspace_id = await resolve_authenticated_identity(
+            request,
+            session,
+            settings,
+            raw_token.strip(),
+            strict_auth=True,
+        )
 
         ws = (
             await session.execute(
                 select(Workspace).where(
-                    Workspace.id == claims.workspace_id,
-                    Workspace.owner_user_id == claims.user_id,
+                    Workspace.id == workspace_id,
+                    Workspace.owner_user_id == user_id,
                 )
             )
         ).scalar_one_or_none()

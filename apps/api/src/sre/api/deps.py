@@ -17,11 +17,12 @@ from sre.core.config import Settings
 from sre.core.logging import workspace_id_ctx
 from sre.core.security import (
     SessionTokenError,
+    SupabaseJwksCache,
     TokenVault,
     VaultError,
     resolve_auth_secret,
     verify_session_token,
-    verify_supabase_jwt,
+    verify_supabase_token_async,
 )
 from sre.db.models import User, Workspace
 from sre.services.analytics import AnalyticsService
@@ -182,7 +183,85 @@ def get_analytics_service(
     )
 
 
+async def resolve_authenticated_identity(
+    request: Request,
+    session: AsyncSession,
+    settings: Settings,
+    raw_token: str,
+    *,
+    strict_auth: bool,
+) -> tuple[uuid.UUID, uuid.UUID]:
+    """Verify a studio HS256 JWT or Supabase Auth JWT (ES256/RS256/HS256) and ensure user/workspace."""
+    try:
+        secret = resolve_auth_secret(
+            settings.auth_secret_key.get_secret_value(),
+            fallback_seed=settings.token_encryption_key.get_secret_value(),
+            require_explicit=strict_auth,
+        )
+        claims = verify_session_token(raw_token, secret=secret)
+        return claims.user_id, claims.workspace_id
+    except SessionTokenError as exc:
+        sb_url = settings.supabase_url.strip()
+        sb_secret = settings.supabase_jwt_secret.get_secret_value().strip()
+        if not sb_url and not sb_secret:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=str(exc),
+            ) from exc
+
+        jwks_cache = getattr(request.app.state, "supabase_jwks_cache", None)
+        if not isinstance(jwks_cache, SupabaseJwksCache):
+            jwks_cache = SupabaseJwksCache()
+            request.app.state.supabase_jwks_cache = jwks_cache
+
+        try:
+            auth_sub, email = await verify_supabase_token_async(
+                raw_token,
+                supabase_url=sb_url,
+                jwt_secret=sb_secret,
+                http_client=request.app.state.external_http,
+                jwks_cache=jwks_cache,
+            )
+        except SessionTokenError as sb_exc:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail=str(sb_exc),
+            ) from sb_exc
+
+        user_row = (
+            await session.execute(select(User).where(User.auth_subject == auth_sub))
+        ).scalar_one_or_none()
+        if user_row is None and email:
+            existing_by_email = (
+                await session.execute(select(User).where(User.email == email))
+            ).scalar_one_or_none()
+            if existing_by_email is not None and existing_by_email.auth_subject is None:
+                existing_by_email.auth_subject = auth_sub
+                user_row = existing_by_email
+                await session.flush()
+        if user_row is None:
+            user_row = User(
+                email=email or f"{auth_sub}@supabase.local",
+                display_name=(email.split("@")[0] if email else "Creator"),
+                auth_subject=auth_sub,
+            )
+            session.add(user_row)
+            await session.flush()
+
+        ws_row = (
+            await session.execute(
+                select(Workspace).where(Workspace.owner_user_id == user_row.id).limit(1)
+            )
+        ).scalar_one_or_none()
+        if ws_row is None:
+            ws_row = Workspace(name="Primary Studio", owner_user_id=user_row.id)
+            session.add(ws_row)
+            await session.flush()
+        return user_row.id, ws_row.id
+
+
 async def get_current_workspace_id(
+    request: Request,
     session: Annotated[AsyncSession, Depends(get_db_session)],
     settings: Annotated[Settings, Depends(get_app_settings)],
     authorization: Annotated[str | None, Header(alias="Authorization")] = None,
@@ -198,51 +277,13 @@ async def get_current_workspace_id(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid Authorization header format",
             )
-        try:
-            secret = resolve_auth_secret(
-                settings.auth_secret_key.get_secret_value(),
-                fallback_seed=settings.token_encryption_key.get_secret_value(),
-                require_explicit=strict_auth,
-            )
-            claims = verify_session_token(raw_token, secret=secret)
-            user_id = claims.user_id
-            default_ws_id = claims.workspace_id
-        except SessionTokenError as exc:
-            sb_secret = settings.supabase_jwt_secret.get_secret_value().strip()
-            if not sb_secret:
-                raise HTTPException(
-                    status_code=status.HTTP_401_UNAUTHORIZED,
-                    detail=str(exc),
-                ) from exc
-            try:
-                auth_sub, email = verify_supabase_jwt(raw_token, jwt_secret=sb_secret)
-            except SessionTokenError as sb_exc:
-                raise HTTPException(
-                    status_code=status.HTTP_401_UNAUTHORIZED,
-                    detail=str(sb_exc),
-                ) from sb_exc
-            user_row = (
-                await session.execute(select(User).where(User.auth_subject == auth_sub))
-            ).scalar_one_or_none()
-            if user_row is None:
-                user_row = User(
-                    email=email or f"{auth_sub}@supabase.local",
-                    display_name=(email.split("@")[0] if email else "Creator"),
-                    auth_subject=auth_sub,
-                )
-                session.add(user_row)
-                await session.flush()
-            ws_row = (
-                await session.execute(
-                    select(Workspace).where(Workspace.owner_user_id == user_row.id).limit(1)
-                )
-            ).scalar_one_or_none()
-            if ws_row is None:
-                ws_row = Workspace(name="Primary Studio", owner_user_id=user_row.id)
-                session.add(ws_row)
-                await session.flush()
-            user_id = user_row.id
-            default_ws_id = ws_row.id
+        user_id, default_ws_id = await resolve_authenticated_identity(
+            request,
+            session,
+            settings,
+            raw_token.strip(),
+            strict_auth=strict_auth,
+        )
 
         requested_uuid = default_ws_id
         if x_workspace_id:

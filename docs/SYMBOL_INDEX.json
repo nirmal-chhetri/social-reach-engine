@@ -982,7 +982,7 @@
     {
       "path": "apps/api/src/sre/api/deps.py",
       "language": "python",
-      "lines": 348,
+      "lines": 389,
       "doc": "FastAPI dependencies and request-scoped workspace resolution.",
       "routes": [],
       "models": [],
@@ -992,136 +992,144 @@
           "name": "get_app_settings",
           "signature": "def get_app_settings(request: Request) -> Settings",
           "doc": "Retrieve application settings stored on app.state.",
-          "start_line": 41,
-          "end_line": 44
+          "start_line": 42,
+          "end_line": 45
         },
         {
           "kind": "function",
           "name": "get_db_session",
           "signature": "async def get_db_session(request: Request) -> AsyncIterator[AsyncSession]",
           "doc": "Yield an async database session with commit/rollback lifecycle.",
-          "start_line": 47,
-          "end_line": 56
+          "start_line": 48,
+          "end_line": 57
         },
         {
           "kind": "function",
           "name": "get_storage_client",
           "signature": "def get_storage_client(request: Request) -> StorageClientProtocol",
           "doc": "Retrieve the configured R2 storage client (or test double).",
-          "start_line": 59,
-          "end_line": 62
+          "start_line": 60,
+          "end_line": 63
         },
         {
           "kind": "function",
           "name": "get_media_service",
           "signature": "def get_media_service(settings, storage) -> MediaService",
           "doc": "Construct MediaService bound to active storage adapter and size limits.",
-          "start_line": 65,
-          "end_line": 70
+          "start_line": 66,
+          "end_line": 71
         },
         {
           "kind": "function",
           "name": "get_llm_client",
           "signature": "def get_llm_client(request: Request) -> DualLLMClient",
           "doc": "Retrieve the configured DualLLMClient (Gemini primary + Groq fallback).",
-          "start_line": 73,
-          "end_line": 76
+          "start_line": 74,
+          "end_line": 77
         },
         {
           "kind": "function",
           "name": "get_trend_service",
           "signature": "def get_trend_service(request: Request, settings: Annotated[Settings, Depends(get_app_settings)]) -> TrendService",
           "doc": "Construct TrendService using the shared async HTTP client.",
-          "start_line": 79,
-          "end_line": 87
+          "start_line": 80,
+          "end_line": 88
         },
         {
           "kind": "function",
           "name": "get_token_vault",
           "signature": "def get_token_vault(settings: Annotated[Settings, Depends(get_app_settings)]) -> TokenVault",
           "doc": "Construct AES-256-GCM TokenVault from configured active and legacy keys.",
-          "start_line": 90,
-          "end_line": 98
+          "start_line": 91,
+          "end_line": 99
         },
         {
           "kind": "function",
           "name": "get_byok_service",
           "signature": "def get_byok_service(vault: Annotated[TokenVault, Depends(get_token_vault)]) -> WorkspaceByokService",
           "doc": "Construct WorkspaceByokService backed by the AES-256-GCM TokenVault.",
-          "start_line": 101,
-          "end_line": 105
+          "start_line": 102,
+          "end_line": 106
         },
         {
           "kind": "function",
           "name": "get_plan_quota_service",
           "signature": "def get_plan_quota_service(request: Request) -> PlanQuotaService",
           "doc": "Construct PlanQuotaService backed by the application QuotaGuard.",
-          "start_line": 108,
-          "end_line": 111
+          "start_line": 109,
+          "end_line": 112
         },
         {
           "kind": "function",
           "name": "get_api_key_service",
           "signature": "def get_api_key_service(settings: Annotated[Settings, Depends(get_app_settings)]) -> WorkspaceApiKeyService",
           "doc": "Construct WorkspaceApiKeyService keyed with server auth secret pepper.",
-          "start_line": 114,
-          "end_line": 130
+          "start_line": 115,
+          "end_line": 131
         },
         {
           "kind": "function",
           "name": "get_vault_service",
           "signature": "def get_vault_service(vault: Annotated[TokenVault, Depends(get_token_vault)]) -> SocialAccountVaultService",
           "doc": "Construct AES-256-GCM SocialAccountVaultService.",
-          "start_line": 133,
-          "end_line": 137
+          "start_line": 134,
+          "end_line": 138
         },
         {
           "kind": "function",
           "name": "get_publish_orchestrator",
           "signature": "def get_publish_orchestrator(request, settings, vault_service, storage) -> PublishOrchestrator",
           "doc": "Construct PublishOrchestrator backed by active social adapter registry and Vault.",
-          "start_line": 140,
-          "end_line": 154
+          "start_line": 141,
+          "end_line": 155
         },
         {
           "kind": "function",
           "name": "get_oauth_service",
           "signature": "def get_oauth_service(request, settings, vault_service) -> OAuthService",
           "doc": "Construct PKCE-hardened OAuthService.",
-          "start_line": 157,
-          "end_line": 168
+          "start_line": 158,
+          "end_line": 169
         },
         {
           "kind": "function",
           "name": "get_analytics_service",
           "signature": "def get_analytics_service(request, vault_service, llm_client) -> AnalyticsService",
           "doc": "Construct AnalyticsService for normalized scoring and style promotion.",
-          "start_line": 171,
-          "end_line": 182
+          "start_line": 172,
+          "end_line": 183
+        },
+        {
+          "kind": "function",
+          "name": "resolve_authenticated_identity",
+          "signature": "async def resolve_authenticated_identity(request, session, settings, raw_token, *, strict_auth) -> tuple[uuid.UUID, uuid.UUID]",
+          "doc": "Verify a studio HS256 JWT or Supabase Auth JWT (ES256/RS256/HS256) and ensure user/workspace.",
+          "start_line": 186,
+          "end_line": 260
         },
         {
           "kind": "function",
           "name": "get_current_workspace_id",
-          "signature": "async def get_current_workspace_id(session, settings, authorization, x_workspace_id) -> uuid.UUID",
+          "signature": "async def get_current_workspace_id(request, session, settings, authorization, x_workspace_id) -> uuid.UUID",
           "doc": "Resolve and verify tenant workspace_id via signed JWT or dev X-Workspace-Id header.",
-          "start_line": 185,
-          "end_line": 300
+          "start_line": 263,
+          "end_line": 341
         },
         {
           "kind": "function",
           "name": "get_workspace_llm_client",
           "signature": "async def get_workspace_llm_client(request, settings, workspace_id, session, byok_service, default_llm_client) -> DualLLMClient",
           "doc": "Resolve a workspace-scoped DualLLMClient, preferring decrypted BYOK keys when set.",
-          "start_line": 303,
-          "end_line": 335
+          "start_line": 344,
+          "end_line": 376
         },
         {
           "kind": "function",
           "name": "get_post_service",
           "signature": "def get_post_service(llm_client, trend_service) -> PostService",
           "doc": "Construct PostService wired with ReachOptimizer, StyleMemory, and TrendService.",
-          "start_line": 338,
-          "end_line": 348
+          "start_line": 379,
+          "end_line": 389
         }
       ]
     },
@@ -2115,7 +2123,7 @@
     {
       "path": "apps/api/src/sre/api/routes/workspaces.py",
       "language": "python",
-      "lines": 232,
+      "lines": 235,
       "doc": "Workspace bootstrap, signed session login, and social account routes.",
       "routes": [
         {
@@ -2123,32 +2131,32 @@
           "path": "/v1/workspaces/session",
           "handler": "create_authenticated_session",
           "file": "apps/api/src/sre/api/routes/workspaces.py",
-          "start_line": 102,
-          "end_line": 128
+          "start_line": 106,
+          "end_line": 132
         },
         {
           "method": "POST",
           "path": "/v1/workspaces/bootstrap",
           "handler": "bootstrap_workspace",
           "file": "apps/api/src/sre/api/routes/workspaces.py",
-          "start_line": 132,
-          "end_line": 195
+          "start_line": 136,
+          "end_line": 198
         },
         {
           "method": "GET",
           "path": "/v1/workspaces/accounts",
           "handler": "list_workspace_accounts",
           "file": "apps/api/src/sre/api/routes/workspaces.py",
-          "start_line": 199,
-          "end_line": 211
+          "start_line": 202,
+          "end_line": 214
         },
         {
           "method": "DELETE",
           "path": "/v1/workspaces/accounts/{account_id}",
           "handler": "disconnect_workspace_account",
           "file": "apps/api/src/sre/api/routes/workspaces.py",
-          "start_line": 215,
-          "end_line": 232
+          "start_line": 218,
+          "end_line": 235
         }
       ],
       "models": [],
@@ -2158,48 +2166,48 @@
           "name": "_to_account_summary",
           "signature": "def _to_account_summary(account: SocialAccount) -> SocialAccountResponse",
           "doc": "",
-          "start_line": 31,
-          "end_line": 40
+          "start_line": 35,
+          "end_line": 44
         },
         {
           "kind": "function",
           "name": "_upsert_user_workspace_summary",
           "signature": "async def _upsert_user_workspace_summary(session, *, settings, email, display_name, workspace_name, strict_auth) -> WorkspaceSummaryResponse",
           "doc": "",
-          "start_line": 43,
-          "end_line": 98
+          "start_line": 47,
+          "end_line": 102
         },
         {
           "kind": "function",
           "name": "create_authenticated_session",
           "signature": "async def create_authenticated_session(session, settings, payload) -> WorkspaceSummaryResponse",
           "doc": "Authenticate an operator/creator and issue a signed workspace session JWT.",
-          "start_line": 102,
-          "end_line": 128
+          "start_line": 106,
+          "end_line": 132
         },
         {
           "kind": "function",
           "name": "bootstrap_workspace",
-          "signature": "async def bootstrap_workspace(session, settings, payload, authorization) -> WorkspaceSummaryResponse",
+          "signature": "async def bootstrap_workspace(request, session, settings, payload, authorization) -> WorkspaceSummaryResponse",
           "doc": "Fetch/create creator workspace (requires valid JWT when strict login is enabled).",
-          "start_line": 132,
-          "end_line": 195
+          "start_line": 136,
+          "end_line": 198
         },
         {
           "kind": "function",
           "name": "list_workspace_accounts",
           "signature": "async def list_workspace_accounts(workspace_id, session) -> list[SocialAccountResponse]",
           "doc": "List connected social accounts for the active workspace.",
-          "start_line": 199,
-          "end_line": 211
+          "start_line": 202,
+          "end_line": 214
         },
         {
           "kind": "function",
           "name": "disconnect_workspace_account",
           "signature": "async def disconnect_workspace_account(account_id, workspace_id, session) -> None",
           "doc": "Disconnect and purge an encrypted social account scoped strictly to workspace_id.",
-          "start_line": 215,
-          "end_line": 232
+          "start_line": 218,
+          "end_line": 235
         }
       ]
     },
@@ -2532,7 +2540,7 @@
     {
       "path": "apps/api/src/sre/core/security.py",
       "language": "python",
-      "lines": 252,
+      "lines": 441,
       "doc": "Cryptographic Token Vault (AES-256-GCM + AAD), HS256 JWT sessions, and SSRF guard.",
       "routes": [],
       "models": [],
@@ -2542,136 +2550,192 @@
           "name": "VaultError",
           "signature": "class VaultError(Exception)",
           "doc": "Raised when token encryption, decryption, or key loading fails.",
-          "start_line": 23,
-          "end_line": 24
+          "start_line": 28,
+          "end_line": 29
         },
         {
           "kind": "class",
           "name": "MediaUrlRejectedError",
           "signature": "class MediaUrlRejectedError(ValueError)",
           "doc": "Raised when a media URL violates SSRF allowlist rules.",
-          "start_line": 27,
-          "end_line": 28
+          "start_line": 32,
+          "end_line": 33
         },
         {
           "kind": "function",
           "name": "_decode_aes256_key",
           "signature": "def _decode_aes256_key(encoded_key: str) -> bytes",
           "doc": "Decode a base64-encoded 256-bit key.",
-          "start_line": 31,
-          "end_line": 39
+          "start_line": 36,
+          "end_line": 44
         },
         {
           "kind": "function",
           "name": "_build_aad",
           "signature": "def _build_aad(workspace_id: str, platform: str) -> bytes",
           "doc": "Bind ciphertext integrity to tenant workspace and social platform.",
-          "start_line": 42,
-          "end_line": 44
+          "start_line": 47,
+          "end_line": 49
         },
         {
           "kind": "class",
           "name": "TokenVault",
           "signature": "class TokenVault",
           "doc": "Versioned AES-256-GCM token vault supporting key rotation and AAD binding.",
-          "start_line": 47,
-          "end_line": 104
+          "start_line": 52,
+          "end_line": 109
         },
         {
           "kind": "method",
           "name": "TokenVault.__init__",
           "signature": "def __init__(active_key_id: str, active_key_b64: str, legacy_keys_b64: dict[str, str] | None) -> None",
           "doc": "",
-          "start_line": 50,
-          "end_line": 64
+          "start_line": 55,
+          "end_line": 69
         },
         {
           "kind": "method",
           "name": "TokenVault.encrypt",
           "signature": "def encrypt(plaintext: str, *, workspace_id: str, platform: str) -> bytes",
           "doc": "Encrypt an OAuth token with a fresh 96-bit nonce and tenant AAD.",
-          "start_line": 66,
-          "end_line": 76
+          "start_line": 71,
+          "end_line": 81
         },
         {
           "kind": "method",
           "name": "TokenVault.decrypt",
           "signature": "def decrypt(token_blob: bytes, *, workspace_id: str, platform: str) -> str",
           "doc": "Decrypt and verify AAD authenticity of a stored token blob.",
-          "start_line": 78,
-          "end_line": 104
+          "start_line": 83,
+          "end_line": 109
         },
         {
           "kind": "function",
           "name": "validate_media_url",
           "signature": "def validate_media_url(url: str, allowed_hosts: Iterable[str]) -> str",
           "doc": "Validate that a media URL uses HTTPS on an allowlisted R2 host (SSRF guard).",
-          "start_line": 107,
-          "end_line": 130
+          "start_line": 112,
+          "end_line": 135
         },
         {
           "kind": "class",
           "name": "SessionTokenError",
           "signature": "class SessionTokenError(ValueError)",
           "doc": "Raised when a bearer session token is missing, expired, malformed, or forged.",
-          "start_line": 133,
-          "end_line": 134
+          "start_line": 138,
+          "end_line": 139
         },
         {
           "kind": "class",
           "name": "SessionClaims",
           "signature": "class SessionClaims",
           "doc": "Verified user and workspace identity extracted from a signed session JWT.",
-          "start_line": 138,
-          "end_line": 144
+          "start_line": 143,
+          "end_line": 149
         },
         {
           "kind": "function",
           "name": "_b64url_encode",
           "signature": "def _b64url_encode(data: bytes) -> str",
           "doc": "",
-          "start_line": 147,
-          "end_line": 148
+          "start_line": 152,
+          "end_line": 153
         },
         {
           "kind": "function",
           "name": "_b64url_decode",
           "signature": "def _b64url_decode(segment: str) -> bytes",
           "doc": "",
-          "start_line": 151,
-          "end_line": 153
+          "start_line": 156,
+          "end_line": 158
         },
         {
           "kind": "function",
           "name": "resolve_auth_secret",
           "signature": "def resolve_auth_secret(configured_secret: str, *, fallback_seed: str, require_explicit: bool) -> bytes",
           "doc": "Return HMAC signing bytes, requiring explicit secret when strict login is enabled.",
-          "start_line": 156,
-          "end_line": 168
+          "start_line": 161,
+          "end_line": 173
         },
         {
           "kind": "function",
           "name": "create_session_token",
           "signature": "def create_session_token(*, user_id, workspace_id, email, secret, ttl_seconds) -> str",
           "doc": "Sign a compact HS256 JWT binding user identity to primary workspace.",
-          "start_line": 171,
-          "end_line": 196
+          "start_line": 176,
+          "end_line": 201
         },
         {
           "kind": "function",
           "name": "verify_session_token",
           "signature": "def verify_session_token(token: str, *, secret: bytes) -> SessionClaims",
           "doc": "Verify HS256 JWT signature and expiration cleanly.",
-          "start_line": 199,
-          "end_line": 227
+          "start_line": 204,
+          "end_line": 232
+        },
+        {
+          "kind": "function",
+          "name": "_validate_supabase_claims",
+          "signature": "def _validate_supabase_claims(data: dict[str, Any], *, expected_issuer: str | None) -> tuple[str, str]",
+          "doc": "",
+          "start_line": 235,
+          "end_line": 246
         },
         {
           "kind": "function",
           "name": "verify_supabase_jwt",
           "signature": "def verify_supabase_jwt(token: str, *, jwt_secret: str) -> tuple[str, str]",
           "doc": "Verify a Supabase Auth HS256 JWT; returns (auth_subject, email). Never trusts user_metadata.",
-          "start_line": 230,
-          "end_line": 252
+          "start_line": 249,
+          "end_line": 269
+        },
+        {
+          "kind": "function",
+          "name": "_verify_jwk_signature",
+          "signature": "def _verify_jwk_signature(*, alg: str, jwk: dict[str, Any], signing_input: bytes, signature: bytes) -> bool",
+          "doc": "",
+          "start_line": 272,
+          "end_line": 304
+        },
+        {
+          "kind": "function",
+          "name": "verify_supabase_jwt_with_jwks",
+          "signature": "def verify_supabase_jwt_with_jwks(token: str, *, jwks: list[dict[str, Any]], expected_issuer: str | None) -> tuple[str, str]",
+          "doc": "Verify an asymmetric Supabase Auth JWT (ES256 or RS256) against project JWKS.",
+          "start_line": 307,
+          "end_line": 357
+        },
+        {
+          "kind": "class",
+          "name": "SupabaseJwksCache",
+          "signature": "class SupabaseJwksCache",
+          "doc": "In-memory TTL cache for a Supabase project's public JWKS keys.",
+          "start_line": 360,
+          "end_line": 393
+        },
+        {
+          "kind": "method",
+          "name": "SupabaseJwksCache.__init__",
+          "signature": "def __init__(*, ttl_seconds: float) -> None",
+          "doc": "",
+          "start_line": 363,
+          "end_line": 365
+        },
+        {
+          "kind": "method",
+          "name": "SupabaseJwksCache.get_keys",
+          "signature": "async def get_keys(*, supabase_url: str, http_client: httpx.AsyncClient, force_refresh: bool) -> list[dict[str, Any]]",
+          "doc": "",
+          "start_line": 367,
+          "end_line": 393
+        },
+        {
+          "kind": "function",
+          "name": "verify_supabase_token_async",
+          "signature": "async def verify_supabase_token_async(token, *, supabase_url, jwt_secret, http_client, jwks_cache) -> tuple[str, str]",
+          "doc": "Verify Supabase Auth JWT supporting both modern ES256/RS256 JWKS and legacy HS256.",
+          "start_line": 396,
+          "end_line": 441
         }
       ]
     },
@@ -3130,7 +3194,7 @@
     {
       "path": "apps/api/src/sre/main.py",
       "language": "python",
-      "lines": 254,
+      "lines": 255,
       "doc": "FastAPI application factory with structured logging, lifespan, and routers.",
       "routes": [],
       "models": [],
@@ -3141,7 +3205,7 @@
           "signature": "def create_app(*, settings, storage_override, redis_override, social_http_client_override, external_http_client_override, enforce_r2_readiness) -> FastAPI",
           "doc": "Build and configure the FastAPI application instance.",
           "start_line": 42,
-          "end_line": 251
+          "end_line": 252
         }
       ]
     },
@@ -7421,32 +7485,32 @@
       "path": "/v1/workspaces/session",
       "handler": "create_authenticated_session",
       "file": "apps/api/src/sre/api/routes/workspaces.py",
-      "start_line": 102,
-      "end_line": 128
+      "start_line": 106,
+      "end_line": 132
     },
     {
       "method": "POST",
       "path": "/v1/workspaces/bootstrap",
       "handler": "bootstrap_workspace",
       "file": "apps/api/src/sre/api/routes/workspaces.py",
-      "start_line": 132,
-      "end_line": 195
+      "start_line": 136,
+      "end_line": 198
     },
     {
       "method": "GET",
       "path": "/v1/workspaces/accounts",
       "handler": "list_workspace_accounts",
       "file": "apps/api/src/sre/api/routes/workspaces.py",
-      "start_line": 199,
-      "end_line": 211
+      "start_line": 202,
+      "end_line": 214
     },
     {
       "method": "DELETE",
       "path": "/v1/workspaces/accounts/{account_id}",
       "handler": "disconnect_workspace_account",
       "file": "apps/api/src/sre/api/routes/workspaces.py",
-      "start_line": 215,
-      "end_line": 232
+      "start_line": 218,
+      "end_line": 235
     }
   ],
   "db_models": [

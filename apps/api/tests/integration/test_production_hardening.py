@@ -3,11 +3,17 @@
 from __future__ import annotations
 
 import base64
+import json
 import os
+import time
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 from httpx import ASGITransport, AsyncClient
 from pydantic import SecretStr
 
@@ -256,3 +262,139 @@ def test_s3_client_uses_path_style_addressing_for_supabase_storage_and_b2() -> N
     s3_config = client._s3.meta.config.s3
     assert isinstance(s3_config, dict)
     assert s3_config.get("addressing_style") == "path"
+
+
+def _b64url(data: bytes) -> str:
+    return base64.urlsafe_b64encode(data).rstrip(b"=").decode("ascii")
+
+
+def _sign_es256_jwt(
+    private_key: ec.EllipticCurvePrivateKey,
+    *,
+    kid: str,
+    claims: dict[str, Any],
+) -> str:
+    header_b64 = _b64url(
+        json.dumps({"alg": "ES256", "typ": "JWT", "kid": kid}, separators=(",", ":")).encode()
+    )
+    payload_b64 = _b64url(json.dumps(claims, separators=(",", ":")).encode())
+    signing_input = f"{header_b64}.{payload_b64}".encode("ascii")
+    der_sig = private_key.sign(signing_input, ec.ECDSA(hashes.SHA256()))
+    r_int, s_int = decode_dss_signature(der_sig)
+    raw_sig = r_int.to_bytes(32, "big") + s_int.to_bytes(32, "big")
+    return f"{header_b64}.{payload_b64}.{_b64url(raw_sig)}"
+
+
+@pytest.mark.asyncio
+async def test_supabase_es256_jwks_bootstrap_and_authenticated_routes(tmp_path: Path) -> None:
+    private_key = ec.generate_private_key(ec.SECP256R1())
+    pub_nums = private_key.public_key().public_numbers()
+    kid = "sb-es256-test-kid"
+    jwks_payload = {
+        "keys": [
+            {
+                "alg": "ES256",
+                "crv": "P-256",
+                "kty": "EC",
+                "use": "sig",
+                "kid": kid,
+                "x": _b64url(pub_nums.x.to_bytes(32, "big")),
+                "y": _b64url(pub_nums.y.to_bytes(32, "big")),
+            }
+        ]
+    }
+    supabase_url = "https://projtest.supabase.co"
+
+    def _mock_handler(request: httpx.Request) -> httpx.Response:
+        if str(request.url) == f"{supabase_url}/auth/v1/.well-known/jwks.json":
+            return httpx.Response(200, json=jwks_payload)
+        return httpx.Response(404)
+
+    settings = _valid_prod_settings(
+        database_url=f"sqlite+aiosqlite:///{(tmp_path / 'sb_es256.db').as_posix()}",
+        supabase_url=supabase_url,
+        supabase_jwt_secret=SecretStr(""),
+    )
+    async with httpx.AsyncClient(transport=httpx.MockTransport(_mock_handler)) as mock_http:
+        app = create_app(
+            settings=settings,
+            storage_override=_ProbeableStorage(accessible=True),
+            external_http_client_override=mock_http,
+        )
+        async with app.router.lifespan_context(app):
+            # Create SQLite tables since app_env="production" does not auto-create_all
+            from sre.db.base import Base
+
+            async with app.state.engine.begin() as conn:
+                await conn.run_sync(Base.metadata.create_all)
+
+            valid_jwt = _sign_es256_jwt(
+                private_key,
+                kid=kid,
+                claims={
+                    "sub": "a1b2c3d4-0000-4000-8000-000000000001",
+                    "email": "creator@example.com",
+                    "role": "authenticated",
+                    "iss": f"{supabase_url}/auth/v1",
+                    "exp": int(time.time()) + 3600,
+                },
+            )
+            expired_jwt = _sign_es256_jwt(
+                private_key,
+                kid=kid,
+                claims={
+                    "sub": "a1b2c3d4-0000-4000-8000-000000000001",
+                    "email": "creator@example.com",
+                    "role": "authenticated",
+                    "iss": f"{supabase_url}/auth/v1",
+                    "exp": int(time.time()) - 60,
+                },
+            )
+            tampered_jwt = valid_jwt[:-4] + ("AAAA" if not valid_jwt.endswith("AAAA") else "BBBB")
+
+            async with AsyncClient(
+                transport=ASGITransport(app=app), base_url="https://api.studio.example.com"
+            ) as client:
+                # 1. Bootstrap succeeds with Supabase ES256 Bearer token and provisions workspace
+                boot1 = await client.post(
+                    "/v1/workspaces/bootstrap",
+                    headers={"Authorization": f"Bearer {valid_jwt}"},
+                )
+                assert boot1.status_code == 200
+                ws_id = boot1.json()["workspace_id"]
+                assert boot1.json()["auth_required"] is True
+
+                # 2. Second bootstrap is idempotent and returns same workspace_id
+                boot2 = await client.post(
+                    "/v1/workspaces/bootstrap",
+                    headers={"Authorization": f"Bearer {valid_jwt}"},
+                )
+                assert boot2.status_code == 200
+                assert boot2.json()["workspace_id"] == ws_id
+
+                # 3. Authenticated workspace API calls succeed with same ES256 token
+                accts = await client.get(
+                    "/v1/workspaces/accounts",
+                    headers={"Authorization": f"Bearer {valid_jwt}", "X-Workspace-Id": ws_id},
+                )
+                assert accts.status_code == 200
+
+                byok = await client.get(
+                    "/v1/workspaces/byok",
+                    headers={"Authorization": f"Bearer {valid_jwt}", "X-Workspace-Id": ws_id},
+                )
+                assert byok.status_code == 200
+                assert byok.json()["plan_tier"] == "free"
+
+                # 4. Tampered & expired ES256 tokens rejected with 401
+                bad_sig = await client.post(
+                    "/v1/workspaces/bootstrap",
+                    headers={"Authorization": f"Bearer {tampered_jwt}"},
+                )
+                assert bad_sig.status_code == 401
+
+                expired_res = await client.post(
+                    "/v1/workspaces/bootstrap",
+                    headers={"Authorization": f"Bearer {expired_jwt}"},
+                )
+                assert expired_res.status_code == 401
