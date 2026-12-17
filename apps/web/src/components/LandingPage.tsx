@@ -91,7 +91,7 @@ export function LandingPage() {
     }
     const host = window.location.hostname;
     if (host !== "localhost" && host !== "127.0.0.1") {
-      void fetch(`${getApiBaseUrl()}/healthz`).catch(() => {});
+      void fetch(`${getApiBaseUrl()}/healthz`, { mode: "no-cors" }).catch(() => {});
     }
   }, []);
 

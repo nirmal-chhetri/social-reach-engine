@@ -153,7 +153,7 @@ export function StudioWorkspace() {
       setWorkspaceId(null);
       setIsBootstrapping(false);
       // Warm up free-tier backend in the background while the user signs in
-      void fetch(`${getApiBaseUrl()}/healthz`).catch(() => {});
+      void fetch(`${getApiBaseUrl()}/healthz`, { mode: "no-cors" }).catch(() => {});
       return () => {
         active = false;
       };
