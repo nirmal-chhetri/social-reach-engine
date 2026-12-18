@@ -330,7 +330,7 @@ export function StudioWorkspace() {
           duration_sec: res.duration_sec ?? probed.durationSec,
         },
       ]);
-      setStatusMessage(`Uploaded ${file.name} to R2.`);
+      setStatusMessage(`Uploaded ${file.name} cleanly.`);
     } catch (err: unknown) {
       setErrorBanner(err instanceof Error ? err.message : "Upload failed.");
     } finally {

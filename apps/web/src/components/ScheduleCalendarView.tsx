@@ -49,7 +49,14 @@ interface ScheduleCalendarViewProps {
 }
 
 const WEEKDAY_HEADERS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const FILTER_PLATFORMS: PlatformKind[] = ["linkedin", "instagram", "facebook", "youtube", "x"];
+const FILTER_PLATFORMS: PlatformKind[] = [
+  "linkedin",
+  "instagram",
+  "facebook",
+  "youtube",
+  "tiktok",
+  "x",
+];
 
 function stateBadgeStyle(state: PostSchedulingState): { label: string; dot: string; pill: string } {
   switch (state) {

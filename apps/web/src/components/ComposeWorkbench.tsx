@@ -277,7 +277,7 @@ export function ComposeWorkbench({
             {isUploading ? "Uploading direct to Cloudflare R2…" : "Drop video or image, or browse"}
           </span>
           <span className="mt-0.5 text-xs text-[var(--muted)]">
-            MP4, MOV, WebM, PNG, JPEG, WebP up to 100&nbsp;MB — streams direct to R2
+            MP4, MOV, WebM, PNG, JPEG, WebP up to 100&nbsp;MB — streams direct to cloud storage
           </span>
           <input
             id="media-file-input"
