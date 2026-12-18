@@ -30,7 +30,7 @@ from sre.api.routes import (
 )
 from sre.core.config import Settings, get_settings, validate_production_settings
 from sre.core.logging import configure_logging, request_id_ctx, workspace_id_ctx
-from sre.core.security import resolve_auth_secret
+from sre.core.security import SupabaseJwksCache, resolve_auth_secret
 from sre.db.base import Base
 from sre.db.session import create_engine_and_sessionmaker
 from sre.mcp.security import McpSecurityMiddleware, build_transport_security_settings
@@ -161,6 +161,7 @@ def create_app(
         )
         app_instance.state.oauth_state_store = OAuthStateStore(app_instance.state.redis)
         app_instance.state.quota_guard = QuotaGuard(app_instance.state.redis)
+        app_instance.state.supabase_jwks_cache = SupabaseJwksCache()
 
         try:
             async with mcp_server.session_manager.run():

@@ -15,6 +15,7 @@ import {
   Terminal,
 } from "lucide-react";
 import { BrandMark, PlatformIcon } from "@/components/PlatformIcon";
+import { getApiBaseUrl } from "@/lib/api";
 import { PRICING_TIERS } from "@/lib/checkout";
 import type { PlatformKind } from "@/lib/types";
 
@@ -81,10 +82,16 @@ export function LandingPage() {
   const [copiedMcp, setCopiedMcp] = useState(false);
 
   // Legacy Supabase root redirect safety net: forward #access_token=... directly to /studio
+  // Also pre-warm the free-tier API backend silently on deployed origins while the visitor reads /
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (window.location.hash.includes("access_token=")) {
       window.location.replace(`/studio${window.location.hash}`);
+      return;
+    }
+    const host = window.location.hostname;
+    if (host !== "localhost" && host !== "127.0.0.1") {
+      void fetch(`${getApiBaseUrl()}/healthz`, { mode: "no-cors" }).catch(() => {});
     }
   }, []);
 
@@ -110,13 +117,16 @@ export function LandingPage() {
 
       {/* Sticky Top Header */}
       <header className="sticky top-0 z-30 border-b border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur-xs">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-2.5 sm:gap-4 sm:px-6 sm:py-3">
           <Link
             href="/"
-            className="flex items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+            className="flex min-w-0 items-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:gap-2.5"
           >
-            <BrandMark className="h-8 w-8 shrink-0" />
-            <span className="text-[15px] font-semibold tracking-tight text-[var(--ink)]" translate="no">
+            <BrandMark className="h-7 w-7 shrink-0 sm:h-8 sm:w-8" />
+            <span
+              className="truncate text-[14px] font-semibold tracking-tight text-[var(--ink)] sm:text-[15px]"
+              translate="no"
+            >
               Social Reach Engine
             </span>
           </Link>
@@ -136,22 +146,42 @@ export function LandingPage() {
             </a>
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <Link
               href="/studio"
-              className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-[13px] font-medium text-[var(--ink)] transition-[background-color,border-color] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              className="whitespace-nowrap rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--ink)] transition-[background-color,border-color] hover:border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:px-3 sm:text-[13px]"
             >
               Sign In
             </Link>
             <Link
               href="/studio?mode=signup"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3.5 py-1.5 text-[13px] font-medium text-white transition-[background-color] hover:bg-[var(--accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-[var(--accent)] px-2.5 py-1.5 text-[12px] font-medium text-white transition-[background-color] hover:bg-[var(--accent-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] sm:gap-1.5 sm:px-3.5 sm:text-[13px]"
             >
-              Open Studio Free
+              <span className="sm:hidden">Open Studio</span>
+              <span className="hidden sm:inline">Open Studio Free</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
         </div>
+
+        {/* Compact mobile quick-jump bar */}
+        <nav
+          aria-label="Mobile section navigation"
+          className="flex items-center justify-around border-t border-[var(--border)] bg-[var(--bg)]/80 px-3 py-1.5 text-xs font-medium text-[var(--muted)] md:hidden"
+        >
+          <a href="#workflow" className="px-2 py-0.5 transition-colors hover:text-[var(--ink)]">
+            Workflow
+          </a>
+          <a href="#mcp" className="px-2 py-0.5 transition-colors hover:text-[var(--ink)]">
+            MCP
+          </a>
+          <a href="#pricing" className="px-2 py-0.5 transition-colors hover:text-[var(--ink)]">
+            Pricing
+          </a>
+          <a href="#faq" className="px-2 py-0.5 transition-colors hover:text-[var(--ink)]">
+            FAQ
+          </a>
+        </nav>
       </header>
 
       <main id="main-content">

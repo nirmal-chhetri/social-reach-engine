@@ -47,10 +47,10 @@
 | `DELETE` | `/v1/posts/{post_id}/schedule` | `unschedule_post` | `apps/api/src/sre/api/routes/posts.py#L329-L346` |
 | `POST` | `/v1/posts/variants/{variant_id}/step` | `step_variant_execution` | `apps/api/src/sre/api/routes/posts.py#L350-L363` |
 | `POST` | `/v1/posts/variants/{variant_id}/retry` | `retry_variant_execution` | `apps/api/src/sre/api/routes/posts.py#L367-L388` |
-| `POST` | `/v1/workspaces/session` | `create_authenticated_session` | `apps/api/src/sre/api/routes/workspaces.py#L102-L128` |
-| `POST` | `/v1/workspaces/bootstrap` | `bootstrap_workspace` | `apps/api/src/sre/api/routes/workspaces.py#L132-L195` |
-| `GET` | `/v1/workspaces/accounts` | `list_workspace_accounts` | `apps/api/src/sre/api/routes/workspaces.py#L199-L211` |
-| `DELETE` | `/v1/workspaces/accounts/{account_id}` | `disconnect_workspace_account` | `apps/api/src/sre/api/routes/workspaces.py#L215-L232` |
+| `POST` | `/v1/workspaces/session` | `create_authenticated_session` | `apps/api/src/sre/api/routes/workspaces.py#L106-L132` |
+| `POST` | `/v1/workspaces/bootstrap` | `bootstrap_workspace` | `apps/api/src/sre/api/routes/workspaces.py#L136-L198` |
+| `GET` | `/v1/workspaces/accounts` | `list_workspace_accounts` | `apps/api/src/sre/api/routes/workspaces.py#L202-L214` |
+| `DELETE` | `/v1/workspaces/accounts/{account_id}` | `disconnect_workspace_account` | `apps/api/src/sre/api/routes/workspaces.py#L218-L235` |
 
 ## 2. Database Tables (`apps/api/src/sre/db/models.py`)
 
@@ -79,15 +79,15 @@
 - `apps/api/src/sre/adapters/social/youtube_and_x.py` (399L): `YouTubeAdapter` (L37-L352), `XAssistedIntentAdapter` (L355-L399)
 - `apps/api/src/sre/adapters/storage/local.py` (137L): `LocalStorageError` (L17-L18), `LocalDiskStorageClient` (L21-L137)
 - `apps/api/src/sre/adapters/storage/r2.py` (228L): `PresignedUpload` (L40-L45), `StoredObjectInfo` (L49-L55), `StorageClientProtocol` (L58-L79), `sanitize_filename` (L82-L86), `StorageNotConfiguredError` (L89-L90), `R2StorageClient` (L93-L228)
-- `apps/api/src/sre/api/deps.py` (348L): `get_app_settings` (L41-L44), `get_db_session` (L47-L56), `get_storage_client` (L59-L62), `get_media_service` (L65-L70), `get_llm_client` (L73-L76), `get_trend_service` (L79-L87)
+- `apps/api/src/sre/api/deps.py` (389L): `get_app_settings` (L42-L45), `get_db_session` (L48-L57), `get_storage_client` (L60-L63), `get_media_service` (L66-L71), `get_llm_client` (L74-L77), `get_trend_service` (L80-L88)
 - `apps/api/src/sre/api/schemas.py` (301L): `HealthResponse` (L14-L17), `ReadinessResponse` (L20-L24), `PresignMediaRequest` (L27-L32), `PresignMediaResponse` (L35-L41), `CompleteMediaRequest` (L44-L49), `CompleteMediaResponse` (L52-L63)
 - `apps/api/src/sre/core/config.py` (170L): `Settings` (L15-L124), `validate_production_settings` (L127-L164), `get_settings` (L168-L170)
 - `apps/api/src/sre/core/logging.py` (85L): `redact_value` (L33-L49), `JsonFormatter` (L52-L75), `configure_logging` (L78-L85)
-- `apps/api/src/sre/core/security.py` (252L): `VaultError` (L23-L24), `MediaUrlRejectedError` (L27-L28), `TokenVault` (L47-L104), `validate_media_url` (L107-L130), `SessionTokenError` (L133-L134), `SessionClaims` (L138-L144)
+- `apps/api/src/sre/core/security.py` (441L): `VaultError` (L28-L29), `MediaUrlRejectedError` (L32-L33), `TokenVault` (L52-L109), `validate_media_url` (L112-L135), `SessionTokenError` (L138-L139), `SessionClaims` (L143-L149)
 - `apps/api/src/sre/db/base.py` (54L): `Base` (L14-L15), `StringArray` (L18-L35), `EmbeddingVector` (L38-L51)
 - `apps/api/src/sre/db/models.py` (383L): `UserMode` (L34-L39), `PlatformKind` (L42-L50), `PublishStatus` (L53-L64), `User` (L67-L78), `Workspace` (L81-L96), `SocialAccount` (L99-L135)
 - `apps/api/src/sre/db/session.py` (48L): `uses_transaction_pooler` (L15-L24), `create_engine_and_sessionmaker` (L27-L42), `check_db_ready` (L45-L48)
-- `apps/api/src/sre/main.py` (254L): `create_app` (L42-L251)
+- `apps/api/src/sre/main.py` (255L): `create_app` (L42-L252)
 - `apps/api/src/sre/mcp/cli.py` (165L): `run_stdio_server` (L70-L156), `main` (L159-L161)
 - `apps/api/src/sre/mcp/security.py` (356L): `McpAuthorizationError` (L28-L34), `McpAuthContext` (L38-L45), `require_mcp_auth` (L53-L63), `build_api_key_service` (L66-L74), `build_transport_security_settings` (L95-L151), `McpSecurityMiddleware` (L195-L349)
 - `apps/api/src/sre/mcp/server.py` (995L): `McpRuntime` (L61-L70), `build_mcp_server` (L325-L995)
@@ -97,7 +97,7 @@
 - `apps/api/src/sre/services/compatibility.py` (360L): `MediaSpec` (L29-L46), `CompatibilityIssue` (L50-L56), `check_platform_compatibility` (L59-L354), `assert_exact_mode_invariant` (L357-L360)
 - `apps/api/src/sre/services/maintenance.py` (387L): `QuotaExceededError` (L30-L31), `TokenRefreshSummary` (L35-L41), `retry_async_with_jitter` (L44-L63), `QuotaGuard` (L66-L98), `TokenMaintenanceService` (L101-L170), `ScheduledDispatchSummary` (L174-L182)
 - `apps/api/src/sre/services/media.py` (187L): `MediaValidationError` (L15-L16), `MediaNotFoundError` (L19-L20), `PresignMediaResult` (L24-L30), `VerifiedMediaResult` (L34-L45), `MediaService` (L48-L187)
-- `apps/api/src/sre/services/oauth.py` (975L): `OAuthFlowError` (L30-L31), `OAuthSelectionNotFoundError` (L34-L35), `OAuthStateRecord` (L39-L45), `MetaCandidateInfo` (L49-L55), `MetaCandidateCredential` (L59-L68), `MetaDiscoveryResult` (L72-L78)
+- `apps/api/src/sre/services/oauth.py` (967L): `OAuthFlowError` (L30-L31), `OAuthSelectionNotFoundError` (L34-L35), `OAuthStateRecord` (L39-L45), `MetaCandidateInfo` (L49-L55), `MetaCandidateCredential` (L59-L68), `MetaDiscoveryResult` (L72-L78)
 - `apps/api/src/sre/services/optimizer.py` (303L): `OptimizedVariantSchema` (L24-L30), `PreparedVariantDraft` (L34-L41), `extract_structure_tags` (L44-L83), `ReachOptimizer` (L105-L303)
 - `apps/api/src/sre/services/posts.py` (666L): `PostConflictError` (L37-L38), `PostValidationError` (L41-L42), `PostNotFoundError` (L45-L46), `BatchScheduleEntry` (L75-L79), `compute_idempotency_key` (L94-L98), `PostService` (L109-L666)
 - `apps/api/src/sre/services/publisher.py` (313L): `PublishOrchestrator` (L41-L313)
@@ -109,6 +109,6 @@
 
 - `apps/web/src/app/data-deletion/page.tsx` (112L) **[Route `/data-deletion`]**: `metadata` (L4-L7), `DataDeletionPage` (L9-L111)
 - `apps/web/src/app/integrations/social/[platform]/page.tsx` (33L) **[Route `/integrations/social/[platform]`]**: `generateStaticParams` (L7-L9), `SocialOAuthCallbackPage` (L11-L32)
-- `apps/web/src/app/layout.tsx` (19L): `metadata` (L6-L10), `RootLayout` (L12-L18)
+- `apps/web/src/app/layout.tsx` (54L): `metadata` (L10-L45), `RootLayout` (L47-L53)
 
 *(Truncated at 14KB cap — use `scripts/code_query.py` for full index.)*

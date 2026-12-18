@@ -373,7 +373,7 @@ export function ByokSettingsModal({
                           </a>
                         ) : (
                           <span className="inline-flex w-full items-center justify-center rounded-md border border-[var(--border)] bg-[var(--surface-subtle)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--muted)]">
-                            Checkout not configured yet
+                            Opening soon · Early Access
                           </span>
                         )}
                       </div>
@@ -384,15 +384,9 @@ export function ByokSettingsModal({
                 {hasUnconfiguredCheckout && workspaceId ? (
                   <div className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-[11px] text-[var(--muted)]">
                     <p>
-                      Checkout links are not configured for this environment yet. Set{" "}
-                      <code className="font-mono-metrics text-[var(--ink)]">
-                        NEXT_PUBLIC_PRO_CHECKOUT_URL
-                      </code>{" "}
-                      or{" "}
-                      <code className="font-mono-metrics text-[var(--ink)]">
-                        NEXT_PUBLIC_AGENCY_CHECKOUT_URL
-                      </code>{" "}
-                      to enable one-click upgrades.
+                      Self-serve checkout is opening shortly. Copy your Workspace ID below to
+                      request early Pro or Agency plan activation, or add your own Gemini/Groq
+                      keys below for unlimited BYOK AI runs today.
                     </p>
                     <div className="mt-1.5 flex items-center justify-between gap-2">
                       <span className="truncate font-mono-metrics text-[11px] text-[var(--ink)]">

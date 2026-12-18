@@ -10,9 +10,14 @@ import time
 import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
+from typing import Any
 from urllib.parse import urlparse
 
-from cryptography.exceptions import InvalidTag
+import httpx
+from cryptography.exceptions import InvalidSignature, InvalidTag
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
+from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 _NONCE_BYTES = 12
@@ -227,6 +232,20 @@ def verify_session_token(token: str, *, secret: bytes) -> SessionClaims:
         raise SessionTokenError("Invalid token claims") from exc
 
 
+def _validate_supabase_claims(
+    data: dict[str, Any], *, expected_issuer: str | None = None
+) -> tuple[str, str]:
+    if int(data.get("exp", 0)) < int(time.time()):
+        raise SessionTokenError("Supabase session expired")
+    if data.get("role") != "authenticated" or not data.get("sub"):
+        raise SessionTokenError("Supabase token missing authenticated subject")
+    if expected_issuer:
+        token_iss = str(data.get("iss") or "").rstrip("/")
+        if token_iss != expected_issuer.rstrip("/"):
+            raise SessionTokenError("Supabase token issuer mismatch")
+    return str(data["sub"]), str(data.get("email", ""))
+
+
 def verify_supabase_jwt(token: str, *, jwt_secret: str) -> tuple[str, str]:
     """Verify a Supabase Auth HS256 JWT; returns (auth_subject, email). Never trusts user_metadata."""
     parts = token.strip().split(".")
@@ -241,12 +260,182 @@ def verify_supabase_jwt(token: str, *, jwt_secret: str) -> tuple[str, str]:
         raise SessionTokenError("Invalid Supabase token signature")
     try:
         data = json.loads(_b64url_decode(payload_b64).decode("utf-8"))
-        if int(data.get("exp", 0)) < int(time.time()):
-            raise SessionTokenError("Supabase session expired")
-        if data.get("role") != "authenticated" or not data.get("sub"):
-            raise SessionTokenError("Supabase token missing authenticated subject")
-        return str(data["sub"]), str(data.get("email", ""))
+        if not isinstance(data, dict):
+            raise SessionTokenError("Invalid Supabase claims")
+        return _validate_supabase_claims(data)
     except SessionTokenError:
         raise
     except Exception as exc:
         raise SessionTokenError("Invalid Supabase claims") from exc
+
+
+def _verify_jwk_signature(
+    *, alg: str, jwk: dict[str, Any], signing_input: bytes, signature: bytes
+) -> bool:
+    try:
+        if alg == "ES256" and jwk.get("kty") == "EC" and jwk.get("crv") == "P-256":
+            if len(signature) != 64:
+                return False
+            x_int = int.from_bytes(_b64url_decode(str(jwk["x"])), "big")
+            y_int = int.from_bytes(_b64url_decode(str(jwk["y"])), "big")
+            pub_ec = ec.EllipticCurvePublicNumbers(x_int, y_int, ec.SECP256R1()).public_key()
+            r_int = int.from_bytes(signature[:32], "big")
+            s_int = int.from_bytes(signature[32:], "big")
+            pub_ec.verify(
+                encode_dss_signature(r_int, s_int),
+                signing_input,
+                ec.ECDSA(hashes.SHA256()),
+            )
+            return True
+
+        if alg == "RS256" and jwk.get("kty") == "RSA":
+            n_int = int.from_bytes(_b64url_decode(str(jwk["n"])), "big")
+            e_int = int.from_bytes(_b64url_decode(str(jwk["e"])), "big")
+            pub_rsa = rsa.RSAPublicNumbers(e_int, n_int).public_key()
+            pub_rsa.verify(
+                signature,
+                signing_input,
+                padding.PKCS1v15(),
+                hashes.SHA256(),
+            )
+            return True
+    except (InvalidSignature, KeyError, ValueError, TypeError):
+        return False
+    return False
+
+
+def verify_supabase_jwt_with_jwks(
+    token: str,
+    *,
+    jwks: list[dict[str, Any]],
+    expected_issuer: str | None = None,
+) -> tuple[str, str]:
+    """Verify an asymmetric Supabase Auth JWT (ES256 or RS256) against project JWKS."""
+    parts = token.strip().split(".")
+    if len(parts) != 3:
+        raise SessionTokenError("Malformed Supabase token")
+    header_b64, payload_b64, sig_b64 = parts
+    try:
+        header = json.loads(_b64url_decode(header_b64).decode("utf-8"))
+        if not isinstance(header, dict):
+            raise SessionTokenError("Malformed Supabase JWT header")
+        alg = str(header.get("alg") or "")
+        kid = header.get("kid")
+        signature = _b64url_decode(sig_b64)
+    except SessionTokenError:
+        raise
+    except Exception as exc:
+        raise SessionTokenError("Malformed Supabase token encoding") from exc
+
+    if alg not in ("ES256", "RS256"):
+        raise SessionTokenError(f"Unsupported Supabase JWT algorithm: {alg or 'unknown'}")
+
+    candidates = [k for k in jwks if kid is None or k.get("kid") == kid]
+    if not candidates:
+        raise SessionTokenError("Supabase signing key not found in JWKS")
+
+    signing_input = f"{header_b64}.{payload_b64}".encode("ascii")
+    if not any(
+        _verify_jwk_signature(
+            alg=alg,
+            jwk=candidate,
+            signing_input=signing_input,
+            signature=signature,
+        )
+        for candidate in candidates
+    ):
+        raise SessionTokenError("Invalid Supabase token signature")
+
+    try:
+        data = json.loads(_b64url_decode(payload_b64).decode("utf-8"))
+        if not isinstance(data, dict):
+            raise SessionTokenError("Invalid Supabase claims")
+        return _validate_supabase_claims(data, expected_issuer=expected_issuer)
+    except SessionTokenError:
+        raise
+    except Exception as exc:
+        raise SessionTokenError("Invalid Supabase claims") from exc
+
+
+class SupabaseJwksCache:
+    """In-memory TTL cache for a Supabase project's public JWKS keys."""
+
+    def __init__(self, *, ttl_seconds: float = 600.0) -> None:
+        self._ttl_seconds = ttl_seconds
+        self._cache: dict[str, tuple[float, list[dict[str, Any]]]] = {}
+
+    async def get_keys(
+        self,
+        *,
+        supabase_url: str,
+        http_client: httpx.AsyncClient,
+        force_refresh: bool = False,
+    ) -> list[dict[str, Any]]:
+        base = supabase_url.strip().rstrip("/")
+        if not base:
+            return []
+        now = time.monotonic()
+        cached = self._cache.get(base)
+        if not force_refresh and cached is not None and now < cached[0]:
+            return cached[1]
+        jwks_url = f"{base}/auth/v1/.well-known/jwks.json"
+        try:
+            res = await http_client.get(jwks_url, timeout=5.0)
+            res.raise_for_status()
+            payload = res.json()
+        except Exception as exc:
+            raise SessionTokenError("Failed to fetch Supabase JWKS keys") from exc
+        raw_keys = payload.get("keys") if isinstance(payload, dict) else None
+        if not isinstance(raw_keys, list):
+            raise SessionTokenError("Malformed Supabase JWKS response")
+        keys = [k for k in raw_keys if isinstance(k, dict)]
+        self._cache[base] = (now + self._ttl_seconds, keys)
+        return keys
+
+
+async def verify_supabase_token_async(
+    token: str,
+    *,
+    supabase_url: str,
+    jwt_secret: str,
+    http_client: httpx.AsyncClient,
+    jwks_cache: SupabaseJwksCache,
+) -> tuple[str, str]:
+    """Verify Supabase Auth JWT supporting both modern ES256/RS256 JWKS and legacy HS256."""
+    parts = token.strip().split(".")
+    if len(parts) != 3:
+        raise SessionTokenError("Malformed Supabase token")
+    try:
+        header = json.loads(_b64url_decode(parts[0]).decode("utf-8"))
+        if not isinstance(header, dict):
+            raise SessionTokenError("Malformed Supabase JWT header")
+    except SessionTokenError:
+        raise
+    except Exception as exc:
+        raise SessionTokenError("Malformed Supabase JWT header") from exc
+
+    alg = str(header.get("alg") or "")
+    if alg == "HS256":
+        cleaned_secret = jwt_secret.strip()
+        if not cleaned_secret:
+            raise SessionTokenError("SUPABASE_JWT_SECRET is not configured for HS256 tokens")
+        return verify_supabase_jwt(token, jwt_secret=cleaned_secret)
+
+    if alg in ("ES256", "RS256"):
+        cleaned_url = supabase_url.strip().rstrip("/")
+        if not cleaned_url:
+            raise SessionTokenError(
+                "SUPABASE_URL is not configured for asymmetric JWT verification"
+            )
+        expected_issuer = f"{cleaned_url}/auth/v1"
+        keys = await jwks_cache.get_keys(supabase_url=cleaned_url, http_client=http_client)
+        kid = header.get("kid")
+        if kid is not None and not any(k.get("kid") == kid for k in keys):
+            keys = await jwks_cache.get_keys(
+                supabase_url=cleaned_url,
+                http_client=http_client,
+                force_refresh=True,
+            )
+        return verify_supabase_jwt_with_jwks(token, jwks=keys, expected_issuer=expected_issuer)
+
+    raise SessionTokenError(f"Unsupported Supabase JWT algorithm: {alg or 'unknown'}")
