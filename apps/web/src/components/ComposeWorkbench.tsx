@@ -274,7 +274,7 @@ export function ComposeWorkbench({
             <Upload className="h-4 w-4 text-[var(--ink)]" aria-hidden="true" />
           </span>
           <span className="mt-2.5 text-sm font-medium text-[var(--ink)]">
-            {isUploading ? "Uploading direct to Cloudflare R2…" : "Drop video or image, or browse"}
+            {isUploading ? "Uploading direct to cloud storage…" : "Drop video or image, or browse"}
           </span>
           <span className="mt-0.5 text-xs text-[var(--muted)]">
             MP4, MOV, WebM, PNG, JPEG, WebP up to 100&nbsp;MB — streams direct to cloud storage
