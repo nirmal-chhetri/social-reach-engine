@@ -13,6 +13,7 @@ from sre.api.deps import get_app_settings, get_db_session, get_storage_client
 from sre.api.schemas import HealthResponse, ReadinessResponse
 from sre.core.config import Settings
 from sre.db.session import check_db_ready
+from sre.services.maintenance import workers_healthy
 
 router = APIRouter(tags=["health"])
 
@@ -30,6 +31,7 @@ async def readyz(
     session: Annotated[AsyncSession, Depends(get_db_session)],
     storage: Annotated[StorageClientProtocol, Depends(get_storage_client)],
     settings: Annotated[Settings, Depends(get_app_settings)],
+    workers: bool = False,
 ) -> ReadinessResponse:
     """Verify database, Cloudflare R2, and optional Redis connectivity."""
     checks: dict[str, str] = {}
@@ -76,6 +78,16 @@ async def readyz(
             healthy = False
     else:
         checks["r2"] = "not_configured"
+
+    if workers:
+        try:
+            workers_ok = await asyncio.wait_for(
+                workers_healthy(session), timeout=settings.readiness_timeout_seconds
+            )
+        except Exception:
+            workers_ok = False
+        checks["workers"] = "ok" if workers_ok else "error"
+        healthy = healthy and workers_ok
 
     if not healthy:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE

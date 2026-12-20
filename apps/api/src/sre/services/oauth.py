@@ -121,9 +121,7 @@ class OAuthStateStore:
         if self._redis is not None:
             key = f"oauth_state:{state}"
             raw = await self._redis.get(key)
-            if raw is not None:
-                await self._redis.delete(key)
-            if raw is None:
+            if raw is None or not await self._redis.delete(key):
                 return None
             data = json.loads(raw.decode("utf-8") if isinstance(raw, bytes) else str(raw))
             return OAuthStateRecord(

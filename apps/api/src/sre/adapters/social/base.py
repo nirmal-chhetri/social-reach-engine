@@ -65,6 +65,13 @@ class PublishStepResult:
     error_message: str | None = None
 
 
+def publish_error_state(status: int) -> PublishStatus:
+    """A timed out or server-failed write can already have reached the platform."""
+    if status == 408 or status >= 500:
+        return PublishStatus.UNKNOWN_OUTCOME
+    return PublishStatus.FAILED
+
+
 @dataclass(frozen=True)
 class RawPlatformMetrics:
     """Platform-reported metrics prior to normalized reach scoring."""

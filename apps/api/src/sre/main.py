@@ -140,7 +140,7 @@ def create_app(
             social_http = social_http_client_override
         else:
             owned_http_client = httpx.AsyncClient(
-                timeout=httpx.Timeout(connect=5.0, read=15.0, write=30.0, pool=5.0)
+                timeout=httpx.Timeout(connect=5.0, read=15.0, write=15.0, pool=5.0)
             )
             social_http = owned_http_client
         app_instance.state.social_registry = SocialAdapterRegistry.build_default(

@@ -118,7 +118,7 @@
     {
       "path": "apps/api/src/sre/adapters/social/base.py",
       "language": "python",
-      "lines": 151,
+      "lines": 158,
       "doc": "Abstract SocialPlatformAdapter contract and shared value objects.",
       "routes": [],
       "models": [],
@@ -148,83 +148,91 @@
           "end_line": 65
         },
         {
+          "kind": "function",
+          "name": "publish_error_state",
+          "signature": "def publish_error_state(status: int) -> PublishStatus",
+          "doc": "A timed out or server-failed write can already have reached the platform.",
+          "start_line": 68,
+          "end_line": 72
+        },
+        {
           "kind": "class",
           "name": "RawPlatformMetrics",
           "signature": "class RawPlatformMetrics",
           "doc": "Platform-reported metrics prior to normalized reach scoring.",
-          "start_line": 69,
-          "end_line": 78
+          "start_line": 76,
+          "end_line": 85
         },
         {
           "kind": "class",
           "name": "OAuthTokenBundle",
           "signature": "class OAuthTokenBundle",
           "doc": "Refreshed OAuth credential pair.",
-          "start_line": 82,
-          "end_line": 87
+          "start_line": 89,
+          "end_line": 94
         },
         {
           "kind": "class",
           "name": "SocialPlatformAdapter",
           "signature": "class SocialPlatformAdapter(ABC)",
           "doc": "Strict interface isolating every platform integration behind uniform contracts.",
-          "start_line": 90,
-          "end_line": 151
+          "start_line": 97,
+          "end_line": 158
         },
         {
           "kind": "method",
           "name": "SocialPlatformAdapter.validate_compatibility",
           "signature": "def validate_compatibility(variant: VariantPayload, media: list[MediaAssetPayload]) -> list[CompatibilityIssue]",
           "doc": "Run deterministic platform rules with zero network I/O.",
-          "start_line": 96,
-          "end_line": 114
+          "start_line": 103,
+          "end_line": 121
         },
         {
           "kind": "method",
           "name": "SocialPlatformAdapter.initiate_publish",
           "signature": "async def initiate_publish(variant: VariantPayload, media: list[MediaAssetPayload], access_token: str) -> PublishStepResult",
           "doc": "Start container upload / upload session or return READY_TO_PUBLISH / ASSISTED_READY.",
-          "start_line": 117,
-          "end_line": 123
+          "start_line": 124,
+          "end_line": 130
         },
         {
           "kind": "method",
           "name": "SocialPlatformAdapter.check_status",
           "signature": "async def check_status(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
           "doc": "Poll media processing status or witness armed finalization.",
-          "start_line": 126,
-          "end_line": 131
+          "start_line": 133,
+          "end_line": 138
         },
         {
           "kind": "method",
           "name": "SocialPlatformAdapter.finalize_publish",
           "signature": "async def finalize_publish(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
           "doc": "Execute final publish mutation after media readiness and idempotency arming.",
-          "start_line": 134,
-          "end_line": 139
+          "start_line": 141,
+          "end_line": 146
         },
         {
           "kind": "method",
           "name": "SocialPlatformAdapter.fetch_metrics",
           "signature": "async def fetch_metrics(external_post_id: str, access_token: str) -> RawPlatformMetrics | None",
           "doc": "Fetch raw impressions, views, and engagement counts.",
-          "start_line": 142,
-          "end_line": 147
+          "start_line": 149,
+          "end_line": 154
         },
         {
           "kind": "method",
           "name": "SocialPlatformAdapter.refresh_token",
           "signature": "async def refresh_token(refresh_token: str) -> OAuthTokenBundle",
           "doc": "Exchange refresh token for updated credentials.",
-          "start_line": 150,
-          "end_line": 151
+          "start_line": 157,
+          "end_line": 158
         }
       ]
     },
     {
       "path": "apps/api/src/sre/adapters/social/linkedin.py",
       "language": "python",
-      "lines": 302,
+      "lines": 303,
       "doc": "LinkedIn personal profile REST adapter with arm-confirm duplicate prevention.",
       "routes": [],
       "models": [],
@@ -234,71 +242,71 @@
           "name": "LinkedInAdapter",
           "signature": "class LinkedInAdapter(SocialPlatformAdapter)",
           "doc": "Direct LinkedIn REST API adapter (`w_member_social`).",
-          "start_line": 26,
-          "end_line": 302
+          "start_line": 27,
+          "end_line": 303
         },
         {
           "kind": "method",
           "name": "LinkedInAdapter.__init__",
           "signature": "def __init__(http_client, *, allowed_media_hosts, client_id, client_secret) -> None",
           "doc": "",
-          "start_line": 31,
-          "end_line": 42
+          "start_line": 32,
+          "end_line": 43
         },
         {
           "kind": "method",
           "name": "LinkedInAdapter._headers",
           "signature": "def _headers(access_token: str) -> dict[str, str]",
           "doc": "",
-          "start_line": 44,
-          "end_line": 50
+          "start_line": 45,
+          "end_line": 51
         },
         {
           "kind": "method",
           "name": "LinkedInAdapter.initiate_publish",
           "signature": "async def initiate_publish(variant: VariantPayload, media: list[MediaAssetPayload], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 52,
-          "end_line": 140
+          "start_line": 53,
+          "end_line": 141
         },
         {
           "kind": "method",
           "name": "LinkedInAdapter.check_status",
           "signature": "async def check_status(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 142,
-          "end_line": 205
+          "start_line": 143,
+          "end_line": 206
         },
         {
           "kind": "method",
           "name": "LinkedInAdapter.finalize_publish",
           "signature": "async def finalize_publish(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 207,
-          "end_line": 267
+          "start_line": 208,
+          "end_line": 268
         },
         {
           "kind": "method",
           "name": "LinkedInAdapter.fetch_metrics",
           "signature": "async def fetch_metrics(external_post_id: str, access_token: str) -> RawPlatformMetrics | None",
           "doc": "",
-          "start_line": 269,
-          "end_line": 283
+          "start_line": 270,
+          "end_line": 284
         },
         {
           "kind": "method",
           "name": "LinkedInAdapter.refresh_token",
           "signature": "async def refresh_token(refresh_token: str) -> OAuthTokenBundle",
           "doc": "",
-          "start_line": 285,
-          "end_line": 302
+          "start_line": 286,
+          "end_line": 303
         }
       ]
     },
     {
       "path": "apps/api/src/sre/adapters/social/meta.py",
       "language": "python",
-      "lines": 390,
+      "lines": 391,
       "doc": "Meta Graph API v25.0 adapters for Instagram Professional and Facebook Pages.",
       "routes": [],
       "models": [],
@@ -308,120 +316,120 @@
           "name": "InstagramAdapter",
           "signature": "class InstagramAdapter(SocialPlatformAdapter)",
           "doc": "Meta Graph API adapter implementing container creation, status polling, and publish.",
-          "start_line": 25,
-          "end_line": 281
+          "start_line": 26,
+          "end_line": 282
         },
         {
           "kind": "method",
           "name": "InstagramAdapter.__init__",
           "signature": "def __init__(http_client, *, allowed_media_hosts, app_id, app_secret) -> None",
           "doc": "",
-          "start_line": 30,
-          "end_line": 41
+          "start_line": 31,
+          "end_line": 42
         },
         {
           "kind": "method",
           "name": "InstagramAdapter.initiate_publish",
           "signature": "async def initiate_publish(variant: VariantPayload, media: list[MediaAssetPayload], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 43,
-          "end_line": 119
+          "start_line": 44,
+          "end_line": 120
         },
         {
           "kind": "method",
           "name": "InstagramAdapter._get_container_status",
           "signature": "async def _get_container_status(container_id: str, access_token: str) -> str",
           "doc": "",
-          "start_line": 121,
-          "end_line": 128
+          "start_line": 122,
+          "end_line": 129
         },
         {
           "kind": "method",
           "name": "InstagramAdapter.check_status",
           "signature": "async def check_status(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 130,
-          "end_line": 178
+          "start_line": 131,
+          "end_line": 179
         },
         {
           "kind": "method",
           "name": "InstagramAdapter.finalize_publish",
           "signature": "async def finalize_publish(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 180,
-          "end_line": 232
+          "start_line": 181,
+          "end_line": 233
         },
         {
           "kind": "method",
           "name": "InstagramAdapter.fetch_metrics",
           "signature": "async def fetch_metrics(external_post_id: str, access_token: str) -> RawPlatformMetrics | None",
           "doc": "",
-          "start_line": 234,
-          "end_line": 261
+          "start_line": 235,
+          "end_line": 262
         },
         {
           "kind": "method",
           "name": "InstagramAdapter.refresh_token",
           "signature": "async def refresh_token(refresh_token: str) -> OAuthTokenBundle",
           "doc": "",
-          "start_line": 263,
-          "end_line": 281
+          "start_line": 264,
+          "end_line": 282
         },
         {
           "kind": "class",
           "name": "FacebookAdapter",
           "signature": "class FacebookAdapter(SocialPlatformAdapter)",
           "doc": "Meta Graph API v25.0 adapter for Facebook Pages.",
-          "start_line": 284,
-          "end_line": 390
+          "start_line": 285,
+          "end_line": 391
         },
         {
           "kind": "method",
           "name": "FacebookAdapter.__init__",
           "signature": "def __init__(http_client: httpx.AsyncClient, *, allowed_media_hosts: list[str]) -> None",
           "doc": "",
-          "start_line": 289,
-          "end_line": 291
+          "start_line": 290,
+          "end_line": 292
         },
         {
           "kind": "method",
           "name": "FacebookAdapter.initiate_publish",
           "signature": "async def initiate_publish(variant: VariantPayload, media: list[MediaAssetPayload], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 293,
-          "end_line": 350
+          "start_line": 294,
+          "end_line": 351
         },
         {
           "kind": "method",
           "name": "FacebookAdapter.check_status",
           "signature": "async def check_status(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 352,
-          "end_line": 355
+          "start_line": 353,
+          "end_line": 356
         },
         {
           "kind": "method",
           "name": "FacebookAdapter.finalize_publish",
           "signature": "async def finalize_publish(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 357,
-          "end_line": 364
+          "start_line": 358,
+          "end_line": 365
         },
         {
           "kind": "method",
           "name": "FacebookAdapter.fetch_metrics",
           "signature": "async def fetch_metrics(external_post_id: str, access_token: str) -> RawPlatformMetrics | None",
           "doc": "",
-          "start_line": 366,
-          "end_line": 387
+          "start_line": 367,
+          "end_line": 388
         },
         {
           "kind": "method",
           "name": "FacebookAdapter.refresh_token",
           "signature": "async def refresh_token(refresh_token: str) -> OAuthTokenBundle",
           "doc": "",
-          "start_line": 389,
-          "end_line": 390
+          "start_line": 390,
+          "end_line": 391
         }
       ]
     },
@@ -560,7 +568,7 @@
     {
       "path": "apps/api/src/sre/adapters/social/youtube_and_x.py",
       "language": "python",
-      "lines": 399,
+      "lines": 400,
       "doc": "YouTube Data API v3 resumable private-draft adapter and X Assisted Web Intent adapter.",
       "routes": [],
       "models": [],
@@ -570,127 +578,127 @@
           "name": "YouTubeAdapter",
           "signature": "class YouTubeAdapter(SocialPlatformAdapter)",
           "doc": "YouTube Data API v3 adapter configured safely for Phase 1 private-draft uploads.",
-          "start_line": 37,
-          "end_line": 352
+          "start_line": 38,
+          "end_line": 353
         },
         {
           "kind": "method",
           "name": "YouTubeAdapter.__init__",
           "signature": "def __init__(http_client, *, allowed_media_hosts, client_id, client_secret, force_private_draft) -> None",
           "doc": "",
-          "start_line": 42,
-          "end_line": 55
+          "start_line": 43,
+          "end_line": 56
         },
         {
           "kind": "method",
           "name": "YouTubeAdapter.initiate_publish",
           "signature": "async def initiate_publish(variant: VariantPayload, media: list[MediaAssetPayload], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 57,
-          "end_line": 132
+          "start_line": 58,
+          "end_line": 133
         },
         {
           "kind": "method",
           "name": "YouTubeAdapter.check_status",
           "signature": "async def check_status(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 134,
-          "end_line": 162
+          "start_line": 135,
+          "end_line": 163
         },
         {
           "kind": "method",
           "name": "YouTubeAdapter._attach_captions_best_effort",
           "signature": "async def _attach_captions_best_effort(*, video_id: str, srt_content: str, access_token: str) -> str | None",
           "doc": "",
-          "start_line": 164,
-          "end_line": 210
+          "start_line": 165,
+          "end_line": 211
         },
         {
           "kind": "method",
           "name": "YouTubeAdapter._attach_thumbnail_best_effort",
           "signature": "async def _attach_thumbnail_best_effort(*, video_id: str, cover_url: str, cover_mime_type: str, access_token: str) -> str | None",
           "doc": "",
-          "start_line": 212,
-          "end_line": 254
+          "start_line": 213,
+          "end_line": 255
         },
         {
           "kind": "method",
           "name": "YouTubeAdapter.finalize_publish",
           "signature": "async def finalize_publish(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 256,
-          "end_line": 313
+          "start_line": 257,
+          "end_line": 314
         },
         {
           "kind": "method",
           "name": "YouTubeAdapter.fetch_metrics",
           "signature": "async def fetch_metrics(external_post_id: str, access_token: str) -> RawPlatformMetrics | None",
           "doc": "",
-          "start_line": 315,
-          "end_line": 333
+          "start_line": 316,
+          "end_line": 334
         },
         {
           "kind": "method",
           "name": "YouTubeAdapter.refresh_token",
           "signature": "async def refresh_token(refresh_token: str) -> OAuthTokenBundle",
           "doc": "",
-          "start_line": 335,
-          "end_line": 352
+          "start_line": 336,
+          "end_line": 353
         },
         {
           "kind": "class",
           "name": "XAssistedIntentAdapter",
           "signature": "class XAssistedIntentAdapter(SocialPlatformAdapter)",
           "doc": "Phase 1 zero-cost X adapter emitting a 1-click Web Intent URL.",
-          "start_line": 355,
-          "end_line": 399
+          "start_line": 356,
+          "end_line": 400
         },
         {
           "kind": "method",
           "name": "XAssistedIntentAdapter.initiate_publish",
           "signature": "async def initiate_publish(variant: VariantPayload, media: list[MediaAssetPayload], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 361,
-          "end_line": 373
+          "start_line": 362,
+          "end_line": 374
         },
         {
           "kind": "method",
           "name": "XAssistedIntentAdapter.check_status",
           "signature": "async def check_status(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 375,
-          "end_line": 382
+          "start_line": 376,
+          "end_line": 383
         },
         {
           "kind": "method",
           "name": "XAssistedIntentAdapter.finalize_publish",
           "signature": "async def finalize_publish(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 384,
-          "end_line": 391
+          "start_line": 385,
+          "end_line": 392
         },
         {
           "kind": "method",
           "name": "XAssistedIntentAdapter.fetch_metrics",
           "signature": "async def fetch_metrics(external_post_id: str, access_token: str) -> RawPlatformMetrics | None",
           "doc": "",
-          "start_line": 393,
-          "end_line": 396
+          "start_line": 394,
+          "end_line": 397
         },
         {
           "kind": "method",
           "name": "XAssistedIntentAdapter.refresh_token",
           "signature": "async def refresh_token(refresh_token: str) -> OAuthTokenBundle",
           "doc": "",
-          "start_line": 398,
-          "end_line": 399
+          "start_line": 399,
+          "end_line": 400
         }
       ]
     },
     {
       "path": "apps/api/src/sre/adapters/storage/local.py",
       "language": "python",
-      "lines": 137,
+      "lines": 142,
       "doc": "Local disk StorageClientProtocol adapter for card-free development testing.",
       "routes": [],
       "models": [],
@@ -709,7 +717,7 @@
           "signature": "class LocalDiskStorageClient",
           "doc": "Writes uploaded media to a bounded local workspace folder with HMAC-signed URLs.",
           "start_line": 21,
-          "end_line": 137
+          "end_line": 142
         },
         {
           "kind": "method",
@@ -801,18 +809,26 @@
         },
         {
           "kind": "method",
+          "name": "LocalDiskStorageClient.delete_object",
+          "signature": "def delete_object(*, r2_key: str) -> None",
+          "doc": "",
+          "start_line": 136,
+          "end_line": 139
+        },
+        {
+          "kind": "method",
           "name": "LocalDiskStorageClient.check_bucket_accessible",
           "signature": "def check_bucket_accessible() -> bool",
           "doc": "",
-          "start_line": 136,
-          "end_line": 137
+          "start_line": 141,
+          "end_line": 142
         }
       ]
     },
     {
       "path": "apps/api/src/sre/adapters/storage/r2.py",
       "language": "python",
-      "lines": 228,
+      "lines": 233,
       "doc": "Cloudflare R2 S3-compatible presigned upload & verification adapter.",
       "routes": [],
       "models": [],
@@ -839,7 +855,7 @@
           "signature": "class StorageClientProtocol(Protocol)",
           "doc": "Typed storage contract allowing deterministic fakes in tests.",
           "start_line": 58,
-          "end_line": 79
+          "end_line": 81
         },
         {
           "kind": "method",
@@ -875,107 +891,123 @@
         },
         {
           "kind": "method",
-          "name": "StorageClientProtocol.check_bucket_accessible",
-          "signature": "def check_bucket_accessible() -> bool",
+          "name": "StorageClientProtocol.delete_object",
+          "signature": "def delete_object(*, r2_key: str) -> None",
           "doc": "",
           "start_line": 79,
           "end_line": 79
+        },
+        {
+          "kind": "method",
+          "name": "StorageClientProtocol.check_bucket_accessible",
+          "signature": "def check_bucket_accessible() -> bool",
+          "doc": "",
+          "start_line": 81,
+          "end_line": 81
         },
         {
           "kind": "function",
           "name": "sanitize_filename",
           "signature": "def sanitize_filename(filename: str) -> str",
           "doc": "Normalize a user filename for safe S3/R2 object key construction.",
-          "start_line": 82,
-          "end_line": 86
+          "start_line": 84,
+          "end_line": 88
         },
         {
           "kind": "class",
           "name": "StorageNotConfiguredError",
           "signature": "class StorageNotConfiguredError(RuntimeError)",
           "doc": "Raised when object storage operations run without Cloudflare R2 credentials.",
-          "start_line": 89,
-          "end_line": 90
+          "start_line": 91,
+          "end_line": 92
         },
         {
           "kind": "class",
           "name": "R2StorageClient",
           "signature": "class R2StorageClient",
           "doc": "S3v4 storage client for Cloudflare R2, Backblaze B2, and compatible buckets.",
-          "start_line": 93,
-          "end_line": 228
+          "start_line": 95,
+          "end_line": 233
         },
         {
           "kind": "method",
           "name": "R2StorageClient.__init__",
           "signature": "def __init__(*, account_id, access_key_id, secret_access_key, bucket_name, public_base_url, allowed_media_hosts, presign_expiry_seconds, endpoint_url, region_name, s3_client) -> None",
           "doc": "",
-          "start_line": 96,
-          "end_line": 132
+          "start_line": 98,
+          "end_line": 134
         },
         {
           "kind": "method",
           "name": "R2StorageClient._require_s3",
           "signature": "def _require_s3() -> S3Client",
           "doc": "",
-          "start_line": 134,
-          "end_line": 139
+          "start_line": 136,
+          "end_line": 141
         },
         {
           "kind": "method",
           "name": "R2StorageClient.build_object_key",
           "signature": "def build_object_key(*, workspace_id: uuid.UUID, asset_id: uuid.UUID, filename: str) -> str",
           "doc": "Build a tenant-scoped R2 object key.",
-          "start_line": 141,
-          "end_line": 146
+          "start_line": 143,
+          "end_line": 148
         },
         {
           "kind": "method",
           "name": "R2StorageClient.build_public_url",
           "signature": "def build_public_url(r2_key: str) -> str",
           "doc": "Build and SSRF-validate the public CDN URL for platform ingestion.",
-          "start_line": 148,
-          "end_line": 151
+          "start_line": 150,
+          "end_line": 153
         },
         {
           "kind": "method",
           "name": "R2StorageClient.create_presigned_upload",
           "signature": "def create_presigned_upload(*, workspace_id, asset_id, filename, mime_type, byte_size) -> PresignedUpload",
           "doc": "Generate a short-lived presigned PUT URL bounded by size and MIME type.",
-          "start_line": 153,
-          "end_line": 181
+          "start_line": 155,
+          "end_line": 183
         },
         {
           "kind": "method",
           "name": "R2StorageClient.verify_uploaded_object",
           "signature": "def verify_uploaded_object(*, r2_key: str) -> StoredObjectInfo | None",
           "doc": "Confirm uploaded object existence and metadata via R2 HeadObject.",
-          "start_line": 183,
-          "end_line": 195
+          "start_line": 185,
+          "end_line": 197
         },
         {
           "kind": "method",
           "name": "R2StorageClient.read_object_bytes",
           "signature": "def read_object_bytes(*, r2_key: str) -> bytes | None",
           "doc": "Download raw object bytes directly from private R2 bucket.",
-          "start_line": 197,
-          "end_line": 205
+          "start_line": 199,
+          "end_line": 207
         },
         {
           "kind": "method",
           "name": "R2StorageClient.put_text_object",
           "signature": "def put_text_object(*, r2_key: str, content: str, content_type: str) -> str",
           "doc": "Upload generated text artifacts (such as .srt captions) into R2.",
-          "start_line": 207,
-          "end_line": 218
+          "start_line": 209,
+          "end_line": 220
+        },
+        {
+          "kind": "method",
+          "name": "R2StorageClient.delete_object",
+          "signature": "def delete_object(*, r2_key: str) -> None",
+          "doc": "",
+          "start_line": 222,
+          "end_line": 223
         },
         {
           "kind": "method",
           "name": "R2StorageClient.check_bucket_accessible",
           "signature": "def check_bucket_accessible() -> bool",
           "doc": "Verify R2 bucket credentials and reachability.",
-          "start_line": 220,
-          "end_line": 228
+          "start_line": 225,
+          "end_line": 233
         }
       ]
     },
@@ -1524,7 +1556,7 @@
     {
       "path": "apps/api/src/sre/api/routes/health.py",
       "language": "python",
-      "lines": 84,
+      "lines": 96,
       "doc": "Liveness (/healthz) and dependency readiness (/readyz) routes.",
       "routes": [
         {
@@ -1532,16 +1564,16 @@
           "path": "/healthz",
           "handler": "healthz",
           "file": "apps/api/src/sre/api/routes/health.py",
-          "start_line": 21,
-          "end_line": 23
+          "start_line": 22,
+          "end_line": 24
         },
         {
           "method": "GET",
           "path": "/readyz",
           "handler": "readyz",
           "file": "apps/api/src/sre/api/routes/health.py",
-          "start_line": 27,
-          "end_line": 84
+          "start_line": 28,
+          "end_line": 96
         }
       ],
       "models": [],
@@ -1551,23 +1583,23 @@
           "name": "healthz",
           "signature": "async def healthz() -> HealthResponse",
           "doc": "Fast process-alive liveness probe.",
-          "start_line": 21,
-          "end_line": 23
+          "start_line": 22,
+          "end_line": 24
         },
         {
           "kind": "function",
           "name": "readyz",
-          "signature": "async def readyz(request, response, session, storage, settings) -> ReadinessResponse",
+          "signature": "async def readyz(request, response, session, storage, settings, workers) -> ReadinessResponse",
           "doc": "Verify database, Cloudflare R2, and optional Redis connectivity.",
-          "start_line": 27,
-          "end_line": 84
+          "start_line": 28,
+          "end_line": 96
         }
       ]
     },
     {
       "path": "apps/api/src/sre/api/routes/internal.py",
       "language": "python",
-      "lines": 150,
+      "lines": 169,
       "doc": "Internal operational maintenance routes (token refresh, dispatch, metrics sync).",
       "routes": [
         {
@@ -1575,32 +1607,32 @@
           "path": "/v1/internal/cron/refresh-tokens",
           "handler": "run_token_refresh_cron",
           "file": "apps/api/src/sre/api/routes/internal.py",
-          "start_line": 80,
-          "end_line": 101
+          "start_line": 95,
+          "end_line": 117
         },
         {
           "method": "POST",
           "path": "/v1/internal/cron/dispatch-scheduled",
           "handler": "run_scheduled_dispatch_cron",
           "file": "apps/api/src/sre/api/routes/internal.py",
-          "start_line": 105,
-          "end_line": 121
+          "start_line": 121,
+          "end_line": 137
         },
         {
           "method": "POST",
           "path": "/v1/internal/cron/sync-metrics",
           "handler": "run_metrics_sync_cron",
           "file": "apps/api/src/sre/api/routes/internal.py",
-          "start_line": 125,
-          "end_line": 138
+          "start_line": 141,
+          "end_line": 154
         },
         {
           "method": "POST",
           "path": "/v1/internal/cron/cleanup-media",
           "handler": "run_media_cleanup_cron",
           "file": "apps/api/src/sre/api/routes/internal.py",
-          "start_line": 142,
-          "end_line": 150
+          "start_line": 158,
+          "end_line": 169
         }
       ],
       "models": [],
@@ -1608,66 +1640,66 @@
         {
           "kind": "function",
           "name": "_verify_cron_secret",
-          "signature": "def _verify_cron_secret(settings, x_cron_secret) -> None",
+          "signature": "async def _verify_cron_secret(request, session, settings, x_worker_ticket, x_cron_secret) -> None",
           "doc": "",
-          "start_line": 33,
-          "end_line": 48
+          "start_line": 36,
+          "end_line": 62
         },
         {
           "kind": "class",
           "name": "TokenRefreshJobResponse",
           "signature": "class TokenRefreshJobResponse(BaseModel)",
           "doc": "Summary returned by the daily OAuth refresh daemon.",
-          "start_line": 51,
-          "end_line": 57
+          "start_line": 65,
+          "end_line": 72
         },
         {
           "kind": "class",
           "name": "ScheduledDispatchJobResponse",
           "signature": "class ScheduledDispatchJobResponse(BaseModel)",
           "doc": "Summary returned by the scheduled post & pending-media worker.",
-          "start_line": 60,
-          "end_line": 68
+          "start_line": 75,
+          "end_line": 83
         },
         {
           "kind": "class",
           "name": "MetricsSyncJobResponse",
           "signature": "class MetricsSyncJobResponse(BaseModel)",
           "doc": "Summary returned by the analytics horizon sync job.",
-          "start_line": 71,
-          "end_line": 76
+          "start_line": 86,
+          "end_line": 91
         },
         {
           "kind": "function",
           "name": "run_token_refresh_cron",
           "signature": "async def run_token_refresh_cron(request, settings, session, _auth, within_days) -> TokenRefreshJobResponse",
           "doc": "Proactively refresh OAuth tokens expiring within `within_days`.",
-          "start_line": 80,
-          "end_line": 101
+          "start_line": 95,
+          "end_line": 117
         },
         {
           "kind": "function",
           "name": "run_scheduled_dispatch_cron",
           "signature": "async def run_scheduled_dispatch_cron(session, orchestrator, _auth, limit) -> ScheduledDispatchJobResponse",
           "doc": "Advance due SCHEDULED and PENDING_MEDIA variants via PublishOrchestrator.",
-          "start_line": 105,
-          "end_line": 121
+          "start_line": 121,
+          "end_line": 137
         },
         {
           "kind": "function",
           "name": "run_metrics_sync_cron",
           "signature": "async def run_metrics_sync_cron(session, analytics_service, _auth, limit) -> MetricsSyncJobResponse",
           "doc": "Poll live platform insights across due T+6h/24h/72h/7d horizons.",
-          "start_line": 125,
-          "end_line": 138
+          "start_line": 141,
+          "end_line": 154
         },
         {
           "kind": "function",
           "name": "run_media_cleanup_cron",
-          "signature": "async def run_media_cleanup_cron(session, _auth, older_than_hours) -> dict[str, int]",
+          "signature": "async def run_media_cleanup_cron(storage, session, _auth, older_than_hours) -> dict[str, int]",
           "doc": "Prune expired MediaAsset records no longer attached to active drafts/scheduled posts.",
-          "start_line": 142,
-          "end_line": 150
+          "start_line": 158,
+          "end_line": 169
         }
       ]
     },
@@ -2498,7 +2530,7 @@
     {
       "path": "apps/api/src/sre/core/logging.py",
       "language": "python",
-      "lines": 85,
+      "lines": 88,
       "doc": "Structured JSON logging with correlation context and secret redaction.",
       "routes": [],
       "models": [],
@@ -2508,32 +2540,32 @@
           "name": "redact_value",
           "signature": "def redact_value(value: Any) -> Any",
           "doc": "Recursively scrub sensitive credentials from structured log fields.",
-          "start_line": 33,
-          "end_line": 49
+          "start_line": 34,
+          "end_line": 50
         },
         {
           "kind": "class",
           "name": "JsonFormatter",
           "signature": "class JsonFormatter(logging.Formatter)",
           "doc": "Emit single-line JSON logs with correlation IDs and scrubbed secrets.",
-          "start_line": 52,
-          "end_line": 75
+          "start_line": 53,
+          "end_line": 76
         },
         {
           "kind": "method",
           "name": "JsonFormatter.format",
           "signature": "def format(record: logging.LogRecord) -> str",
           "doc": "",
-          "start_line": 55,
-          "end_line": 75
+          "start_line": 56,
+          "end_line": 76
         },
         {
           "kind": "function",
           "name": "configure_logging",
           "signature": "def configure_logging(level: str) -> None",
           "doc": "Configure root logger to emit structured JSON.",
-          "start_line": 78,
-          "end_line": 85
+          "start_line": 79,
+          "end_line": 88
         }
       ]
     },
@@ -4058,170 +4090,202 @@
     {
       "path": "apps/api/src/sre/services/maintenance.py",
       "language": "python",
-      "lines": 387,
+      "lines": 501,
       "doc": "Stage 4 PRR guardrails: daily free-tier quota enforcement & background token-refresh daemon.",
       "routes": [],
       "models": [],
       "symbols": [
         {
+          "kind": "function",
+          "name": "consume_worker_ticket",
+          "signature": "async def consume_worker_ticket(session: AsyncSession, *, path: str, ticket: str) -> bool",
+          "doc": "Spend a short-lived, endpoint-specific Supabase Cron ticket once.",
+          "start_line": 43,
+          "end_line": 58
+        },
+        {
+          "kind": "function",
+          "name": "workers_healthy",
+          "signature": "async def workers_healthy(session: AsyncSession) -> bool",
+          "doc": "Require recent receipts, allowing two minutes for in-flight requests.",
+          "start_line": 61,
+          "end_line": 82
+        },
+        {
           "kind": "class",
           "name": "QuotaExceededError",
           "signature": "class QuotaExceededError(RuntimeError)",
           "doc": "Raised when a free-tier daily quota ceiling is reached.",
-          "start_line": 30,
-          "end_line": 31
+          "start_line": 85,
+          "end_line": 86
         },
         {
           "kind": "class",
           "name": "TokenRefreshSummary",
           "signature": "class TokenRefreshSummary",
           "doc": "Audit counts produced by the daily OAuth token-refresh job.",
-          "start_line": 35,
-          "end_line": 41
+          "start_line": 90,
+          "end_line": 97
         },
         {
           "kind": "function",
           "name": "retry_async_with_jitter",
           "signature": "async def retry_async_with_jitter(fn, *, max_attempts, base_delay_sec, should_retry) -> T",
           "doc": "Execute an async call with bounded exponential backoff and random jitter.",
-          "start_line": 44,
-          "end_line": 63
+          "start_line": 100,
+          "end_line": 119
         },
         {
           "kind": "class",
           "name": "QuotaGuard",
           "signature": "class QuotaGuard",
           "doc": "Enforces UTC daily usage ceilings via Upstash Redis (or in-memory fallback).",
-          "start_line": 66,
-          "end_line": 98
+          "start_line": 122,
+          "end_line": 154
         },
         {
           "kind": "method",
           "name": "QuotaGuard.__init__",
           "signature": "def __init__(redis_client: Any | None) -> None",
           "doc": "",
-          "start_line": 69,
-          "end_line": 71
+          "start_line": 125,
+          "end_line": 127
         },
         {
           "kind": "method",
           "name": "QuotaGuard._today_key",
           "signature": "def _today_key(bucket: str) -> str",
           "doc": "",
-          "start_line": 73,
-          "end_line": 75
+          "start_line": 129,
+          "end_line": 131
         },
         {
           "kind": "method",
           "name": "QuotaGuard.consume",
           "signature": "async def consume(*, bucket: str, amount: int, limit: int) -> int",
           "doc": "Atomically increment daily counter and fail fast if ceiling is exceeded.",
-          "start_line": 77,
-          "end_line": 98
+          "start_line": 133,
+          "end_line": 154
+        },
+        {
+          "kind": "function",
+          "name": "_transient_refresh_error",
+          "signature": "def _transient_refresh_error(exc: Exception) -> bool",
+          "doc": "",
+          "start_line": 157,
+          "end_line": 161
+        },
+        {
+          "kind": "function",
+          "name": "_credential_rejected",
+          "signature": "def _credential_rejected(exc: httpx.HTTPStatusError) -> bool",
+          "doc": "",
+          "start_line": 164,
+          "end_line": 174
         },
         {
           "kind": "class",
           "name": "TokenMaintenanceService",
           "signature": "class TokenMaintenanceService",
           "doc": "Background daemon refreshing expiring OAuth credentials within a lookahead window.",
-          "start_line": 101,
-          "end_line": 170
+          "start_line": 177,
+          "end_line": 269
         },
         {
           "kind": "method",
           "name": "TokenMaintenanceService.__init__",
           "signature": "def __init__(*, registry: SocialAdapterRegistry, vault: TokenVault) -> None",
           "doc": "",
-          "start_line": 104,
-          "end_line": 112
+          "start_line": 180,
+          "end_line": 188
         },
         {
           "kind": "method",
           "name": "TokenMaintenanceService.refresh_expiring_accounts",
           "signature": "async def refresh_expiring_accounts(session: AsyncSession, *, within_days: int) -> TokenRefreshSummary",
           "doc": "Rotate encrypted tokens expiring within `within_days` cleanly.",
-          "start_line": 114,
-          "end_line": 170
+          "start_line": 190,
+          "end_line": 269
         },
         {
           "kind": "class",
           "name": "ScheduledDispatchSummary",
           "signature": "class ScheduledDispatchSummary",
           "doc": "Audit counts produced by dispatching due scheduled or pending-media variants.",
-          "start_line": 174,
-          "end_line": 182
+          "start_line": 273,
+          "end_line": 281
         },
         {
           "kind": "class",
           "name": "MetricsSyncSummary",
           "signature": "class MetricsSyncSummary",
           "doc": "Audit counts produced by closed-loop analytics polling across published posts.",
-          "start_line": 186,
-          "end_line": 191
+          "start_line": 285,
+          "end_line": 290
         },
         {
           "kind": "class",
           "name": "ScheduledDispatchService",
           "signature": "class ScheduledDispatchService",
           "doc": "Executes due scheduled variants and resumes in-flight PENDING_MEDIA polling.",
-          "start_line": 202,
-          "end_line": 269
+          "start_line": 301,
+          "end_line": 375
         },
         {
           "kind": "method",
           "name": "ScheduledDispatchService.__init__",
           "signature": "def __init__(*, orchestrator: PublishOrchestrator) -> None",
           "doc": "",
-          "start_line": 205,
-          "end_line": 206
+          "start_line": 304,
+          "end_line": 305
         },
         {
           "kind": "method",
           "name": "ScheduledDispatchService.dispatch_due",
           "signature": "async def dispatch_due(session: AsyncSession, *, limit: int, now_utc: datetime | None) -> ScheduledDispatchSummary",
           "doc": "Advance due SCHEDULED and PENDING_MEDIA variants safely and idempotently.",
-          "start_line": 208,
-          "end_line": 269
+          "start_line": 307,
+          "end_line": 375
         },
         {
           "kind": "class",
           "name": "MetricsSyncJobService",
           "signature": "class MetricsSyncJobService",
           "doc": "Polls platform metrics at T+6h, 24h, 72h, and 7d horizons for published posts.",
-          "start_line": 272,
-          "end_line": 341
+          "start_line": 378,
+          "end_line": 446
         },
         {
           "kind": "method",
           "name": "MetricsSyncJobService.__init__",
           "signature": "def __init__(*, analytics: AnalyticsService) -> None",
           "doc": "",
-          "start_line": 275,
-          "end_line": 276
+          "start_line": 381,
+          "end_line": 382
         },
         {
           "kind": "method",
           "name": "MetricsSyncJobService.sync_due_metrics",
           "signature": "async def sync_due_metrics(session, *, workspace_id, limit, now_utc) -> MetricsSyncSummary",
           "doc": "Fetch latest metrics for published variants that passed a new horizon window.",
-          "start_line": 278,
-          "end_line": 341
+          "start_line": 384,
+          "end_line": 446
         },
         {
           "kind": "class",
           "name": "MediaCleanupService",
           "signature": "class MediaCleanupService",
-          "doc": "Purges old MediaAsset records no longer needed by in-flight posts (10 GB B2/R2 cap).",
-          "start_line": 344,
-          "end_line": 387
+          "doc": "Delete abandoned uploads only. Keep published assets and covers intact.",
+          "start_line": 449,
+          "end_line": 501
         },
         {
           "kind": "method",
           "name": "MediaCleanupService.cleanup_expired_media",
-          "signature": "async def cleanup_expired_media(session: AsyncSession, *, older_than_hours: int, limit: int) -> int",
+          "signature": "async def cleanup_expired_media(session, *, storage, older_than_hours, limit) -> int",
           "doc": "",
-          "start_line": 347,
-          "end_line": 387
+          "start_line": 452,
+          "end_line": 501
         }
       ]
     },
@@ -4310,7 +4374,7 @@
     {
       "path": "apps/api/src/sre/services/oauth.py",
       "language": "python",
-      "lines": 967,
+      "lines": 965,
       "doc": "OAuth 2.0 PKCE state store, authorization URL builders, and encrypted account linking.",
       "routes": [],
       "models": [],
@@ -4377,7 +4441,7 @@
           "signature": "class OAuthStateStore",
           "doc": "Stores one-time PKCE state and encrypted pending selection entries in Redis or memory.",
           "start_line": 90,
-          "end_line": 238
+          "end_line": 236
         },
         {
           "kind": "method",
@@ -4409,207 +4473,207 @@
           "signature": "async def consume(state: str) -> OAuthStateRecord | None",
           "doc": "",
           "start_line": 120,
-          "end_line": 142
+          "end_line": 140
         },
         {
           "kind": "method",
           "name": "OAuthStateStore.save_pending_selection",
           "signature": "async def save_pending_selection(selection_token: str, record: PendingSelectionRecord, *, ttl_seconds: int) -> None",
           "doc": "Persist an encrypted pending Meta selection for up to 10 minutes.",
-          "start_line": 144,
-          "end_line": 171
+          "start_line": 142,
+          "end_line": 169
         },
         {
           "kind": "method",
           "name": "OAuthStateStore._decode_pending_redis_payload",
           "signature": "def _decode_pending_redis_payload(raw: Any) -> PendingSelectionRecord | None",
           "doc": "",
-          "start_line": 174,
-          "end_line": 189
+          "start_line": 172,
+          "end_line": 187
         },
         {
           "kind": "method",
           "name": "OAuthStateStore.get_pending_selection",
           "signature": "async def get_pending_selection(selection_token: str, *, workspace_id: uuid.UUID) -> PendingSelectionRecord | None",
           "doc": "Read a pending Meta selection without consuming it, strictly scoped to workspace_id.",
-          "start_line": 191,
-          "end_line": 211
+          "start_line": 189,
+          "end_line": 209
         },
         {
           "kind": "method",
           "name": "OAuthStateStore.consume_pending_selection",
           "signature": "async def consume_pending_selection(selection_token: str, *, workspace_id: uuid.UUID) -> PendingSelectionRecord | None",
           "doc": "Atomically consume a one-time pending Meta selection only when workspace_id matches.",
-          "start_line": 213,
-          "end_line": 238
+          "start_line": 211,
+          "end_line": 236
         },
         {
           "kind": "function",
           "name": "_pkce_challenge",
           "signature": "def _pkce_challenge(verifier: str) -> str",
           "doc": "",
-          "start_line": 241,
-          "end_line": 243
+          "start_line": 239,
+          "end_line": 241
         },
         {
           "kind": "function",
           "name": "_parse_json_object",
           "signature": "def _parse_json_object(response: httpx.Response, context: str) -> dict[str, Any]",
           "doc": "",
-          "start_line": 246,
-          "end_line": 253
+          "start_line": 244,
+          "end_line": 251
         },
         {
           "kind": "function",
           "name": "_pending_aad_scope",
           "signature": "def _pending_aad_scope(platform: PlatformKind, selection_token: str) -> str",
           "doc": "",
-          "start_line": 256,
-          "end_line": 257
+          "start_line": 254,
+          "end_line": 255
         },
         {
           "kind": "function",
           "name": "_serialize_candidates",
           "signature": "def _serialize_candidates(candidates: list[MetaCandidateCredential]) -> str",
           "doc": "",
-          "start_line": 260,
-          "end_line": 276
+          "start_line": 258,
+          "end_line": 274
         },
         {
           "kind": "function",
           "name": "_deserialize_candidates",
           "signature": "def _deserialize_candidates(raw_json: str) -> list[MetaCandidateCredential]",
           "doc": "",
-          "start_line": 279,
-          "end_line": 317
+          "start_line": 277,
+          "end_line": 315
         },
         {
           "kind": "function",
           "name": "_extract_meta_candidates",
           "signature": "def _extract_meta_candidates(*, platform, pages, long_tok, expires_at) -> list[MetaCandidateCredential]",
           "doc": "",
-          "start_line": 320,
-          "end_line": 370
+          "start_line": 318,
+          "end_line": 368
         },
         {
           "kind": "class",
           "name": "OAuthService",
           "signature": "class OAuthService",
           "doc": "PKCE-hardened OAuth 2.0 handshake and encrypted Vault persistence.",
-          "start_line": 373,
-          "end_line": 967
+          "start_line": 371,
+          "end_line": 965
         },
         {
           "kind": "method",
           "name": "OAuthService.__init__",
           "signature": "def __init__(*, settings, http_client, vault_service, state_store, token_vault) -> None",
           "doc": "",
-          "start_line": 376,
-          "end_line": 393
+          "start_line": 374,
+          "end_line": 391
         },
         {
           "kind": "method",
           "name": "OAuthService._redirect_uri",
           "signature": "def _redirect_uri(platform: PlatformKind) -> str",
           "doc": "",
-          "start_line": 395,
-          "end_line": 397
+          "start_line": 393,
+          "end_line": 395
         },
         {
           "kind": "method",
           "name": "OAuthService.start_oauth",
           "signature": "async def start_oauth(*, workspace_id: uuid.UUID, platform: PlatformKind) -> tuple[str, str]",
           "doc": "Generate authorization URL, PKCE challenge, and ephemeral state token.",
-          "start_line": 399,
-          "end_line": 486
+          "start_line": 397,
+          "end_line": 484
         },
         {
           "kind": "method",
           "name": "OAuthService.handle_callback",
           "signature": "async def handle_callback(session, *, workspace_id, platform, code, state) -> SocialAccount",
           "doc": "Consume CSRF state, exchange code for tokens, fetch profile, and store encrypted.",
-          "start_line": 488,
-          "end_line": 510
+          "start_line": 486,
+          "end_line": 508
         },
         {
           "kind": "method",
           "name": "OAuthService._finish_linkedin",
           "signature": "async def _finish_linkedin(session: AsyncSession, *, record: OAuthStateRecord, code: str) -> SocialAccount",
           "doc": "",
-          "start_line": 512,
-          "end_line": 557
+          "start_line": 510,
+          "end_line": 555
         },
         {
           "kind": "method",
           "name": "OAuthService.discover_meta_targets",
           "signature": "async def discover_meta_targets(*, workspace_id: uuid.UUID, platform: PlatformKind, code: str, state: str) -> MetaDiscoveryResult",
           "doc": "Consume CSRF state, discover all managed Meta targets, and encrypt pending credentials.",
-          "start_line": 559,
-          "end_line": 604
+          "start_line": 557,
+          "end_line": 602
         },
         {
           "kind": "method",
           "name": "OAuthService._decrypt_pending_record",
           "signature": "def _decrypt_pending_record(*, record: PendingSelectionRecord, workspace_id: uuid.UUID, selection_token: str) -> list[MetaCandidateCredential]",
           "doc": "",
-          "start_line": 606,
-          "end_line": 627
+          "start_line": 604,
+          "end_line": 625
         },
         {
           "kind": "method",
           "name": "OAuthService.get_pending_meta_candidates",
           "signature": "async def get_pending_meta_candidates(*, workspace_id: uuid.UUID, selection_token: str) -> list[MetaCandidateInfo]",
           "doc": "Return safe public metadata for pending Meta targets scoped strictly to workspace_id.",
-          "start_line": 629,
-          "end_line": 654
+          "start_line": 627,
+          "end_line": 652
         },
         {
           "kind": "method",
           "name": "OAuthService.connect_selected_meta_targets",
           "signature": "async def connect_selected_meta_targets(session, *, workspace_id, selection_token, external_account_ids) -> list[SocialAccount]",
           "doc": "Validate selected Meta account IDs, consume one-time token, and upsert into vault.",
-          "start_line": 656,
-          "end_line": 715
+          "start_line": 654,
+          "end_line": 713
         },
         {
           "kind": "method",
           "name": "OAuthService._fetch_all_meta_pages",
           "signature": "async def _fetch_all_meta_pages(*, long_tok: str) -> list[dict[str, Any]]",
           "doc": "Fetch all managed Meta Pages via cursor-paginated /me/accounts (SSRF-pinned).",
-          "start_line": 717,
-          "end_line": 782
+          "start_line": 715,
+          "end_line": 780
         },
         {
           "kind": "method",
           "name": "OAuthService._exchange_meta_candidates",
           "signature": "async def _exchange_meta_candidates(*, record: OAuthStateRecord, code: str) -> list[MetaCandidateCredential]",
           "doc": "",
-          "start_line": 784,
-          "end_line": 837
+          "start_line": 782,
+          "end_line": 835
         },
         {
           "kind": "method",
           "name": "OAuthService._finish_meta",
           "signature": "async def _finish_meta(session: AsyncSession, *, record: OAuthStateRecord, code: str) -> SocialAccount",
           "doc": "",
-          "start_line": 839,
-          "end_line": 854
+          "start_line": 837,
+          "end_line": 852
         },
         {
           "kind": "method",
           "name": "OAuthService._finish_youtube",
           "signature": "async def _finish_youtube(session: AsyncSession, *, record: OAuthStateRecord, code: str) -> SocialAccount",
           "doc": "",
-          "start_line": 856,
-          "end_line": 903
+          "start_line": 854,
+          "end_line": 901
         },
         {
           "kind": "method",
           "name": "OAuthService._finish_tiktok",
           "signature": "async def _finish_tiktok(session: AsyncSession, *, record: OAuthStateRecord, code: str) -> SocialAccount",
           "doc": "",
-          "start_line": 905,
-          "end_line": 967
+          "start_line": 903,
+          "end_line": 965
         }
       ]
     },
@@ -4706,7 +4770,7 @@
     {
       "path": "apps/api/src/sre/services/posts.py",
       "language": "python",
-      "lines": 666,
+      "lines": 708,
       "doc": "Post preparation, Exact Mode guardrails, variant editing, and publish scheduling.",
       "routes": [],
       "models": [],
@@ -4781,7 +4845,7 @@
           "signature": "class PostService",
           "doc": "Coordinates post creation, progressive-disclosure edits, and publish readiness.",
           "start_line": 109,
-          "end_line": 666
+          "end_line": 708
         },
         {
           "kind": "method",
@@ -4818,164 +4882,172 @@
         {
           "kind": "method",
           "name": "PostService.get_post",
-          "signature": "async def get_post(session: AsyncSession, *, workspace_id: uuid.UUID, post_id: uuid.UUID) -> Post",
+          "signature": "async def get_post(session: AsyncSession, *, workspace_id: uuid.UUID, post_id: uuid.UUID, for_update: bool) -> Post",
           "doc": "Load a Post and its variants strictly scoped by workspace_id.",
           "start_line": 277,
-          "end_line": 289
+          "end_line": 302
         },
         {
           "kind": "method",
           "name": "PostService._build_media_specs",
           "signature": "def _build_media_specs(media_assets: list[MediaAsset], *, alt_override: str | None) -> list[MediaSpec]",
           "doc": "",
-          "start_line": 291,
-          "end_line": 305
+          "start_line": 304,
+          "end_line": 318
         },
         {
           "kind": "method",
           "name": "PostService._load_verified_cover",
           "signature": "async def _load_verified_cover(session: AsyncSession, *, workspace_id: uuid.UUID, cover_asset_id: uuid.UUID) -> MediaAsset",
           "doc": "",
-          "start_line": 307,
-          "end_line": 327
+          "start_line": 320,
+          "end_line": 340
         },
         {
           "kind": "method",
           "name": "PostService.update_variant",
           "signature": "async def update_variant(session, *, workspace_id, post_id, platform, variant_id, is_enabled, adapted_text, title, seo_keywords, alt_text, cover_asset_id, clear_cover, thumb_offset_ms, clear_thumb_offset) -> PostVariant",
           "doc": "Apply single-variant edits from the Pre-Flight Review Card and re-validate rules.",
-          "start_line": 329,
-          "end_line": 420
+          "start_line": 342,
+          "end_line": 435
         },
         {
           "kind": "method",
           "name": "PostService._validate_post_for_scheduling",
           "signature": "def _validate_post_for_scheduling(post: Post) -> list[PostVariant]",
           "doc": "Validate mode invariants, compatibility, and in-flight state guards before scheduling.",
-          "start_line": 422,
-          "end_line": 450
+          "start_line": 437,
+          "end_line": 465
         },
         {
           "kind": "method",
           "name": "PostService._apply_schedule",
           "signature": "def _apply_schedule(post: Post, schedulable_variants: list[PostVariant], *, target_time: datetime) -> None",
           "doc": "",
-          "start_line": 452,
-          "end_line": 467
+          "start_line": 467,
+          "end_line": 482
         },
         {
           "kind": "method",
           "name": "PostService.schedule_post",
           "signature": "async def schedule_post(session, *, workspace_id, post_id, scheduled_for) -> Post",
           "doc": "Verify zero compatibility errors on enabled variants and assign idempotency keys.",
-          "start_line": 469,
-          "end_line": 483
+          "start_line": 484,
+          "end_line": 500
         },
         {
           "kind": "method",
           "name": "PostService.reschedule_post",
           "signature": "async def reschedule_post(session, *, workspace_id, post_id, scheduled_for) -> Post",
           "doc": "Move a draft, scheduled, or failed post to a new future UTC slot safely.",
-          "start_line": 485,
-          "end_line": 505
+          "start_line": 502,
+          "end_line": 524
         },
         {
           "kind": "method",
           "name": "PostService.unschedule_post",
           "signature": "async def unschedule_post(session: AsyncSession, *, workspace_id: uuid.UUID, post_id: uuid.UUID) -> Post",
           "doc": "Move SCHEDULED variants cleanly back to DRAFT while protecting in-flight runs.",
-          "start_line": 507,
-          "end_line": 540
+          "start_line": 526,
+          "end_line": 561
         },
         {
           "kind": "method",
           "name": "PostService.batch_schedule_posts",
           "signature": "async def batch_schedule_posts(session: AsyncSession, *, workspace_id: uuid.UUID, entries: list[BatchScheduleEntry]) -> list[Post]",
           "doc": "Atomically validate and schedule 1..50 posts (all-or-nothing, zero partial commits).",
-          "start_line": 542,
-          "end_line": 605
+          "start_line": 563,
+          "end_line": 633
         },
         {
           "kind": "method",
           "name": "PostService.list_posts",
           "signature": "async def list_posts(session, *, workspace_id, limit, scheduled_from, scheduled_to) -> list[Post]",
           "doc": "Return workspace posts ordered newest-first with optional UTC schedule window.",
-          "start_line": 607,
-          "end_line": 631
+          "start_line": 635,
+          "end_line": 659
         },
         {
           "kind": "method",
           "name": "PostService.retry_variant",
           "signature": "async def retry_variant(session, *, workspace_id, variant_id, orchestrator, allow_unknown_override) -> PostVariant",
           "doc": "Safely retry a failed variant while guarding UNKNOWN_OUTCOME double-posts.",
-          "start_line": 633,
-          "end_line": 666
+          "start_line": 661,
+          "end_line": 708
         }
       ]
     },
     {
       "path": "apps/api/src/sre/services/publisher.py",
       "language": "python",
-      "lines": 313,
+      "lines": 330,
       "doc": "Idempotent publish orchestrator driving the two-phase variant state machine.",
       "routes": [],
       "models": [],
       "symbols": [
         {
+          "kind": "function",
+          "name": "unknown_result",
+          "signature": "def unknown_result() -> PublishStepResult",
+          "doc": "",
+          "start_line": 36,
+          "end_line": 41
+        },
+        {
           "kind": "class",
           "name": "PublishOrchestrator",
           "signature": "class PublishOrchestrator",
           "doc": "Executes variant publishing safely with DB-committed arming before non-idempotent writes.",
-          "start_line": 41,
-          "end_line": 313
+          "start_line": 44,
+          "end_line": 330
         },
         {
           "kind": "method",
           "name": "PublishOrchestrator.__init__",
           "signature": "def __init__(*, registry, vault_service, r2_public_base_url, allowed_media_hosts, storage) -> None",
           "doc": "",
-          "start_line": 44,
-          "end_line": 57
+          "start_line": 47,
+          "end_line": 60
         },
         {
           "kind": "method",
           "name": "PublishOrchestrator._load_variant",
           "signature": "async def _load_variant(session: AsyncSession, *, workspace_id: uuid.UUID, variant_id: uuid.UUID) -> PostVariant",
           "doc": "",
-          "start_line": 59,
-          "end_line": 70
+          "start_line": 62,
+          "end_line": 74
         },
         {
           "kind": "method",
           "name": "PublishOrchestrator._load_media_payloads",
-          "signature": "async def _load_media_payloads(session: AsyncSession, *, post_id: uuid.UUID) -> list[MediaAssetPayload]",
+          "signature": "async def _load_media_payloads(session: AsyncSession, *, workspace_id: uuid.UUID, post_id: uuid.UUID) -> list[MediaAssetPayload]",
           "doc": "",
-          "start_line": 72,
-          "end_line": 111
+          "start_line": 76,
+          "end_line": 115
         },
         {
           "kind": "method",
           "name": "PublishOrchestrator._load_cover_metadata",
           "signature": "async def _load_cover_metadata(session: AsyncSession, *, workspace_id: uuid.UUID, cover_asset_id: uuid.UUID | None) -> tuple[str | None, str | None, int | None]",
           "doc": "",
-          "start_line": 113,
-          "end_line": 137
+          "start_line": 117,
+          "end_line": 141
         },
         {
           "kind": "method",
           "name": "PublishOrchestrator._apply_result",
           "signature": "def _apply_result(variant: PostVariant, result: PublishStepResult) -> None",
           "doc": "",
-          "start_line": 139,
-          "end_line": 152
+          "start_line": 143,
+          "end_line": 156
         },
         {
           "kind": "method",
           "name": "PublishOrchestrator.execute_variant",
-          "signature": "async def execute_variant(session: AsyncSession, *, workspace_id: uuid.UUID, variant_id: uuid.UUID, max_steps: int) -> PostVariant",
-          "doc": "Advance a variant through the publish state machine safely and idempotently.",
-          "start_line": 154,
-          "end_line": 313
+          "signature": "async def execute_variant(session, *, workspace_id, variant_id, max_steps, now_utc) -> PostVariant",
+          "doc": "Claim the current schedule before reading any state used for a write.",
+          "start_line": 158,
+          "end_line": 330
         }
       ]
     },
@@ -5090,7 +5162,7 @@
     {
       "path": "apps/api/src/sre/services/vault.py",
       "language": "python",
-      "lines": 137,
+      "lines": 138,
       "doc": "Encrypted OAuth token persistence and retrieval scoped by workspace.",
       "routes": [],
       "models": [],
@@ -5109,7 +5181,7 @@
           "signature": "class SocialAccountVaultService",
           "doc": "Manages encrypted OAuth tokens in PostgreSQL using AES-256-GCM + tenant AAD.",
           "start_line": 30,
-          "end_line": 137
+          "end_line": 138
         },
         {
           "kind": "method",
@@ -5133,7 +5205,7 @@
           "signature": "async def get_decrypted_credentials(session: AsyncSession, *, workspace_id: uuid.UUID, account_id: uuid.UUID) -> DecryptedSocialCredentials | None",
           "doc": "Fetch and decrypt OAuth credentials strictly for the owning workspace.",
           "start_line": 98,
-          "end_line": 137
+          "end_line": 138
         }
       ]
     }
@@ -7395,48 +7467,48 @@
       "path": "/healthz",
       "handler": "healthz",
       "file": "apps/api/src/sre/api/routes/health.py",
-      "start_line": 21,
-      "end_line": 23
+      "start_line": 22,
+      "end_line": 24
     },
     {
       "method": "GET",
       "path": "/readyz",
       "handler": "readyz",
       "file": "apps/api/src/sre/api/routes/health.py",
-      "start_line": 27,
-      "end_line": 84
+      "start_line": 28,
+      "end_line": 96
     },
     {
       "method": "POST",
       "path": "/v1/internal/cron/refresh-tokens",
       "handler": "run_token_refresh_cron",
       "file": "apps/api/src/sre/api/routes/internal.py",
-      "start_line": 80,
-      "end_line": 101
+      "start_line": 95,
+      "end_line": 117
     },
     {
       "method": "POST",
       "path": "/v1/internal/cron/dispatch-scheduled",
       "handler": "run_scheduled_dispatch_cron",
       "file": "apps/api/src/sre/api/routes/internal.py",
-      "start_line": 105,
-      "end_line": 121
+      "start_line": 121,
+      "end_line": 137
     },
     {
       "method": "POST",
       "path": "/v1/internal/cron/sync-metrics",
       "handler": "run_metrics_sync_cron",
       "file": "apps/api/src/sre/api/routes/internal.py",
-      "start_line": 125,
-      "end_line": 138
+      "start_line": 141,
+      "end_line": 154
     },
     {
       "method": "POST",
       "path": "/v1/internal/cron/cleanup-media",
       "handler": "run_media_cleanup_cron",
       "file": "apps/api/src/sre/api/routes/internal.py",
-      "start_line": 142,
-      "end_line": 150
+      "start_line": 158,
+      "end_line": 169
     },
     {
       "method": "POST",

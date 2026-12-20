@@ -2,20 +2,33 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import os
 import uuid
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import httpx
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text, update
 
 from sre.core.config import Settings
 from sre.core.security import TokenVault
 from sre.db.base import Base
-from sre.db.models import PlatformKind, PublishStatus, User, Workspace
+from sre.db.models import (
+    MediaAsset,
+    PlatformKind,
+    Post,
+    PostMediaAsset,
+    PostVariant,
+    PublishStatus,
+    User,
+    Workspace,
+)
 from sre.main import create_app
+from sre.services.maintenance import MediaCleanupService
 from sre.services.vault import SocialAccountVaultService
 from tests.integration.conftest import InMemoryR2Storage
 
@@ -230,3 +243,105 @@ async def test_linkedin_timeout_persists_unknown_outcome_and_blocks_double_post(
             assert retry.status_code == 200
             assert retry.json()["publish_status"] == PublishStatus.UNKNOWN_OUTCOME.value
             assert attempt_count == 1
+
+
+@pytest.mark.asyncio
+async def test_overlapping_dispatch_and_stale_claim(tmp_path: Path) -> None:
+    writes = 0
+
+    async def handle(request: httpx.Request) -> httpx.Response:
+        nonlocal writes
+        assert request.url.path == "/rest/posts"
+        writes += 1
+        await asyncio.sleep(0.05)
+        return httpx.Response(201, headers={"x-restli-id": "urn:li:share:1"})
+
+    social = AsyncClient(transport=httpx.MockTransport(handle))
+    settings = _make_settings(tmp_path / "workers.db")
+    app = create_app(
+        settings=settings, storage_override=InMemoryR2Storage(), social_http_client_override=social
+    )
+    async with social, app.router.lifespan_context(app):
+        ws = await _seed_workspace_and_accounts(app)
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as api:
+            headers = {"X-Workspace-Id": str(ws)}
+            cron = {"X-Cron-Secret": settings.cron_secret.get_secret_value()}
+            prep = await api.post(
+                "/v1/posts/prepare",
+                headers=headers,
+                json={
+                    "mode": "EXACT",
+                    "raw_text": "single write",
+                    "target_platforms": ["linkedin"],
+                },
+            )
+            post = prep.json()
+            variant_id = uuid.UUID(post["variants"][0]["id"])
+            publish = await api.post(
+                f"/v1/posts/{post['id']}/publish", headers=headers, json={"execute_now": False}
+            )
+            assert publish.status_code == 200
+            dispatch = "/v1/internal/cron/dispatch-scheduled"
+            responses = await asyncio.gather(
+                api.post(dispatch, headers=cron), api.post(dispatch, headers=cron)
+            )
+            assert all(response.status_code == 200 for response in responses)
+            assert writes == 1
+            async with app.state.session_factory() as session:
+                await session.execute(
+                    update(PostVariant)
+                    .where(PostVariant.id == variant_id)
+                    .values(
+                        publish_status=PublishStatus.ARMING_FINALIZE,
+                        updated_at=datetime.now(UTC) - timedelta(hours=1),
+                    )
+                )
+                await session.commit()
+            recovered = await api.post(dispatch, headers=cron)
+            assert recovered.json()["unknown_outcome"] == 1
+            assert writes == 1
+
+
+@pytest.mark.asyncio
+async def test_cleanup_keeps_attached_assets_and_removes_abandoned_objects(tmp_path: Path) -> None:
+    storage = InMemoryR2Storage()
+    app = create_app(settings=_make_settings(tmp_path / "cleanup.db"), storage_override=storage)
+    async with app.router.lifespan_context(app):
+        ws = await _seed_workspace_and_accounts(app)
+        async with app.state.session_factory() as session:
+            await session.execute(text("PRAGMA foreign_keys=ON"))
+            post = Post(workspace_id=ws, status="published")
+            assets = []
+            for name in ("attached", "unused", "cover"):
+                asset_id = uuid.uuid4()
+                asset = MediaAsset(
+                    id=asset_id,
+                    workspace_id=ws,
+                    r2_key=f"workspaces/{ws}/assets/{asset_id}/{name}",
+                    mime_type="image/jpeg",
+                    byte_size=20,
+                    created_at=datetime.now(UTC) - timedelta(days=15),
+                )
+                storage.raw_bytes_by_key[asset.r2_key] = b"media"
+                assets.append(asset)
+            assets[1].subtitle_r2_key = assets[1].r2_key + ".srt"
+            storage.raw_bytes_by_key[assets[1].subtitle_r2_key] = b"subtitle"
+            session.add_all([post, *assets])
+            await session.flush()
+            session.add(PostMediaAsset(post_id=post.id, media_asset_id=assets[0].id))
+            session.add(
+                PostVariant(
+                    post_id=post.id,
+                    workspace_id=ws,
+                    platform=PlatformKind.YOUTUBE,
+                    target_key="youtube",
+                    adapted_text="cover",
+                    idempotency_key="cover-test",
+                    cover_asset_id=assets[2].id,
+                )
+            )
+            await session.commit()
+            cleanup = MediaCleanupService()
+            assert await cleanup.cleanup_expired_media(session, storage=storage) == 1
+            assert set(storage.raw_bytes_by_key) == {assets[0].r2_key, assets[2].r2_key}
+            assert await cleanup.cleanup_expired_media(session, storage=storage) == 0

@@ -3,19 +3,32 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import random
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import select
+import httpx
+from sqlalchemy import case, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sre.adapters.social.registry import SocialAdapterRegistry
-from sre.core.security import TokenVault
-from sre.db.models import MediaAsset, PostMetric, PostVariant, PublishStatus, SocialAccount
+from sre.adapters.storage.r2 import StorageClientProtocol
+from sre.core.security import TokenVault, VaultError
+from sre.db.models import (
+    MediaAsset,
+    PlatformKind,
+    PostMediaAsset,
+    PostMetric,
+    PostVariant,
+    PublishStatus,
+    SocialAccount,
+)
+from sre.services.publisher import FINALIZE_TIMEOUT
 from sre.services.vault import SocialAccountVaultService
 
 if TYPE_CHECKING:
@@ -25,6 +38,48 @@ if TYPE_CHECKING:
 GROQ_DAILY_REQUEST_LIMIT = 100
 GROQ_DAILY_AUDIO_SECONDS_LIMIT = 7200  # 2 hours/day free limit
 YOUTUBE_DAILY_UNIT_LIMIT = 9500  # headroom under 10,000 units/day
+
+
+async def consume_worker_ticket(session: AsyncSession, *, path: str, ticket: str) -> bool:
+    """Spend a short-lived, endpoint-specific Supabase Cron ticket once."""
+    if session.get_bind().dialect.name != "postgresql" or len(ticket) != 36:
+        return False
+    request_id = await session.scalar(
+        text("""
+            UPDATE sre_ops.worker_requests
+            SET consumed_at = CURRENT_TIMESTAMP
+            WHERE ticket_digest = :digest AND path = :path AND consumed_at IS NULL
+              AND issued_at >= CURRENT_TIMESTAMP - INTERVAL '2 minutes'
+            RETURNING request_id
+        """),
+        {"digest": hashlib.sha256(ticket.encode()).digest(), "path": path},
+    )
+    await session.commit()
+    return request_id is not None
+
+
+async def workers_healthy(session: AsyncSession) -> bool:
+    """Require recent receipts, allowing two minutes for in-flight requests."""
+    if session.get_bind().dialect.name != "postgresql":
+        return False
+    return bool(
+        await session.scalar(
+            text("""
+        SELECT
+            count(*) FILTER (WHERE path = '/v1/internal/cron/dispatch-scheduled'
+                AND issued_at > now() - interval '15 minutes') > 0
+            AND count(*) FILTER (WHERE path = '/v1/internal/cron/refresh-tokens'
+                AND issued_at > now() - interval '30 minutes') > 0
+            AND count(*) FILTER (WHERE path = '/v1/internal/cron/sync-metrics') > 0
+            AND bool_and(consumed_at IS NOT NULL AND status_code IS NOT DISTINCT FROM 200
+                AND coalesce((counts->>'failed')::int, 0) = 0
+                AND coalesce((counts->>'unknown_outcome')::int, 0) = 0
+                AND coalesce((counts->>'revoked')::int, 0) = 0)
+        FROM sre_ops.worker_status
+        WHERE issued_at BETWEEN now() - interval '1 hour' AND now() - interval '2 minutes'
+    """)
+        )
+    )
 
 
 class QuotaExceededError(RuntimeError):
@@ -39,6 +94,7 @@ class TokenRefreshSummary:
     refreshed: int
     revoked: int
     skipped: int
+    failed: int
 
 
 async def retry_async_with_jitter[T](
@@ -98,6 +154,26 @@ class QuotaGuard:
         return self._local_counters[key]
 
 
+def _transient_refresh_error(exc: Exception) -> bool:
+    if isinstance(exc, httpx.HTTPStatusError):
+        status = exc.response.status_code
+        return status == 429 or status >= 500
+    return isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout))
+
+
+def _credential_rejected(exc: httpx.HTTPStatusError) -> bool:
+    if exc.response.status_code not in (400, 401):
+        return False
+    try:
+        payload = exc.response.json()
+    except ValueError:
+        return False
+    error = payload.get("error") if isinstance(payload, dict) else None
+    if isinstance(error, dict):
+        return error.get("code") == 190
+    return error in ("invalid_grant", "invalid_token", "revoked")
+
+
 class TokenMaintenanceService:
     """Background daemon refreshing expiring OAuth credentials within a lookahead window."""
 
@@ -124,14 +200,27 @@ class TokenMaintenanceService:
             SocialAccount.token_expires_at.is_not(None),
             SocialAccount.token_expires_at <= cutoff,
         )
-        accounts = list((await session.execute(stmt)).scalars())
+        accounts = list((await session.execute(stmt.with_for_update(skip_locked=True))).scalars())
 
         refreshed = 0
         revoked = 0
+        failed = 0
         skipped = 0
 
         for account in accounts:
-            encrypted_source = account.encrypted_refresh_token or account.encrypted_access_token
+            encrypted_source = account.encrypted_refresh_token
+            if account.platform == PlatformKind.INSTAGRAM:
+                encrypted_source = encrypted_source or account.encrypted_access_token
+            if (
+                account.platform in (PlatformKind.YOUTUBE, PlatformKind.TIKTOK)
+                and account.token_expires_at
+            ):
+                expiry = account.token_expires_at
+                if expiry.tzinfo is None:
+                    expiry = expiry.replace(tzinfo=UTC)
+                if expiry > datetime.now(UTC) + timedelta(minutes=20):
+                    skipped += 1
+                    continue
             if not encrypted_source:
                 skipped += 1
                 continue
@@ -143,7 +232,19 @@ class TokenMaintenanceService:
                     platform=account.platform.value,
                 )
                 adapter = self._registry.get(account.platform)
-                bundle = await adapter.refresh_token(refresh_secret)
+                bundle = await retry_async_with_jitter(
+                    partial(adapter.refresh_token, refresh_secret),
+                    should_retry=_transient_refresh_error,
+                )
+            except httpx.HTTPStatusError as exc:
+                if _credential_rejected(exc):
+                    account.status = "revoked"
+                    revoked += 1
+                else:
+                    failed += 1
+            except (httpx.RequestError, KeyError, ValueError, TypeError, VaultError):
+                failed += 1
+            else:
                 await self._vault_svc.upsert_account(
                     session,
                     workspace_id=account.workspace_id,
@@ -157,15 +258,13 @@ class TokenMaintenanceService:
                     scopes=account.scopes,
                 )
                 refreshed += 1
-            except Exception:
-                account.status = "revoked"
-                revoked += 1
 
         await session.flush()
         return TokenRefreshSummary(
             scanned=len(accounts),
             refreshed=refreshed,
             revoked=revoked,
+            failed=failed,
             skipped=skipped,
         )
 
@@ -215,11 +314,17 @@ class ScheduledDispatchService:
         """Advance due SCHEDULED and PENDING_MEDIA variants safely and idempotently."""
         cutoff = now_utc or datetime.now(UTC)
         stmt = (
-            select(PostVariant)
+            select(PostVariant.workspace_id, PostVariant.id)
             .where(
                 PostVariant.is_enabled.is_(True),
                 (
-                    (PostVariant.publish_status == PublishStatus.PENDING_MEDIA)
+                    PostVariant.publish_status.in_(
+                        [PublishStatus.PENDING_MEDIA, PublishStatus.READY_TO_PUBLISH]
+                    )
+                    | (
+                        (PostVariant.publish_status == PublishStatus.ARMING_FINALIZE)
+                        & (PostVariant.updated_at <= cutoff - FINALIZE_TIMEOUT)
+                    )
                     | (
                         (PostVariant.publish_status == PublishStatus.SCHEDULED)
                         & PostVariant.scheduled_for.is_not(None)
@@ -227,10 +332,10 @@ class ScheduledDispatchService:
                     )
                 ),
             )
-            .order_by(PostVariant.scheduled_for.asc().nullsfirst())
+            .order_by(PostVariant.updated_at, PostVariant.id)
             .limit(limit)
         )
-        due_variants = list((await session.execute(stmt)).scalars())
+        due_variants = (await session.execute(stmt)).all()
 
         published = 0
         pending = 0
@@ -243,6 +348,7 @@ class ScheduledDispatchService:
                 session,
                 workspace_id=variant.workspace_id,
                 variant_id=variant.id,
+                now_utc=cutoff,
             )
             if updated.publish_status == PublishStatus.PUBLISHED:
                 published += 1
@@ -286,43 +392,42 @@ class MetricsSyncJobService:
         """Fetch latest metrics for published variants that passed a new horizon window."""
         now = now_utc or datetime.now(UTC)
         since = now - timedelta(days=14)
-        stmt = select(PostVariant).where(
+        # Apply the batch limit after excluding snapshots already taken. Only
+        # label a sample with the latest elapsed horizon, never backfill old data.
+        horizon = case(
+            *(
+                (PostVariant.published_at <= now - age, tag)
+                for tag, age in reversed(_ANALYTICS_HORIZONS)
+            )
+        )
+        recorded = (
+            select(PostMetric.id)
+            .where(
+                PostMetric.workspace_id == PostVariant.workspace_id,
+                PostMetric.variant_id == PostVariant.id,
+                PostMetric.horizon_tag == horizon,
+            )
+            .exists()
+        )
+        stmt = select(PostVariant, horizon.label("horizon")).where(
             PostVariant.publish_status == PublishStatus.PUBLISHED,
             PostVariant.external_post_id.is_not(None),
-            PostVariant.published_at.is_not(None),
             PostVariant.published_at >= since,
+            horizon.is_not(None),
+            ~recorded,
         )
         if workspace_id is not None:
             stmt = stmt.where(PostVariant.workspace_id == workspace_id)
-        stmt = stmt.order_by(PostVariant.published_at.desc()).limit(limit)
-        variants = list((await session.execute(stmt)).scalars())
+        stmt = (
+            stmt.order_by(PostVariant.published_at.desc())
+            .limit(limit)
+            .with_for_update(skip_locked=True)
+        )
+        variants = (await session.execute(stmt)).all()
 
         synced = 0
         skipped = 0
-        for variant in variants:
-            if variant.published_at is None:
-                skipped += 1
-                continue
-            pub_ts = (
-                variant.published_at.replace(tzinfo=UTC)
-                if variant.published_at.tzinfo is None
-                else variant.published_at.astimezone(UTC)
-            )
-            age = now - pub_ts
-            due_tags = [tag for tag, min_age in _ANALYTICS_HORIZONS if age >= min_age]
-            if not due_tags:
-                skipped += 1
-                continue
-
-            existing_stmt = select(PostMetric.horizon_tag).where(
-                PostMetric.variant_id == variant.id
-            )
-            existing_tags = set((await session.execute(existing_stmt)).scalars())
-            target_horizon = due_tags[-1]
-            if target_horizon in existing_tags:
-                skipped += 1
-                continue
-
+        for variant, target_horizon in variants:
             metric = await self._analytics.sync_variant_from_platform(
                 session,
                 workspace_id=variant.workspace_id,
@@ -342,46 +447,55 @@ class MetricsSyncJobService:
 
 
 class MediaCleanupService:
-    """Purges old MediaAsset records no longer needed by in-flight posts (10 GB B2/R2 cap)."""
+    """Delete abandoned uploads only. Keep published assets and covers intact."""
 
     async def cleanup_expired_media(
         self,
         session: AsyncSession,
         *,
-        older_than_hours: int = 24,
+        storage: StorageClientProtocol,
+        older_than_hours: int = 336,
         limit: int = 100,
     ) -> int:
         cutoff = datetime.now(UTC) - timedelta(hours=older_than_hours)
-        in_flight_subq = (
-            select(PostVariant.post_id)
-            .where(
-                PostVariant.publish_status.in_(
-                    [
-                        PublishStatus.DRAFT,
-                        PublishStatus.SCHEDULED,
-                        PublishStatus.PENDING_MEDIA,
-                        PublishStatus.READY_TO_PUBLISH,
-                        PublishStatus.ARMING_FINALIZE,
-                    ]
-                )
-            )
-            .scalar_subquery()
-        )
-        from sre.db.models import PostMediaAsset
-
-        protected_assets = select(PostMediaAsset.media_asset_id).where(
-            PostMediaAsset.post_id.in_(in_flight_subq)
-        )
-        stmt = (
-            select(MediaAsset)
+        candidates = (
+            select(MediaAsset.workspace_id, MediaAsset.id)
             .where(
                 MediaAsset.created_at <= cutoff,
-                ~MediaAsset.id.in_(protected_assets),
+                ~select(PostMediaAsset)
+                .where(PostMediaAsset.media_asset_id == MediaAsset.id)
+                .exists(),
+                ~select(PostVariant).where(PostVariant.cover_asset_id == MediaAsset.id).exists(),
             )
+            .order_by(MediaAsset.created_at, MediaAsset.id)
             .limit(limit)
         )
-        expired = list((await session.execute(stmt)).scalars())
-        for asset in expired:
+        purged = 0
+        for workspace_id, asset_id in (await session.execute(candidates)).all():
+            asset = await session.scalar(
+                select(MediaAsset)
+                .where(MediaAsset.workspace_id == workspace_id, MediaAsset.id == asset_id)
+                .with_for_update(skip_locked=True)
+            )
+            if asset is None:
+                continue
+            # Recheck references after locking against concurrent FK inserts.
+            still_unused = candidates.where(
+                MediaAsset.workspace_id == workspace_id, MediaAsset.id == asset_id
+            )
+            if not await session.scalar(still_unused.exists().select()):
+                await session.commit()
+                continue
+            prefix = f"workspaces/{workspace_id}/assets/{asset_id}/"
+            keys = [key for key in (asset.subtitle_r2_key, asset.r2_key) if key]
+            for key in keys:
+                name = key.removeprefix(prefix)
+                if name == key or name in ("", ".", "..") or "/" in name or "\\" in name:
+                    raise ValueError("Media key outside the expected asset directory")
             await session.delete(asset)
-        await session.flush()
-        return len(expired)
+            await session.flush()
+            for key in keys:
+                await asyncio.to_thread(storage.delete_object, r2_key=key)
+            await session.commit()
+            purged += 1
+        return purged

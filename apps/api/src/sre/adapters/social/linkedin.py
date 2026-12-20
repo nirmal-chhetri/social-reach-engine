@@ -14,6 +14,7 @@ from sre.adapters.social.base import (
     RawPlatformMetrics,
     SocialPlatformAdapter,
     VariantPayload,
+    publish_error_state,
 )
 from sre.core.security import validate_media_url
 from sre.db.models import PlatformKind, PublishStatus
@@ -254,7 +255,7 @@ class LinkedInAdapter(SocialPlatformAdapter):
             )
         if resp.status_code >= 400:
             return PublishStepResult(
-                state=PublishStatus.FAILED,
+                state=publish_error_state(resp.status_code),
                 error_code=f"LI_CREATE_{resp.status_code}",
                 error_message=resp.text[:300],
             )

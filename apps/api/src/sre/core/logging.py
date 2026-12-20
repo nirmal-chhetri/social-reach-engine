@@ -22,6 +22,7 @@ _SENSITIVE_KEY_PARTS = (
     "api_key",
     "key_hash",
     "signature",
+    "ticket",
 )
 _QUERY_SECRET_RE = re.compile(
     r"(X-Amz-Signature|access_token|refresh_token)=([^&\s]+)",
@@ -83,3 +84,5 @@ def configure_logging(level: str = "INFO") -> None:
     root.handlers.clear()
     root.addHandler(handler)
     root.setLevel(level)
+    # HTTPX info records include OAuth query strings and resumable upload URLs.
+    logging.getLogger("httpx").setLevel(logging.WARNING)

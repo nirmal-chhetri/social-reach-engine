@@ -8,7 +8,7 @@ This runbook deploys **Social Reach Engine** at **\$0.00/month** with **zero cre
 | **Object Storage (S3v4)** | **Backblaze B2 Free** *(or Cloudflare R2)* | `10 GB` storage, S3-compatible presigned `PUT`, free daily egress |
 | **FastAPI Backend (`apps/api`)** | **Render Free (`render.yaml`)** | `750` web hrs/mo, automatic `uv` + Alembic migrations + Uvicorn |
 | **Static Frontend (`apps/web/out`)** | **Cloudflare Pages Free** | Unlimited sites & bandwidth on global edge, zero card required |
-| **Scheduled Cron Workers** | **GitHub Actions Cron** | `2,000` min/mo private repos (unlimited public repos) |
+| **Scheduled Cron Workers** | **Supabase Cron** | GitHub Actions monitors receipts and provides manual recovery |
 | **AI & Rate-Limit (Optional)** | **Gemini Free + Groq Free + Upstash Free** | Free-tier AI fallback + per-workspace BYOK encrypted keys |
 
 ---
@@ -112,7 +112,7 @@ Render's `plan: free` web service requires **no credit card** and automatically 
    curl -fsS https://<your-render-service>.onrender.com/healthz
    curl -fsS https://<your-render-service>.onrender.com/readyz
    ```
-   > **Free-tier cold starts:** Render Free spins down after 15 minutes of inactivity (~50s cold boot). The GitHub Actions cron below uses `--max-time 90` to ride out cold starts cleanly.
+   > **Free-tier cold starts:** Render Free spins down after 15 minutes of inactivity (~50s cold boot). Supabase worker calls have a 110-second deadline.
 
 ---
 
@@ -143,53 +143,18 @@ npx wrangler pages deploy out --project-name social-reach-engine
 
 ---
 
-## 5. GitHub Actions Cron (All 4 Maintenance Endpoints)
+## 5. Background workers
 
-Because Render Free does not include paid Cron Jobs, **GitHub Actions** drives all four authenticated maintenance endpoints using `X-Cron-Secret`:
-
-| Endpoint | Purpose | Recommended Cadence |
-| :--- | :--- | :--- |
-| `POST /v1/internal/cron/dispatch-scheduled` | Publishes due `SCHEDULED` & advances `PENDING_MEDIA` variants | Every 15 min |
-| `POST /v1/internal/cron/sync-metrics` | Polls `T+6h`, `T+24h`, `T+72h`, `T+7d` platform insights | Every 15–60 min |
-| `POST /v1/internal/cron/refresh-tokens?within_days=7` | Proactively rotates expiring OAuth access/refresh tokens | Daily (or every 15m; idempotent) |
-| `POST /v1/internal/cron/cleanup-media?older_than_hours=24` | Prunes expired unattached `media_assets` to stay under 10 GB B2 | Daily (or every 15m; idempotent) |
-
-### Setup Steps
-1. Open your GitHub repository -> **Settings -> Secrets and variables -> Actions -> New repository secret**:
-   - `SRE_API_URL`: `https://<your-render-service>.onrender.com`
-   - `SRE_CRON_SECRET`: exact value of `CRON_SECRET` from Render
-2. Ensure [`.github/workflows/cron.yml`](../../.github/workflows/cron.yml) invokes all four endpoints with a cold-start-tolerant timeout (`--max-time 90`):
-   ```yaml
-   name: Background Workers
-
-   on:
-     workflow_dispatch:
-     schedule:
-       - cron: "*/15 * * * *"
-
-   jobs:
-     trigger-workers:
-       name: Dispatch Scheduled Posts & Maintenance
-       runs-on: ubuntu-latest
-       steps:
-         - name: Call internal worker endpoints
-           env:
-             SRE_API_URL: ${{ secrets.SRE_API_URL }}
-             SRE_CRON_SECRET: ${{ secrets.SRE_CRON_SECRET }}
-           run: |
-             if [ -z "$SRE_API_URL" ]; then
-               echo "SRE_API_URL repository secret not set; skipping."
-               exit 0
-             fi
-             base="${SRE_API_URL%/}"
-             curl -fsS --max-time 90 -X POST "$base/v1/internal/cron/dispatch-scheduled" -H "X-Cron-Secret: $SRE_CRON_SECRET"
-             curl -fsS --max-time 90 -X POST "$base/v1/internal/cron/sync-metrics" -H "X-Cron-Secret: $SRE_CRON_SECRET"
-             curl -fsS --max-time 90 -X POST "$base/v1/internal/cron/refresh-tokens?within_days=7" -H "X-Cron-Secret: $SRE_CRON_SECRET"
-             curl -fsS --max-time 90 -X POST "$base/v1/internal/cron/cleanup-media?older_than_hours=24" -H "X-Cron-Secret: $SRE_CRON_SECRET"
+1. As the project owner, run [worker_requests.sql](../../apps/api/supabase/worker_requests.sql) and deploy the API. The API uses the project postgres role. The private schema stores endpoint-scoped ticket digests. Keep `CRON_SECRET` on Render for manual recovery.
+2. Check overdue posts and return obsolete schedules to drafts. Verify a worker ticket with an empty queue. Substitute your HTTPS API origin in the SQL and monitoring workflow for other deployments.
+   ```sql
+   select sre_ops.enqueue('dispatch-scheduled', 'https://social-reach-engine-api.onrender.com');
+   -- After the request completes, expect consumed_at and HTTP 200.
+   select * from sre_ops.worker_status order by issued_at desc limit 5;
    ```
-3. Trigger **Actions -> Background Workers -> Run workflow** once manually to verify HTTP `200` responses across all four jobs.
-
----
+3. Run [schedule_workers.sql](../../apps/api/supabase/schedule_workers.sql) once. Dispatch runs every five minutes, refresh every ten minutes, and metrics every fifteen minutes. Daily cleanup removes uploads at least 14 days old with no post or cover references. Keep bucket lifecycle rules from expiring referenced objects.
+4. Inspect `/readyz?workers=true` after the first metrics cycle. The hourly GitHub monitor checks recent HTTP receipts and failure counts. Inspect `sre_ops.worker_status` and `cron.job_run_details` for failures. Verify ambiguous outcomes directly on the platform before manual retry.
+5. Pause before maintenance with `select cron.alter_job(jobid, active := false) from cron.job where jobname in ('sre-dispatch','sre-refresh','sre-metrics','sre-cleanup');`. Use `true` to resume. For manual fallback, set GitHub Actions secrets `SRE_API_URL` and `SRE_CRON_SECRET` from Render, then select one worker under Background Workers. To uninstall after pausing and reverting the API, unschedule these four jobs with `cron.unschedule(jobid)`, then drop the worker_status view, enqueue(text,text) function, and worker_requests table in sre_ops.
 
 ## 6. Subscription Billing Webhooks (LemonSqueezy & Razorpay)
 

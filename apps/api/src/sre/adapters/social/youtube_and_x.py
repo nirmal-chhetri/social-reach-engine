@@ -17,6 +17,7 @@ from sre.adapters.social.base import (
     RawPlatformMetrics,
     SocialPlatformAdapter,
     VariantPayload,
+    publish_error_state,
 )
 from sre.core.security import MediaUrlRejectedError, validate_media_url
 from sre.db.models import PlatformKind, PublishStatus
@@ -257,7 +258,7 @@ class YouTubeAdapter(SocialPlatformAdapter):
         self, pending_data: dict[str, Any], access_token: str
     ) -> PublishStepResult:
         video_url = validate_media_url(str(pending_data["video_url"]), self._allowed_media_hosts)
-        media_resp = await self._http.get(video_url, timeout=30.0)
+        media_resp = await self._http.get(video_url, timeout=15.0)
         media_resp.raise_for_status()
 
         upload_resp = await self._http.put(
@@ -267,11 +268,11 @@ class YouTubeAdapter(SocialPlatformAdapter):
                 "Content-Type": str(pending_data["mime_type"]),
             },
             content=media_resp.content,
-            timeout=30.0,
+            timeout=15.0,
         )
         if upload_resp.status_code >= 400:
             return PublishStepResult(
-                state=PublishStatus.FAILED,
+                state=publish_error_state(upload_resp.status_code),
                 error_code=f"YT_UPLOAD_{upload_resp.status_code}",
                 error_message=upload_resp.text[:300],
             )

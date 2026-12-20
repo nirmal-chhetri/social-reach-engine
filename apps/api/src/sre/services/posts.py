@@ -275,12 +275,25 @@ class PostService:
         return await self.get_post(session, workspace_id=workspace_id, post_id=post.id)
 
     async def get_post(
-        self, session: AsyncSession, *, workspace_id: uuid.UUID, post_id: uuid.UUID
+        self,
+        session: AsyncSession,
+        *,
+        workspace_id: uuid.UUID,
+        post_id: uuid.UUID,
+        for_update: bool = False,
     ) -> Post:
         """Load a Post and its variants strictly scoped by workspace_id."""
+        if for_update:
+            await session.execute(
+                select(PostVariant.id)
+                .where(PostVariant.workspace_id == workspace_id, PostVariant.post_id == post_id)
+                .order_by(PostVariant.id)
+                .with_for_update()
+            )
         stmt = (
             select(Post)
             .options(selectinload(Post.variants))
+            .execution_options(populate_existing=True)
             .where(Post.id == post_id, Post.workspace_id == workspace_id)
         )
         post = (await session.execute(stmt)).scalar_one_or_none()
@@ -345,7 +358,9 @@ class PostService:
         clear_thumb_offset: bool = False,
     ) -> PostVariant:
         """Apply single-variant edits from the Pre-Flight Review Card and re-validate rules."""
-        post = await self.get_post(session, workspace_id=workspace_id, post_id=post_id)
+        post = await self.get_post(
+            session, workspace_id=workspace_id, post_id=post_id, for_update=True
+        )
         if variant_id is not None:
             variant = next((v for v in post.variants if v.id == variant_id), None)
         elif platform is not None:
@@ -475,7 +490,9 @@ class PostService:
         scheduled_for: datetime | None = None,
     ) -> Post:
         """Verify zero compatibility errors on enabled variants and assign idempotency keys."""
-        post = await self.get_post(session, workspace_id=workspace_id, post_id=post_id)
+        post = await self.get_post(
+            session, workspace_id=workspace_id, post_id=post_id, for_update=True
+        )
         schedulable_variants = self._validate_post_for_scheduling(post)
         target_time = _normalize_utc(scheduled_for or datetime.now(UTC))
         self._apply_schedule(post, schedulable_variants, target_time=target_time)
@@ -494,7 +511,9 @@ class PostService:
         target_time = _normalize_utc(scheduled_for)
         _validate_future_schedule(target_time)
 
-        post = await self.get_post(session, workspace_id=workspace_id, post_id=post_id)
+        post = await self.get_post(
+            session, workspace_id=workspace_id, post_id=post_id, for_update=True
+        )
         schedulable_variants = self._validate_post_for_scheduling(post)
         if not schedulable_variants:
             raise PostConflictError(
@@ -512,7 +531,9 @@ class PostService:
         post_id: uuid.UUID,
     ) -> Post:
         """Move SCHEDULED variants cleanly back to DRAFT while protecting in-flight runs."""
-        post = await self.get_post(session, workspace_id=workspace_id, post_id=post_id)
+        post = await self.get_post(
+            session, workspace_id=workspace_id, post_id=post_id, for_update=True
+        )
         enabled_variants = [v for v in post.variants if v.is_enabled]
         inflight = [v for v in enabled_variants if v.publish_status in _INFLIGHT_STATUSES]
         if inflight:
@@ -564,6 +585,13 @@ class PostService:
         conflict_errors: list[str] = []
         validation_errors: list[str] = []
 
+        # Lock batches in a consistent order even if clients list posts differently.
+        await session.execute(
+            select(PostVariant.id)
+            .where(PostVariant.workspace_id == workspace_id, PostVariant.post_id.in_(seen_ids))
+            .order_by(PostVariant.id)
+            .with_for_update()
+        )
         # Pass 1: Read-only validation across the entire batch before mutating any row.
         for entry in entries:
             target_time = _normalize_utc(entry.scheduled_for)
@@ -640,9 +668,14 @@ class PostService:
         allow_unknown_override: bool = False,
     ) -> PostVariant:
         """Safely retry a failed variant while guarding UNKNOWN_OUTCOME double-posts."""
-        stmt = select(PostVariant).where(
-            PostVariant.id == variant_id,
-            PostVariant.workspace_id == workspace_id,
+        stmt = (
+            select(PostVariant)
+            .where(
+                PostVariant.id == variant_id,
+                PostVariant.workspace_id == workspace_id,
+            )
+            .with_for_update()
+            .execution_options(populate_existing=True)
         )
         variant = (await session.execute(stmt)).scalar_one_or_none()
         if variant is None:
@@ -657,7 +690,16 @@ class PostService:
                 "Variant has UNKNOWN_OUTCOME. Confirm on platform before forcing a retry."
             )
 
-        variant.publish_status = PublishStatus.DRAFT
+        if (
+            variant.publish_status not in (PublishStatus.FAILED, PublishStatus.UNKNOWN_OUTCOME)
+            or not variant.is_enabled
+        ):
+            raise PostConflictError("Only enabled failed variants can be retried.")
+        now = datetime.now(UTC)
+        variant.publish_status = PublishStatus.SCHEDULED
+        variant.scheduled_for = now
+        variant.idempotency_key = compute_idempotency_key(variant_id=variant.id, scheduled_for=now)
+        variant.pending_data = None
         variant.error_code = None
         variant.error_message = None
         await session.flush()
