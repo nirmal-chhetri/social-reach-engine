@@ -34,8 +34,10 @@ def _make_settings(db_path: Path) -> Settings:
 
 
 @pytest.mark.asyncio
-async def test_daily_token_refresh_cron_rotates_expiring_meta_and_marks_revoked(
+@pytest.mark.parametrize("status_code", [401, 503])
+async def test_token_refresh_distinguishes_revocation_from_outage(
     tmp_path: Path,
+    status_code: int,
 ) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/v25.0/oauth/access_token":
@@ -46,7 +48,7 @@ async def test_daily_token_refresh_cron_rotates_expiring_meta_and_marks_revoked(
                 )
             return httpx.Response(400, json={"error": "revoked"})
         if request.url.host == "www.linkedin.com":
-            return httpx.Response(401, json={"error": "invalid_grant"})
+            return httpx.Response(status_code, json={"error": "invalid_grant"})
         return httpx.Response(404)
 
     http = httpx.AsyncClient(transport=httpx.MockTransport(handler))
@@ -122,7 +124,13 @@ async def test_daily_token_refresh_cron_rotates_expiring_meta_and_marks_revoked(
                 headers={"X-Cron-Secret": "top-secret-cron-token"},
             )
             assert res.status_code == 200
-            assert res.json() == {"scanned": 2, "refreshed": 1, "revoked": 1, "skipped": 0}
+            assert res.json() == {
+                "scanned": 2,
+                "refreshed": 1,
+                "revoked": int(status_code == 401),
+                "failed": int(status_code == 503),
+                "skipped": 0,
+            }
 
         async with app.state.session_factory() as session:
             creds = await vault_svc.get_decrypted_credentials(
@@ -134,7 +142,7 @@ async def test_daily_token_refresh_cron_rotates_expiring_meta_and_marks_revoked(
             revoked_row = (
                 await session.execute(select(SocialAccount).where(SocialAccount.id == li_id))
             ).scalar_one()
-            assert revoked_row.status == "revoked"
+            assert revoked_row.status == ("revoked" if status_code == 401 else "active")
 
 
 @pytest.mark.asyncio

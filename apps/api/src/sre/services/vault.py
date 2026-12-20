@@ -106,6 +106,7 @@ class SocialAccountVaultService:
         stmt = select(SocialAccount).where(
             SocialAccount.id == account_id,
             SocialAccount.workspace_id == workspace_id,
+            SocialAccount.status == "active",
         )
         account = (await session.execute(stmt)).scalar_one_or_none()
         if account is None:

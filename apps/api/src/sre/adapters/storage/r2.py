@@ -76,6 +76,8 @@ class StorageClientProtocol(Protocol):
         self, *, r2_key: str, content: str, content_type: str = "application/x-subrip"
     ) -> str: ...
 
+    def delete_object(self, *, r2_key: str) -> None: ...
+
     def check_bucket_accessible(self) -> bool: ...
 
 
@@ -216,6 +218,9 @@ class R2StorageClient:
             ContentType=content_type,
         )
         return self.build_public_url(r2_key)
+
+    def delete_object(self, *, r2_key: str) -> None:
+        self._require_s3().delete_object(Bucket=self._bucket_name, Key=r2_key)
 
     def check_bucket_accessible(self) -> bool:
         """Verify R2 bucket credentials and reachability."""

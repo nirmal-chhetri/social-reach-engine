@@ -203,7 +203,7 @@ class TikTokAdapter(SocialPlatformAdapter):
                 "Content-Range": f"bytes {start_offset}-{end_offset}/{total_size}",
             },
             content=chunk_bytes,
-            timeout=30.0,
+            timeout=15.0,
         )
         if put_resp.status_code >= 400:
             return PublishStepResult(
@@ -238,7 +238,7 @@ class TikTokAdapter(SocialPlatformAdapter):
         chunk_idx = 0
         buf = bytearray()
 
-        async with self._http.stream("GET", video_url, timeout=30.0) as src:
+        async with self._http.stream("GET", video_url, timeout=15.0) as src:
             if src.status_code >= 400:
                 return PublishStepResult(
                     state=PublishStatus.FAILED,

@@ -10,11 +10,13 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from sre.adapters.social.registry import SocialAdapterRegistry
+from sre.adapters.storage.r2 import StorageClientProtocol
 from sre.api.deps import (
     get_analytics_service,
     get_app_settings,
     get_db_session,
     get_publish_orchestrator,
+    get_storage_client,
 )
 from sre.core.config import Settings
 from sre.core.security import TokenVault
@@ -24,14 +26,18 @@ from sre.services.maintenance import (
     MetricsSyncJobService,
     ScheduledDispatchService,
     TokenMaintenanceService,
+    consume_worker_ticket,
 )
 from sre.services.publisher import PublishOrchestrator
 
 router = APIRouter(prefix="/v1/internal", tags=["internal"])
 
 
-def _verify_cron_secret(
+async def _verify_cron_secret(
+    request: Request,
+    session: Annotated[AsyncSession, Depends(get_db_session)],
     settings: Annotated[Settings, Depends(get_app_settings)],
+    x_worker_ticket: Annotated[str | None, Header(alias="X-Worker-Ticket")] = None,
     x_cron_secret: Annotated[str | None, Header(alias="X-Cron-Secret")] = None,
 ) -> None:
     expected_secret = settings.cron_secret.get_secret_value()
@@ -40,12 +46,20 @@ def _verify_cron_secret(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="CRON_SECRET must be configured in production",
         )
-    if expected_secret:
-        if not x_cron_secret or not hmac.compare_digest(x_cron_secret, expected_secret):
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid cron authorization secret",
-            )
+    if not expected_secret or (
+        x_cron_secret and hmac.compare_digest(x_cron_secret.encode(), expected_secret.encode())
+    ):
+        return
+    if (
+        x_worker_ticket
+        and not request.url.query
+        and await consume_worker_ticket(session, path=request.url.path, ticket=x_worker_ticket)
+    ):
+        return
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid cron authorization",
+    )
 
 
 class TokenRefreshJobResponse(BaseModel):
@@ -54,6 +68,7 @@ class TokenRefreshJobResponse(BaseModel):
     scanned: int
     refreshed: int
     revoked: int
+    failed: int
     skipped: int
 
 
@@ -97,6 +112,7 @@ async def run_token_refresh_cron(
         scanned=summary.scanned,
         refreshed=summary.refreshed,
         revoked=summary.revoked,
+        failed=summary.failed,
         skipped=summary.skipped,
     )
 
@@ -140,11 +156,14 @@ async def run_metrics_sync_cron(
 
 @router.post("/cron/cleanup-media")
 async def run_media_cleanup_cron(
+    storage: Annotated[StorageClientProtocol, Depends(get_storage_client)],
     session: Annotated[AsyncSession, Depends(get_db_session)],
     _auth: Annotated[None, Depends(_verify_cron_secret)],
-    older_than_hours: int = Query(default=24, ge=1, le=720),
+    older_than_hours: int = Query(default=336, ge=1, le=720),
 ) -> dict[str, int]:
     """Prune expired MediaAsset records no longer attached to active drafts/scheduled posts."""
     svc = MediaCleanupService()
-    purged = await svc.cleanup_expired_media(session, older_than_hours=older_than_hours)
+    purged = await svc.cleanup_expired_media(
+        session, storage=storage, older_than_hours=older_than_hours
+    )
     return {"purged": purged}

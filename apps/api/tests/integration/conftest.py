@@ -61,6 +61,10 @@ class InMemoryR2Storage:
         self.raw_bytes_by_key[r2_key] = encoded
         return validate_media_url(f"{self.public_base_url}/{r2_key}", self.allowed_hosts)
 
+    def delete_object(self, *, r2_key: str) -> None:
+        self.uploaded_objects.pop(r2_key, None)
+        self.raw_bytes_by_key.pop(r2_key, None)
+
     def check_bucket_accessible(self) -> bool:
         return self.bucket_accessible
 

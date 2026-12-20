@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import httpx
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -22,6 +22,7 @@ from sre.adapters.storage.r2 import StorageClientProtocol
 from sre.core.security import validate_media_url
 from sre.db.models import (
     MediaAsset,
+    PlatformKind,
     PostMediaAsset,
     PostVariant,
     PublishStatus,
@@ -29,13 +30,15 @@ from sre.db.models import (
 from sre.services.posts import PostNotFoundError
 from sre.services.vault import SocialAccountVaultService
 
-TERMINAL_OR_IDEMPOTENT_STATES: frozenset[PublishStatus] = frozenset(
-    {
-        PublishStatus.PUBLISHED,
-        PublishStatus.ASSISTED_READY,
-        PublishStatus.UNKNOWN_OUTCOME,
-    }
-)
+FINALIZE_TIMEOUT = timedelta(minutes=15)
+
+
+def unknown_result() -> PublishStepResult:
+    return PublishStepResult(
+        state=PublishStatus.UNKNOWN_OUTCOME,
+        error_code="FINALIZE_UNCONFIRMED",
+        error_message="Check the platform for an existing post before retrying.",
+    )
 
 
 class PublishOrchestrator:
@@ -62,6 +65,7 @@ class PublishOrchestrator:
         stmt = (
             select(PostVariant)
             .options(selectinload(PostVariant.post))
+            .execution_options(populate_existing=True)
             .where(PostVariant.id == variant_id, PostVariant.workspace_id == workspace_id)
         )
         variant = (await session.execute(stmt)).scalar_one_or_none()
@@ -70,12 +74,12 @@ class PublishOrchestrator:
         return variant
 
     async def _load_media_payloads(
-        self, session: AsyncSession, *, post_id: uuid.UUID
+        self, session: AsyncSession, *, workspace_id: uuid.UUID, post_id: uuid.UUID
     ) -> list[MediaAssetPayload]:
         stmt = (
             select(MediaAsset)
             .join(PostMediaAsset, PostMediaAsset.media_asset_id == MediaAsset.id)
-            .where(PostMediaAsset.post_id == post_id)
+            .where(PostMediaAsset.post_id == post_id, MediaAsset.workspace_id == workspace_id)
             .order_by(PostMediaAsset.sort_order.asc())
         )
         assets = list((await session.execute(stmt)).scalars())
@@ -158,12 +162,43 @@ class PublishOrchestrator:
         workspace_id: uuid.UUID,
         variant_id: uuid.UUID,
         max_steps: int = 5,
+        now_utc: datetime | None = None,
     ) -> PostVariant:
-        """Advance a variant through the publish state machine safely and idempotently."""
+        """Claim the current schedule before reading any state used for a write."""
+        now = now_utc or datetime.now(UTC)
+        # UPDATE locks the row through preparation even on SQLite. PostgreSQL
+        # rechecks the predicate after a concurrent writer commits.
+        claim = (
+            update(PostVariant)
+            .where(
+                PostVariant.workspace_id == workspace_id,
+                PostVariant.id == variant_id,
+                PostVariant.is_enabled.is_(True),
+                (
+                    (PostVariant.publish_status == PublishStatus.SCHEDULED)
+                    & (PostVariant.scheduled_for <= now)
+                )
+                | PostVariant.publish_status.in_(
+                    [PublishStatus.PENDING_MEDIA, PublishStatus.READY_TO_PUBLISH]
+                )
+                | (
+                    (PostVariant.publish_status == PublishStatus.ARMING_FINALIZE)
+                    & (PostVariant.updated_at <= now - FINALIZE_TIMEOUT)
+                ),
+            )
+            .values(updated_at=datetime.now(UTC))
+            .returning(PostVariant.id)
+            .execution_options(synchronize_session=False)
+        )
+        claimed = await session.scalar(claim)
         variant = await self._load_variant(
             session, workspace_id=workspace_id, variant_id=variant_id
         )
-        if variant.publish_status in TERMINAL_OR_IDEMPOTENT_STATES:
+        if claimed is None:
+            return variant
+        if variant.publish_status == PublishStatus.ARMING_FINALIZE:
+            self._apply_result(variant, unknown_result())
+            await session.commit()
             return variant
 
         adapter: SocialPlatformAdapter = self._registry.get(variant.platform)
@@ -202,7 +237,9 @@ class PublishOrchestrator:
             external_account_id = creds.external_account_id
             account_handle = creds.account_handle
 
-        media_payloads = await self._load_media_payloads(session, post_id=variant.post_id)
+        media_payloads = await self._load_media_payloads(
+            session, workspace_id=workspace_id, post_id=variant.post_id
+        )
         cover_url, cover_mime, cover_size = await self._load_cover_metadata(
             session, workspace_id=workspace_id, cover_asset_id=variant.cover_asset_id
         )
@@ -225,89 +262,69 @@ class PublishOrchestrator:
 
         for _ in range(max_steps):
             state = variant.publish_status
-            if state in TERMINAL_OR_IDEMPOTENT_STATES or state == PublishStatus.FAILED:
-                break
+            initiating = state == PublishStatus.SCHEDULED
+            final_write = state == PublishStatus.READY_TO_PUBLISH or (
+                initiating and variant.platform == PlatformKind.FACEBOOK
+            )
+            if final_write:
+                # This commit releases the preparation lock. Other workers now
+                # see an armed operation and cannot initiate a second write.
+                variant.publish_status = PublishStatus.ARMING_FINALIZE
+                armed_at = datetime.now(UTC)
+                variant.updated_at = armed_at
+                await session.commit()
 
-            if state in (PublishStatus.DRAFT, PublishStatus.SCHEDULED):
-                try:
-                    res = await adapter.initiate_publish(
+            try:
+                if initiating:
+                    result = await adapter.initiate_publish(
                         variant_payload, media_payloads, access_token
                     )
-                except httpx.HTTPError as exc:
-                    res = PublishStepResult(
-                        state=PublishStatus.FAILED,
-                        error_code="NETWORK_INIT_ERROR",
-                        error_message=str(exc)[:280],
+                elif state == PublishStatus.PENDING_MEDIA:
+                    result = await adapter.check_status(variant.pending_data or {}, access_token)
+                else:
+                    result = await adapter.finalize_publish(
+                        variant.pending_data or {}, access_token
                     )
-                self._apply_result(variant, res)
-                await session.commit()
-                if res.state in (
-                    PublishStatus.PENDING_MEDIA,
-                    PublishStatus.READY_TO_PUBLISH,
-                ):
-                    continue
-                break
-
-            if state == PublishStatus.PENDING_MEDIA:
-                try:
-                    res = await adapter.check_status(variant.pending_data or {}, access_token)
-                except httpx.HTTPError as exc:
-                    res = PublishStepResult(
-                        state=PublishStatus.FAILED,
-                        error_code="NETWORK_POLL_ERROR",
-                        error_message=str(exc)[:280],
-                    )
-                self._apply_result(variant, res)
-                await session.commit()
-                if res.state == PublishStatus.READY_TO_PUBLISH:
-                    continue
-                break
-
-            if state == PublishStatus.READY_TO_PUBLISH:
-                try:
-                    res = await adapter.finalize_publish(variant.pending_data or {}, access_token)
-                except httpx.HTTPError as exc:
-                    res = PublishStepResult(
-                        state=PublishStatus.FAILED,
-                        error_code="NETWORK_FINALIZE_ERROR",
-                        error_message=str(exc)[:280],
-                    )
-                self._apply_result(variant, res)
-                # Persist ARMING_FINALIZE durably before running final HTTP mutation.
-                await session.commit()
-                if res.state == PublishStatus.ARMING_FINALIZE:
-                    try:
-                        res_final = await adapter.finalize_publish(
-                            variant.pending_data or {}, access_token
+                    if result.state == PublishStatus.ARMING_FINALIZE:
+                        # LinkedIn supplies a second, adapter-specific confirmation.
+                        result = await adapter.finalize_publish(
+                            result.pending_data or {}, access_token
                         )
-                    except httpx.HTTPError:
-                        res_final = PublishStepResult(
-                            state=PublishStatus.UNKNOWN_OUTCOME,
-                            pending_data=variant.pending_data,
-                            error_code="NETWORK_TIMEOUT_UNKNOWN",
-                            error_message=(
-                                "Publish request failed after arming; verify on account before retrying."
-                            ),
-                        )
-                    self._apply_result(variant, res_final)
-                    await session.commit()
-                break
-
-            if state == PublishStatus.ARMING_FINALIZE:
-                # Crash/restart recovery: never re-run finalize directly; witness via check_status.
-                try:
-                    res = await adapter.check_status(variant.pending_data or {}, access_token)
-                except httpx.HTTPError:
-                    res = PublishStepResult(
-                        state=PublishStatus.UNKNOWN_OUTCOME,
-                        pending_data=variant.pending_data,
-                        error_code="RECOVERY_CHECK_ERROR",
-                        error_message=(
-                            "Recovery witness failed after arming; verify on account before retrying."
-                        ),
+            except (httpx.HTTPError, ValueError, KeyError):
+                result = (
+                    unknown_result()
+                    if final_write
+                    else PublishStepResult(
+                        state=PublishStatus.FAILED,
+                        error_code="NETWORK_INIT_ERROR" if initiating else "NETWORK_POLL_ERROR",
+                        error_message="Provider request failed. Check the connection and retry.",
                     )
-                self._apply_result(variant, res)
-                await session.commit()
+                )
+
+            if final_write:
+                # A delayed response must not overwrite a recovered or retried job.
+                owner = await session.scalar(
+                    update(PostVariant)
+                    .where(
+                        PostVariant.id == variant_id,
+                        PostVariant.workspace_id == workspace_id,
+                        PostVariant.publish_status == PublishStatus.ARMING_FINALIZE,
+                        PostVariant.updated_at == armed_at,
+                    )
+                    .values(updated_at=datetime.now(UTC))
+                    .returning(PostVariant.id)
+                    .execution_options(synchronize_session=False)
+                )
+                if owner is None:
+                    return await self._load_variant(
+                        session, workspace_id=workspace_id, variant_id=variant_id
+                    )
+
+            self._apply_result(variant, result)
+            if result.state != PublishStatus.READY_TO_PUBLISH and not (
+                initiating and result.state == PublishStatus.PENDING_MEDIA
+            ):
                 break
 
+        await session.commit()
         return variant

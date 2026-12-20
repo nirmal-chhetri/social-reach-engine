@@ -20,12 +20,12 @@
 | `GET` | `/v1/workspaces/byok` | `get_workspace_byok_status` | `apps/api/src/sre/api/routes/byok.py#L48-L62` |
 | `PUT` | `/v1/workspaces/byok` | `update_workspace_byok_keys` | `apps/api/src/sre/api/routes/byok.py#L66-L103` |
 | `DELETE` | `/v1/workspaces/byok` | `delete_workspace_byok_keys` | `apps/api/src/sre/api/routes/byok.py#L107-L121` |
-| `GET` | `/healthz` | `healthz` | `apps/api/src/sre/api/routes/health.py#L21-L23` |
-| `GET` | `/readyz` | `readyz` | `apps/api/src/sre/api/routes/health.py#L27-L84` |
-| `POST` | `/v1/internal/cron/refresh-tokens` | `run_token_refresh_cron` | `apps/api/src/sre/api/routes/internal.py#L80-L101` |
-| `POST` | `/v1/internal/cron/dispatch-scheduled` | `run_scheduled_dispatch_cron` | `apps/api/src/sre/api/routes/internal.py#L105-L121` |
-| `POST` | `/v1/internal/cron/sync-metrics` | `run_metrics_sync_cron` | `apps/api/src/sre/api/routes/internal.py#L125-L138` |
-| `POST` | `/v1/internal/cron/cleanup-media` | `run_media_cleanup_cron` | `apps/api/src/sre/api/routes/internal.py#L142-L150` |
+| `GET` | `/healthz` | `healthz` | `apps/api/src/sre/api/routes/health.py#L22-L24` |
+| `GET` | `/readyz` | `readyz` | `apps/api/src/sre/api/routes/health.py#L28-L96` |
+| `POST` | `/v1/internal/cron/refresh-tokens` | `run_token_refresh_cron` | `apps/api/src/sre/api/routes/internal.py#L95-L117` |
+| `POST` | `/v1/internal/cron/dispatch-scheduled` | `run_scheduled_dispatch_cron` | `apps/api/src/sre/api/routes/internal.py#L121-L137` |
+| `POST` | `/v1/internal/cron/sync-metrics` | `run_metrics_sync_cron` | `apps/api/src/sre/api/routes/internal.py#L141-L154` |
+| `POST` | `/v1/internal/cron/cleanup-media` | `run_media_cleanup_cron` | `apps/api/src/sre/api/routes/internal.py#L158-L169` |
 | `POST` | `/v1/media/presign` | `presign_media_upload` | `apps/api/src/sre/api/routes/media.py#L42-L71` |
 | `POST` | `/v1/media/{asset_id}/complete` | `complete_media_upload` | `apps/api/src/sre/api/routes/media.py#L75-L111` |
 | `POST` | `/v1/media/{asset_id}/transcribe` | `transcribe_media_asset` | `apps/api/src/sre/api/routes/media.py#L115-L156` |
@@ -71,18 +71,18 @@
 ## 3. Backend Modules & Top Symbols
 
 - `apps/api/src/sre/adapters/llm/client.py` (247L): `LLMUnavailableError` (L19-L20), `TranscriptResult` (L24-L30), `l2_normalize` (L33-L38), `segments_to_srt` (L49-L62), `DualLLMClient` (L65-L247)
-- `apps/api/src/sre/adapters/social/base.py` (151L): `MediaAssetPayload` (L20-L33), `VariantPayload` (L37-L53), `PublishStepResult` (L57-L65), `RawPlatformMetrics` (L69-L78), `OAuthTokenBundle` (L82-L87), `SocialPlatformAdapter` (L90-L151)
-- `apps/api/src/sre/adapters/social/linkedin.py` (302L): `LinkedInAdapter` (L26-L302)
-- `apps/api/src/sre/adapters/social/meta.py` (390L): `InstagramAdapter` (L25-L281), `FacebookAdapter` (L284-L390)
+- `apps/api/src/sre/adapters/social/base.py` (158L): `MediaAssetPayload` (L20-L33), `VariantPayload` (L37-L53), `PublishStepResult` (L57-L65), `publish_error_state` (L68-L72), `RawPlatformMetrics` (L76-L85), `OAuthTokenBundle` (L89-L94)
+- `apps/api/src/sre/adapters/social/linkedin.py` (303L): `LinkedInAdapter` (L27-L303)
+- `apps/api/src/sre/adapters/social/meta.py` (391L): `InstagramAdapter` (L26-L282), `FacebookAdapter` (L285-L391)
 - `apps/api/src/sre/adapters/social/registry.py` (82L): `SocialAdapterRegistry` (L20-L82)
 - `apps/api/src/sre/adapters/social/tiktok.py` (378L): `compute_tiktok_chunk_plan` (L41-L59), `validate_tiktok_upload_url` (L62-L74), `TikTokAdapter` (L77-L378)
-- `apps/api/src/sre/adapters/social/youtube_and_x.py` (399L): `YouTubeAdapter` (L37-L352), `XAssistedIntentAdapter` (L355-L399)
-- `apps/api/src/sre/adapters/storage/local.py` (137L): `LocalStorageError` (L17-L18), `LocalDiskStorageClient` (L21-L137)
-- `apps/api/src/sre/adapters/storage/r2.py` (228L): `PresignedUpload` (L40-L45), `StoredObjectInfo` (L49-L55), `StorageClientProtocol` (L58-L79), `sanitize_filename` (L82-L86), `StorageNotConfiguredError` (L89-L90), `R2StorageClient` (L93-L228)
+- `apps/api/src/sre/adapters/social/youtube_and_x.py` (400L): `YouTubeAdapter` (L38-L353), `XAssistedIntentAdapter` (L356-L400)
+- `apps/api/src/sre/adapters/storage/local.py` (142L): `LocalStorageError` (L17-L18), `LocalDiskStorageClient` (L21-L142)
+- `apps/api/src/sre/adapters/storage/r2.py` (233L): `PresignedUpload` (L40-L45), `StoredObjectInfo` (L49-L55), `StorageClientProtocol` (L58-L81), `sanitize_filename` (L84-L88), `StorageNotConfiguredError` (L91-L92), `R2StorageClient` (L95-L233)
 - `apps/api/src/sre/api/deps.py` (389L): `get_app_settings` (L42-L45), `get_db_session` (L48-L57), `get_storage_client` (L60-L63), `get_media_service` (L66-L71), `get_llm_client` (L74-L77), `get_trend_service` (L80-L88)
 - `apps/api/src/sre/api/schemas.py` (301L): `HealthResponse` (L14-L17), `ReadinessResponse` (L20-L24), `PresignMediaRequest` (L27-L32), `PresignMediaResponse` (L35-L41), `CompleteMediaRequest` (L44-L49), `CompleteMediaResponse` (L52-L63)
 - `apps/api/src/sre/core/config.py` (170L): `Settings` (L15-L124), `validate_production_settings` (L127-L164), `get_settings` (L168-L170)
-- `apps/api/src/sre/core/logging.py` (85L): `redact_value` (L33-L49), `JsonFormatter` (L52-L75), `configure_logging` (L78-L85)
+- `apps/api/src/sre/core/logging.py` (88L): `redact_value` (L34-L50), `JsonFormatter` (L53-L76), `configure_logging` (L79-L88)
 - `apps/api/src/sre/core/security.py` (441L): `VaultError` (L28-L29), `MediaUrlRejectedError` (L32-L33), `TokenVault` (L52-L109), `validate_media_url` (L112-L135), `SessionTokenError` (L138-L139), `SessionClaims` (L143-L149)
 - `apps/api/src/sre/db/base.py` (54L): `Base` (L14-L15), `StringArray` (L18-L35), `EmbeddingVector` (L38-L51)
 - `apps/api/src/sre/db/models.py` (383L): `UserMode` (L34-L39), `PlatformKind` (L42-L50), `PublishStatus` (L53-L64), `User` (L67-L78), `Workspace` (L81-L96), `SocialAccount` (L99-L135)
@@ -95,15 +95,15 @@
 - `apps/api/src/sre/services/api_keys.py` (262L): `ApiKeyError` (L23-L24), `ApiKeyValidationError` (L27-L28), `ApiKeyNotFoundError` (L31-L32), `ApiKeyAuthError` (L35-L36), `ApiKeySummary` (L40-L51), `MintedApiKey` (L55-L62)
 - `apps/api/src/sre/services/byok.py` (361L): `WorkspaceNotFoundError` (L23-L24), `ByokValidationError` (L27-L28), `WorkspaceByokStatus` (L32-L42), `DecryptedByokKeys` (L46-L65), `PlanLimits` (L69-L74), `get_plan_limits` (L84-L87)
 - `apps/api/src/sre/services/compatibility.py` (360L): `MediaSpec` (L29-L46), `CompatibilityIssue` (L50-L56), `check_platform_compatibility` (L59-L354), `assert_exact_mode_invariant` (L357-L360)
-- `apps/api/src/sre/services/maintenance.py` (387L): `QuotaExceededError` (L30-L31), `TokenRefreshSummary` (L35-L41), `retry_async_with_jitter` (L44-L63), `QuotaGuard` (L66-L98), `TokenMaintenanceService` (L101-L170), `ScheduledDispatchSummary` (L174-L182)
+- `apps/api/src/sre/services/maintenance.py` (501L): `consume_worker_ticket` (L43-L58), `workers_healthy` (L61-L82), `QuotaExceededError` (L85-L86), `TokenRefreshSummary` (L90-L97), `retry_async_with_jitter` (L100-L119), `QuotaGuard` (L122-L154)
 - `apps/api/src/sre/services/media.py` (187L): `MediaValidationError` (L15-L16), `MediaNotFoundError` (L19-L20), `PresignMediaResult` (L24-L30), `VerifiedMediaResult` (L34-L45), `MediaService` (L48-L187)
-- `apps/api/src/sre/services/oauth.py` (967L): `OAuthFlowError` (L30-L31), `OAuthSelectionNotFoundError` (L34-L35), `OAuthStateRecord` (L39-L45), `MetaCandidateInfo` (L49-L55), `MetaCandidateCredential` (L59-L68), `MetaDiscoveryResult` (L72-L78)
+- `apps/api/src/sre/services/oauth.py` (965L): `OAuthFlowError` (L30-L31), `OAuthSelectionNotFoundError` (L34-L35), `OAuthStateRecord` (L39-L45), `MetaCandidateInfo` (L49-L55), `MetaCandidateCredential` (L59-L68), `MetaDiscoveryResult` (L72-L78)
 - `apps/api/src/sre/services/optimizer.py` (303L): `OptimizedVariantSchema` (L24-L30), `PreparedVariantDraft` (L34-L41), `extract_structure_tags` (L44-L83), `ReachOptimizer` (L105-L303)
-- `apps/api/src/sre/services/posts.py` (666L): `PostConflictError` (L37-L38), `PostValidationError` (L41-L42), `PostNotFoundError` (L45-L46), `BatchScheduleEntry` (L75-L79), `compute_idempotency_key` (L94-L98), `PostService` (L109-L666)
-- `apps/api/src/sre/services/publisher.py` (313L): `PublishOrchestrator` (L41-L313)
+- `apps/api/src/sre/services/posts.py` (708L): `PostConflictError` (L37-L38), `PostValidationError` (L41-L42), `PostNotFoundError` (L45-L46), `BatchScheduleEntry` (L75-L79), `compute_idempotency_key` (L94-L98), `PostService` (L109-L708)
+- `apps/api/src/sre/services/publisher.py` (330L): `unknown_result` (L36-L41), `PublishOrchestrator` (L44-L330)
 - `apps/api/src/sre/services/style_memory.py` (118L): `StyleExemplar` (L18-L25), `cosine_similarity` (L28-L37), `StyleMemoryService` (L40-L118)
 - `apps/api/src/sre/services/trends.py` (145L): `classify_hook_pattern` (L22-L32), `TrendService` (L35-L145)
-- `apps/api/src/sre/services/vault.py` (137L): `DecryptedSocialCredentials` (L17-L27), `SocialAccountVaultService` (L30-L137)
+- `apps/api/src/sre/services/vault.py` (138L): `DecryptedSocialCredentials` (L17-L27), `SocialAccountVaultService` (L30-L138)
 
 ## 4. Frontend App & Components (`apps/web/src/`)
 

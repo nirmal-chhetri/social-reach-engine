@@ -133,5 +133,10 @@ class LocalDiskStorageClient:
         )
         return self.build_public_url(r2_key)
 
+    def delete_object(self, *, r2_key: str) -> None:
+        target = self._safe_path(r2_key)
+        target.unlink(missing_ok=True)
+        self._meta_path(target).unlink(missing_ok=True)
+
     def check_bucket_accessible(self) -> bool:
         return self._base_dir.is_dir()
