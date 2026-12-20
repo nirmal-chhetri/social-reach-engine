@@ -6021,7 +6021,7 @@
     {
       "path": "apps/web/src/components/ScheduleCalendarView.tsx",
       "language": "typescript",
-      "lines": 841,
+      "lines": 848,
       "next_route": null,
       "imports": [
         "react",
@@ -6044,16 +6044,16 @@
           "name": "stateBadgeStyle",
           "signature": "stateBadgeStyle(state)",
           "exported": false,
-          "start_line": 54,
-          "end_line": 93
+          "start_line": 61,
+          "end_line": 100
         },
         {
           "kind": "component_or_fn",
           "name": "ScheduleCalendarView",
           "signature": "ScheduleCalendarView({\n  posts,\n  retryingVariantId,\n  isMutatingSchedule,\n  onReschedulePost,\n  onUnschedulePost,\n  onOpenInReview,\n  onRetryVariant,\n  onOpenBatchModal,\n  onGoCompose,\n})",
           "exported": true,
-          "start_line": 95,
-          "end_line": 840
+          "start_line": 102,
+          "end_line": 847
         }
       ]
     },

@@ -23,8 +23,9 @@ Track verification status honestly between **local code/CI verification** and **
 
 ## 4. Budget & Quota Guardrails (\$0 Phase 1)
 - [x] `QuotaGuard` enforces daily ceilings for Groq Whisper (`<= 100 req/day`) and YouTube API (`< 9,500 units/day safety ceiling under 10,000`) (`test_prr_guardrails.py`).
-- [ ] Configure 14-day Cloudflare R2 object lifecycle rule & live Neon/Upstash/R2 environment secrets per [deploy-zero-cost.md](deploy-zero-cost.md).
-- [ ] Deploy `apps/web/out` to Cloudflare Pages & schedule daily `02:00 UTC` cron trigger in Inngest/GitHub Actions.
+- [x] Live zero-cost stack provisioned: Supabase Free (`Postgres + pgvector + RLS + Auth + sre-media-prod`), Render Free API (`/readyz` `db: ok`, `r2: ok`), Cloudflare Pages (`apps/web/out`), and GitHub Actions `Background Workers` workflow (`.github/workflows/cron.yml`).
+- [ ] Configure 14-day object lifecycle cleanup / verify `SRE_API_URL` & `SRE_CRON_SECRET` GitHub Actions secrets, and add a tighter external free cron pinger (e.g., `cron-job.org` every 15 min) because GitHub Actions throttles free scheduled crons to ~4–6h cadence.
+- [ ] Complete external portals: Supabase custom SMTP (or disable Confirm email), LemonSqueezy/Razorpay checkout URLs + webhook secrets, and TikTok/LinkedIn/Meta OAuth credentials (YouTube OAuth is live).
 
 ## 5. Quality Gates (CI)
 - [x] `uv run ruff check apps/api` and `uv run ruff format --check apps/api` pass cleanly.

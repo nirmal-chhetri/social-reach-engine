@@ -231,7 +231,7 @@ export const apiClient = {
       body: file,
     });
     if (!putRes.ok) {
-      throw new ApiError(putRes.status, "Direct upload to Cloudflare R2 failed.");
+      throw new ApiError(putRes.status, "Direct upload to cloud storage failed.");
     }
 
     const completeBody: Record<string, number> = {};
