@@ -23,8 +23,9 @@ Track verification status honestly between **local code/CI verification** and **
 
 ## 4. Budget & Quota Guardrails (\$0 Phase 1)
 - [x] `QuotaGuard` enforces daily ceilings for Groq Whisper (`<= 100 req/day`) and YouTube API (`< 9,500 units/day safety ceiling under 10,000`) (`test_prr_guardrails.py`).
-- [x] Live zero-cost stack provisioned: Supabase Free (`Postgres + pgvector + RLS + Auth + sre-media-prod`), Render Free API (`/readyz` `db: ok`, `r2: ok`), Cloudflare Pages (`apps/web/out`), and GitHub Actions `Background Workers` workflow (`.github/workflows/cron.yml`).
-- [ ] Configure 14-day object lifecycle cleanup / verify `SRE_API_URL` & `SRE_CRON_SECRET` GitHub Actions secrets, and add a tighter external free cron pinger (e.g., `cron-job.org` every 15 min) because GitHub Actions throttles free scheduled crons to ~4–6h cadence.
+- [x] Live zero-cost stack provisioned: Supabase Free (`Postgres + pgvector + RLS + Auth + sre-media-prod`), Render Free API (`/readyz` `db: ok`, `r2: ok`), Cloudflare Pages (`apps/web/out`), and GitHub Actions CI.
+- [ ] Confirm Supabase Cron worker receipts, opt-in worker readiness and manual GitHub fallback credentials after deployment. See [worker setup](deploy-zero-cost.md#5-background-workers).
+- [ ] Test a private YouTube upload, a real scheduled publish, token rotation, analytics collection and recovery from backup.
 - [ ] Complete external portals: Supabase custom SMTP (or disable Confirm email), LemonSqueezy/Razorpay checkout URLs + webhook secrets, and TikTok/LinkedIn/Meta OAuth credentials (YouTube OAuth is live).
 
 ## 5. Quality Gates (CI)
