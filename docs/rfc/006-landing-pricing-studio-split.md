@@ -26,6 +26,10 @@ Client navigation hooks (`useSearchParams`) inside `/studio` are wrapped in Reac
 
 ---
 
+### Studio attachment review
+
+Each attachment can be removed from the composer without deleting stored files or modifying existing drafts or scheduled posts. Starting an upload or removing an attachment closes the current review. Prepare a fresh review to publish the updated selection. Attachment changes and review preparation must not overlap with publishing or each other.
+
 ## 3. Post-Deploy Redirect Inventory
 
 Every redirect target is migrated explicitly so no login or social connection drops back on the marketing page:

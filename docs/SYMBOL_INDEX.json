@@ -5702,7 +5702,7 @@
     {
       "path": "apps/web/src/components/ComposeWorkbench.tsx",
       "language": "typescript",
-      "lines": 541,
+      "lines": 559,
       "next_route": null,
       "imports": [
         "react",
@@ -5718,15 +5718,15 @@
           "signature": "interface ComposeWorkbenchProps",
           "exported": false,
           "start_line": 43,
-          "end_line": 60
+          "end_line": 62
         },
         {
           "kind": "component_or_fn",
           "name": "ComposeWorkbench",
-          "signature": "ComposeWorkbench({\n  accounts,\n  uploadedMedia,\n  isUploading,\n  isTranscribingId,\n  isPreparing,\n  onUploadFile,\n  onTranscribeAsset,\n  onPreparePost,\n})",
+          "signature": "ComposeWorkbench({\n  accounts,\n  uploadedMedia,\n  isUploading,\n  isTranscribingId,\n  isPreparing,\n  isPublishing,\n  onUploadFile,\n  onRemoveMedia,\n  onTranscribeAsset,\n  onPreparePost,\n})",
           "exported": true,
-          "start_line": 62,
-          "end_line": 540
+          "start_line": 64,
+          "end_line": 558
         }
       ]
     },
@@ -6178,7 +6178,7 @@
     {
       "path": "apps/web/src/components/StudioWorkspace.tsx",
       "language": "typescript",
-      "lines": 1264,
+      "lines": 1280,
       "next_route": null,
       "imports": [
         "next/link",
@@ -6213,7 +6213,7 @@
           "signature": "StudioWorkspace()",
           "exported": true,
           "start_line": 62,
-          "end_line": 1263
+          "end_line": 1279
         }
       ]
     },

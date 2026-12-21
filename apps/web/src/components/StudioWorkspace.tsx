@@ -298,6 +298,7 @@ export function StudioWorkspace() {
 
   async function handleUploadFile(file: File) {
     if (!workspaceId) return;
+    setActivePost(null);
     setIsUploading(true);
     setErrorBanner(null);
     setStatusMessage(`Uploading ${file.name}…`);
@@ -337,6 +338,19 @@ export function StudioWorkspace() {
     } finally {
       setIsUploading(false);
     }
+  }
+
+  function handleRemoveMedia(media: UploadedMediaSummary) {
+    mediaFilesByAssetIdRef.current.delete(media.asset_id);
+    if (media.preview_url) {
+      URL.revokeObjectURL(media.preview_url);
+      const index = objectUrlsRef.current.indexOf(media.preview_url);
+      if (index >= 0) objectUrlsRef.current.splice(index, 1);
+    }
+    setUploadedMedia((prev) => prev.filter((item) => item.asset_id !== media.asset_id));
+    setActivePost(null);
+    setErrorBanner(null);
+    setStatusMessage(`Removed ${media.filename} from the composer. Saved posts are unchanged.`);
   }
 
   async function handleUploadCoverImage(file: File): Promise<string | null> {
@@ -1151,7 +1165,9 @@ export function StudioWorkspace() {
               isUploading={isUploading}
               isTranscribingId={isTranscribingId}
               isPreparing={isPreparing}
+              isPublishing={isPublishing}
               onUploadFile={handleUploadFile}
+              onRemoveMedia={handleRemoveMedia}
               onTranscribeAsset={handleTranscribe}
               onPreparePost={handlePreparePost}
             />
