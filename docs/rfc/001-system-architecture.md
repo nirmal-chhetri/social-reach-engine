@@ -215,7 +215,7 @@ CREATE TABLE trend_signals (
 | **LinkedIn** | `3000` chars | Video: max `1` item; Image carousel: `>= 2` images (PDF compile); Comment: text-only | Direct OAuth (`w_member_social`), public | Lacks native idempotency key $\rightarrow$ requires `ARMING_FINALIZE` guard |
 | **Instagram** | `2200` chars | `>= 1` media required (text-only rejected); Carousel max `20`; `alt_text <= 1000` chars | Meta Graph `v25.0` Dev Mode, public for Admin/Tester | Async container upload + status polling before publish; requires public HTTPS R2 URL |
 | **Facebook Page** | `63206` chars | Text, photos, or video; video accepts optional title | Meta Graph `v25.0` Dev Mode, public for Admin/Tester | Supports `made_with_ai` disclosure flag (`v27.0`+) |
-| **YouTube** | `5000` chars desc | Exactly `1` video (`mp4`); tags total `<= 500` chars; title required (`<= 100`) | Data API v3 Testing Mode (`private` forced by Google) | Surfaces clear UI badge *"Private Draft — 1-tap publish in YT Studio"* + uploads `.srt` |
+| **YouTube** | `5000` chars desc | Exactly `1` video (`mp4`); tags total `<= 500` chars; title required (`<= 100`) | Private drafts must request both `privacyStatus=private` and `notifySubscribers=false` when starting a resumable upload. | Surfaces clear UI badge *"Private Draft — 1-tap publish in YT Studio"* + uploads `.srt` |
 | **X (Twitter)** | `280` chars | Optional media; **URL costs ~\$0.20 via paid API** | `$0` `ASSISTED_READY` Web Intent | Warns if URL is in body; offers 1-click intent + optional link-in-reply split |
 
 ### 4.2 Python Adapter Interface (`SocialPlatformAdapter`)

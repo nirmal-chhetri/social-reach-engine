@@ -115,13 +115,15 @@ async def test_instagram_container_poll_and_carousel_publish() -> None:
 
 
 @pytest.mark.asyncio
-async def test_youtube_forces_private_draft_and_uploads_bytes() -> None:
+@pytest.mark.parametrize("private", [True, False])
+async def test_youtube_upload_visibility_and_notifications(private: bool) -> None:
     captured_body: dict[str, object] = {}
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/upload/youtube/v3/videos":
             import json
 
+            assert request.url.params["notifySubscribers"] == ("false" if private else "true")
             captured_body.update(json.loads(request.content.decode()))
             return httpx.Response(
                 200,
@@ -135,7 +137,7 @@ async def test_youtube_forces_private_draft_and_uploads_bytes() -> None:
 
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
         adapter = YouTubeAdapter(
-            client, allowed_media_hosts=["media.example.invalid"], force_private_draft=True
+            client, allowed_media_hosts=["media.example.invalid"], force_private_draft=private
         )
         variant = _make_variant(PlatformKind.YOUTUBE, text="Full benchmark breakdown")
         media = [_make_media("video/mp4")]
@@ -143,7 +145,7 @@ async def test_youtube_forces_private_draft_and_uploads_bytes() -> None:
         init_res = await adapter.initiate_publish(variant, media, "yt-token")
         assert init_res.state == PublishStatus.READY_TO_PUBLISH
         assert captured_body["status"] == {
-            "privacyStatus": "private",
+            "privacyStatus": "private" if private else "public",
             "selfDeclaredMadeForKids": False,
             "containsSyntheticMedia": True,
         }

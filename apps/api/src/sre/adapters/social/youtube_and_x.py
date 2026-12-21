@@ -24,7 +24,7 @@ from sre.db.models import PlatformKind, PublishStatus
 
 _YT_UPLOAD_URL = (
     "https://www.googleapis.com/upload/youtube/v3/videos"
-    "?uploadType=resumable&part=id,snippet,status&notifySubscribers=true"
+    "?uploadType=resumable&part=id,snippet,status"
 )
 _YT_VIDEOS_URL = "https://www.googleapis.com/youtube/v3/videos"
 _YT_CAPTIONS_UPLOAD_URL = (
@@ -71,6 +71,7 @@ class YouTubeAdapter(SocialPlatformAdapter):
         video = media[0]
         public_url = validate_media_url(video.public_url, self._allowed_media_hosts)
         privacy = "private" if self._force_private_draft else "public"
+        notify_subscribers = "false" if self._force_private_draft else "true"
         body: dict[str, Any] = {
             "snippet": {
                 "title": (variant.title or "Untitled Video")[:100],
@@ -84,7 +85,7 @@ class YouTubeAdapter(SocialPlatformAdapter):
             },
         }
         resp = await self._http.post(
-            _YT_UPLOAD_URL,
+            f"{_YT_UPLOAD_URL}&notifySubscribers={notify_subscribers}",
             headers={
                 "Authorization": f"Bearer {access_token}",
                 "Content-Type": "application/json; charset=UTF-8",
