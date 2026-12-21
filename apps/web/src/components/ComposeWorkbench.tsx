@@ -46,7 +46,9 @@ interface ComposeWorkbenchProps {
   isUploading: boolean;
   isTranscribingId: string | null;
   isPreparing: boolean;
+  isPublishing: boolean;
   onUploadFile: (file: File) => Promise<void>;
+  onRemoveMedia: (media: UploadedMediaSummary) => void;
   onTranscribeAsset: (assetId: string) => Promise<void>;
   onPreparePost: (payload: {
     mode: UserMode;
@@ -65,7 +67,9 @@ export function ComposeWorkbench({
   isUploading,
   isTranscribingId,
   isPreparing,
+  isPublishing,
   onUploadFile,
+  onRemoveMedia,
   onTranscribeAsset,
   onPreparePost,
 }: ComposeWorkbenchProps) {
@@ -75,6 +79,7 @@ export function ComposeWorkbench({
   const [youtubeTitle, setYoutubeTitle] = useState("");
   const [madeWithAi, setMadeWithAi] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const mediaLocked = isUploading || isPreparing || isPublishing || isTranscribingId !== null;
   const [selectedPlatforms, setSelectedPlatforms] = useState<PlatformKind[]>([
     "linkedin",
     "instagram",
@@ -185,7 +190,7 @@ export function ComposeWorkbench({
   }
 
   async function triggerPrepare() {
-    if (isPreparing || totalSelectedTargets === 0) return;
+    if (mediaLocked || totalSelectedTargets === 0) return;
     await onPreparePost({
       mode,
       rawText,
@@ -259,6 +264,7 @@ export function ComposeWorkbench({
           onDrop={async (e) => {
             e.preventDefault();
             setIsDragging(false);
+            if (mediaLocked) return;
             const file = e.dataTransfer.files?.[0];
             if (file) {
               await onUploadFile(file);
@@ -281,6 +287,7 @@ export function ComposeWorkbench({
           </span>
           <input
             id="media-file-input"
+            disabled={mediaLocked}
             type="file"
             accept="video/mp4,video/quicktime,video/webm,image/png,image/jpeg,image/webp,audio/mpeg,audio/mp4,audio/wav"
             className="sr-only"
@@ -325,21 +332,32 @@ export function ComposeWorkbench({
                   </div>
                 </div>
 
-                {media.mime_type.startsWith("video/") || media.mime_type.startsWith("audio/") ? (
+                <div className="ml-auto flex items-center gap-2">
+                  {media.mime_type.startsWith("video/") || media.mime_type.startsWith("audio/") ? (
+                    <button
+                      type="button"
+                      disabled={mediaLocked}
+                      onClick={() => onTranscribeAsset(media.asset_id)}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] transition-[background-color] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                    >
+                      <FileAudio className="h-3.5 w-3.5" aria-hidden="true" />
+                      {isTranscribingId === media.asset_id
+                        ? "Generating .srt…"
+                        : media.subtitle_r2_key
+                          ? "Regenerate .srt"
+                          : "Generate .srt"}
+                    </button>
+                  ) : null}
                   <button
                     type="button"
-                    disabled={isTranscribingId === media.asset_id}
-                    onClick={() => onTranscribeAsset(media.asset_id)}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] transition-[background-color] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                    aria-label={`Remove ${media.filename} from composer`}
+                    disabled={mediaLocked}
+                    onClick={() => onRemoveMedia(media)}
+                    className="rounded px-2 py-2 text-xs font-medium text-[var(--muted)] hover:text-[var(--danger)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] disabled:opacity-50"
                   >
-                    <FileAudio className="h-3.5 w-3.5" aria-hidden="true" />
-                    {isTranscribingId === media.asset_id
-                      ? "Generating .srt…"
-                      : media.subtitle_r2_key
-                        ? "Regenerate .srt"
-                        : "Generate .srt"}
+                    Remove
                   </button>
-                ) : null}
+                </div>
               </li>
             ))}
           </ul>
@@ -524,7 +542,7 @@ export function ComposeWorkbench({
 
           <button
             type="submit"
-            disabled={isPreparing || totalSelectedTargets === 0}
+            disabled={mediaLocked || totalSelectedTargets === 0}
             className="inline-flex items-center gap-2 rounded-lg bg-[var(--ink)] px-4 py-2 text-sm font-medium text-white transition-[opacity,background-color] hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
           >
             <Sparkles className="h-4 w-4" aria-hidden="true" />
