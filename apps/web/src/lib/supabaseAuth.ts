@@ -36,7 +36,7 @@ function formatGoTrueError(status: number, data: GoTruePayload): string {
     code === "over_email_send_rate_limit" ||
     raw.toLowerCase().includes("rate limit")
   ) {
-    return "Email confirmation rate limit reached right now. Click 'Continue with Google' for instant access, or try again in a few minutes.";
+    return "Email confirmation is temporarily rate limited. Try again in a few minutes.";
   }
   return raw || `Authentication request failed (${status})`;
 }
@@ -146,23 +146,38 @@ export function extractAuthHashResult(): SupabaseAuthHashResult {
   if (typeof window === "undefined") {
     return { accessToken: null, type: null, errorDescription: null };
   }
-  const rawHash = window.location.hash;
-  if (!rawHash || rawHash.length <= 1) {
-    return { accessToken: null, type: null, errorDescription: null };
-  }
-  const params = new URLSearchParams(rawHash.slice(1));
+  const url = new URL(window.location.href);
+  const params = new URLSearchParams(url.hash.slice(1));
+  const query = url.searchParams;
   const token = params.get("access_token");
   const type = params.get("type");
-  const errorDescription = params.get("error_description") || params.get("error");
-  if (!token && !errorDescription) {
+  const errorKeys = ["error", "error_description", "error_code"];
+  const failed = errorKeys.some((key) => params.has(key) || query.has(key));
+  if (!token && !failed) {
     return { accessToken: null, type: null, errorDescription: null };
   }
-  window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
-  return {
-    accessToken: token,
-    type,
-    errorDescription,
-  };
+  const errorCode = params.get("error_code") || query.get("error_code");
+  const callbackKeys = [
+    ...errorKeys,
+    "code",
+    "state",
+    "access_token",
+    "refresh_token",
+    "provider_token",
+    "provider_refresh_token",
+  ];
+  for (const key of callbackKeys) {
+    query.delete(key);
+  }
+  window.history.replaceState(window.history.state, "", url.pathname + url.search);
+  if (failed) {
+    // Provider descriptions can contain a single-use authorization code.
+    const errorDescription = errorCode === "otp_expired"
+      ? "This email link has expired. Request a new link to continue."
+      : "Sign-in could not be completed. Use your email and password or try again later.";
+    return { accessToken: null, type: null, errorDescription };
+  }
+  return { accessToken: token, type, errorDescription: null };
 }
 
 export function extractAccessTokenFromHash(): string | null {
