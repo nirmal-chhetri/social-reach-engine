@@ -37,6 +37,7 @@ Every redirect target is migrated explicitly so no login or social connection dr
 2. **Supabase Google OAuth (`apps/web/src/components/StudioWorkspace.tsx`):**
    - `handleGoogleSignIn()` sets `redirect_to` to `${window.location.origin}/studio` (preserving `?upgrade=pro|agency` when active).
    - **Production note:** Add `https://<domain>/studio` to the Supabase project's Redirect URLs allowlist during deployment.
+   - Supabase can return a callback failure in the query, the fragment, or both. Remove authentication parameters from browser history on receipt. Show a fixed recovery message with email sign-in available. Keep unrelated Studio navigation parameters. Never render provider error descriptions, which may contain a Google authorization code.
 3. **Legacy Root Hash Guard (`apps/web/src/components/LandingPage.tsx`):**
    - A lightweight client `useEffect` detects `#access_token=...` fragments on `/` (in case an OAuth provider falls back to the root Site URL) and forwards directly via `window.location.replace("/studio" + window.location.hash)`.
 4. **Legal & Compliance Pages (`/privacy`, `/terms`, `/data-deletion`):**

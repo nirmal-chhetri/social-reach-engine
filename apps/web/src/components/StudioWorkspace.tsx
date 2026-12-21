@@ -127,6 +127,7 @@ export function StudioWorkspace() {
     const hashResult = extractAuthHashResult();
     if (hashResult.errorDescription) {
       setErrorBanner(hashResult.errorDescription);
+      setAuthMode("signin");
       setAuthRequired(true);
       setWorkspaceId(null);
       setIsBootstrapping(false);
@@ -953,7 +954,7 @@ export function StudioWorkspace() {
                       onClick={handleGoogleSignIn}
                       className="w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg)] px-4 py-2 text-sm font-medium text-[var(--ink)] transition-[background-color,border-color] hover:bg-[var(--surface-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
                     >
-                      Continue with Google (Instant)
+                      Continue with Google
                     </button>
 
                     <div className="relative py-0.5">

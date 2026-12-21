@@ -25,6 +25,8 @@ This runbook deploys **Social Reach Engine** at **\$0.00/month** with **zero cre
    - `SUPABASE_URL`: `https://<project-ref>.supabase.co`
    - `SUPABASE_JWT_SECRET`: Legacy HS256 JWT Secret (used by `verify_supabase_jwt` in `sre.core.security`).
    - Under **Authentication -> URL Configuration**, add `https://<your-site>.pages.dev/**` to **Redirect URLs**.
+   - For Google sign-in, configure the matching Web client ID and secret in Supabase Authentication → Providers → Google. Allow `https://<project-ref>.supabase.co/auth/v1/callback` on that Google client. If Auth logs show `invalid_client`, verify the secret belongs to the configured client. Keep secrets and authorization codes out of tickets and logs.
+   - The YouTube channel connection uses Render's `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` with the Studio callback in step 4. Supabase manages its own Google sign-in credentials.
 4. **Run Alembic migrations** (creates all 10 tables and executes `CREATE EXTENSION IF NOT EXISTS vector`):
    ```bash
    cd apps/api

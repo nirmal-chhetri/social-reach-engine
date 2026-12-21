@@ -1,6 +1,25 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("Social Reach Studio critical & adversarial flows", () => {
+  test("removes failed sign-in codes from the URL and displays safe recovery text", async ({ page }) => {
+    const failure = "error=server_error&error_code=unexpected_failure&" +
+      "error_description=Unable+to+exchange+external+code%3A+example-code";
+    const callbacks = [
+      `?${failure}&tab=queue`,
+      `?tab=queue#${failure}`,
+      `?tab=queue&${failure}#${failure}`,
+    ];
+    for (const callback of callbacks) {
+      await page.goto("about:blank");
+      await page.goto(`/studio${callback}`);
+      await expect(page.getByRole("main").getByRole("alert")).toContainText(
+        "Use your email and password"
+      );
+      await expect(page).toHaveURL(/\/studio\?tab=queue$/);
+      await expect(page.locator("body")).not.toContainText("example-code");
+    }
+  });
+
   test("Exact Mode lock, IG compatibility skip fix, X Intent publish, and Analytics view", async ({
     page,
   }) => {

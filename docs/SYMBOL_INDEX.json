@@ -6178,7 +6178,7 @@
     {
       "path": "apps/web/src/components/StudioWorkspace.tsx",
       "language": "typescript",
-      "lines": 1263,
+      "lines": 1264,
       "next_route": null,
       "imports": [
         "next/link",
@@ -6213,7 +6213,7 @@
           "signature": "StudioWorkspace()",
           "exported": true,
           "start_line": 62,
-          "end_line": 1262
+          "end_line": 1263
         }
       ]
     },
@@ -6852,7 +6852,7 @@
     {
       "path": "apps/web/src/lib/supabaseAuth.ts",
       "language": "typescript",
-      "lines": 171,
+      "lines": 186,
       "next_route": null,
       "imports": [],
       "symbols": [
@@ -6958,15 +6958,15 @@
           "signature": "extractAuthHashResult()",
           "exported": true,
           "start_line": 145,
-          "end_line": 166
+          "end_line": 181
         },
         {
           "kind": "function",
           "name": "extractAccessTokenFromHash",
           "signature": "extractAccessTokenFromHash()",
           "exported": true,
-          "start_line": 168,
-          "end_line": 170
+          "start_line": 183,
+          "end_line": 185
         }
       ]
     },
