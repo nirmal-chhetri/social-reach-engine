@@ -568,7 +568,7 @@
     {
       "path": "apps/api/src/sre/adapters/social/youtube_and_x.py",
       "language": "python",
-      "lines": 400,
+      "lines": 401,
       "doc": "YouTube Data API v3 resumable private-draft adapter and X Assisted Web Intent adapter.",
       "routes": [],
       "models": [],
@@ -579,7 +579,7 @@
           "signature": "class YouTubeAdapter(SocialPlatformAdapter)",
           "doc": "YouTube Data API v3 adapter configured safely for Phase 1 private-draft uploads.",
           "start_line": 38,
-          "end_line": 353
+          "end_line": 354
         },
         {
           "kind": "method",
@@ -595,103 +595,103 @@
           "signature": "async def initiate_publish(variant: VariantPayload, media: list[MediaAssetPayload], access_token: str) -> PublishStepResult",
           "doc": "",
           "start_line": 58,
-          "end_line": 133
+          "end_line": 134
         },
         {
           "kind": "method",
           "name": "YouTubeAdapter.check_status",
           "signature": "async def check_status(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 135,
-          "end_line": 163
+          "start_line": 136,
+          "end_line": 164
         },
         {
           "kind": "method",
           "name": "YouTubeAdapter._attach_captions_best_effort",
           "signature": "async def _attach_captions_best_effort(*, video_id: str, srt_content: str, access_token: str) -> str | None",
           "doc": "",
-          "start_line": 165,
-          "end_line": 211
+          "start_line": 166,
+          "end_line": 212
         },
         {
           "kind": "method",
           "name": "YouTubeAdapter._attach_thumbnail_best_effort",
           "signature": "async def _attach_thumbnail_best_effort(*, video_id: str, cover_url: str, cover_mime_type: str, access_token: str) -> str | None",
           "doc": "",
-          "start_line": 213,
-          "end_line": 255
+          "start_line": 214,
+          "end_line": 256
         },
         {
           "kind": "method",
           "name": "YouTubeAdapter.finalize_publish",
           "signature": "async def finalize_publish(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 257,
-          "end_line": 314
+          "start_line": 258,
+          "end_line": 315
         },
         {
           "kind": "method",
           "name": "YouTubeAdapter.fetch_metrics",
           "signature": "async def fetch_metrics(external_post_id: str, access_token: str) -> RawPlatformMetrics | None",
           "doc": "",
-          "start_line": 316,
-          "end_line": 334
+          "start_line": 317,
+          "end_line": 335
         },
         {
           "kind": "method",
           "name": "YouTubeAdapter.refresh_token",
           "signature": "async def refresh_token(refresh_token: str) -> OAuthTokenBundle",
           "doc": "",
-          "start_line": 336,
-          "end_line": 353
+          "start_line": 337,
+          "end_line": 354
         },
         {
           "kind": "class",
           "name": "XAssistedIntentAdapter",
           "signature": "class XAssistedIntentAdapter(SocialPlatformAdapter)",
           "doc": "Phase 1 zero-cost X adapter emitting a 1-click Web Intent URL.",
-          "start_line": 356,
-          "end_line": 400
+          "start_line": 357,
+          "end_line": 401
         },
         {
           "kind": "method",
           "name": "XAssistedIntentAdapter.initiate_publish",
           "signature": "async def initiate_publish(variant: VariantPayload, media: list[MediaAssetPayload], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 362,
-          "end_line": 374
+          "start_line": 363,
+          "end_line": 375
         },
         {
           "kind": "method",
           "name": "XAssistedIntentAdapter.check_status",
           "signature": "async def check_status(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 376,
-          "end_line": 383
+          "start_line": 377,
+          "end_line": 384
         },
         {
           "kind": "method",
           "name": "XAssistedIntentAdapter.finalize_publish",
           "signature": "async def finalize_publish(pending_data: dict[str, Any], access_token: str) -> PublishStepResult",
           "doc": "",
-          "start_line": 385,
-          "end_line": 392
+          "start_line": 386,
+          "end_line": 393
         },
         {
           "kind": "method",
           "name": "XAssistedIntentAdapter.fetch_metrics",
           "signature": "async def fetch_metrics(external_post_id: str, access_token: str) -> RawPlatformMetrics | None",
           "doc": "",
-          "start_line": 394,
-          "end_line": 397
+          "start_line": 395,
+          "end_line": 398
         },
         {
           "kind": "method",
           "name": "XAssistedIntentAdapter.refresh_token",
           "signature": "async def refresh_token(refresh_token: str) -> OAuthTokenBundle",
           "doc": "",
-          "start_line": 399,
-          "end_line": 400
+          "start_line": 400,
+          "end_line": 401
         }
       ]
     },
